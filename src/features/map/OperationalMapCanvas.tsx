@@ -1,0 +1,175 @@
+import { useEffect, useRef, useState } from 'react';
+import * as maplibregl from 'maplibre-gl';
+import type { GeoJSONSource, Map as MapLibreMap, MapEventType, MapLayerMouseEvent, StyleSpecification } from 'maplibre-gl';
+import 'maplibre-gl/dist/maplibre-gl.css';
+import type { OperationalMap } from '../../domain/operationalMap';
+import type { DetectionMode, VisibleLayers } from '../../domain/mapView';
+import {
+  buildDetectionGeoJson, buildPlotGeoJson, buildSensorGeoJson, dangerColor, MAP_LAYER_IDS, MAP_SOURCE_IDS,
+} from './layers';
+import './map.css';
+
+export type MapCanvasProps = {
+  data: OperationalMap;
+  selectedPlotId: string | null;
+  visibleLayers: VisibleLayers;
+  detectionMode: DetectionMode;
+  onSelectPlot: (id: string) => void;
+};
+
+const demoImagery = {
+  tileUrl: 'https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2020_3857/default/g/{z}/{y}/{x}.jpg',
+  attribution: 'EOxCloudless by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2020)',
+  dateLabel: 'mosaico Sentinel-2 de 2020',
+} as const;
+
+function imageryConfiguration() {
+  const tileUrl = import.meta.env.VITE_FIREOPS_SATELLITE_TILE_URL;
+  const attribution = import.meta.env.VITE_FIREOPS_SATELLITE_ATTRIBUTION;
+  const dateLabel = import.meta.env.VITE_FIREOPS_SATELLITE_DATE_LABEL;
+  return tileUrl && attribution && dateLabel ? { tileUrl, attribution, dateLabel } : demoImagery;
+}
+
+function satelliteStyle(tileUrl: string, attribution: string): StyleSpecification {
+  return {
+    version: 8,
+    sources: { satellite: { type: 'raster', tiles: [tileUrl], tileSize: 256, attribution } },
+    layers: [{ id: 'satellite', type: 'raster', source: 'satellite' }],
+  };
+}
+
+const fallbackStyle: StyleSpecification = {
+  version: 8,
+  sources: {},
+  layers: [{ id: 'fallback-background', type: 'background', paint: { 'background-color': '#243936' } }],
+};
+
+function source(map: MapLibreMap, id: string): GeoJSONSource | undefined {
+  return map.getSource(id) as GeoJSONSource | undefined;
+}
+
+function installLayers(map: MapLibreMap, data: OperationalMap): void {
+  const inputs = [
+    [MAP_SOURCE_IDS.plots, buildPlotGeoJson(data)],
+    [MAP_SOURCE_IDS.detections, buildDetectionGeoJson(data)],
+    [MAP_SOURCE_IDS.sensors, buildSensorGeoJson(data)],
+  ] as const;
+  for (const [id, geojson] of inputs) {
+    if (source(map, id)) source(map, id)?.setData(geojson);
+    else map.addSource(id, { type: 'geojson', data: geojson });
+  }
+  if (!map.getLayer(MAP_LAYER_IDS.plotFill)) map.addLayer({
+    id: MAP_LAYER_IDS.plotFill, type: 'fill', source: MAP_SOURCE_IDS.plots,
+    paint: { 'fill-color': ['get', 'color'], 'fill-opacity': 0.38 },
+  });
+  if (!map.getLayer(MAP_LAYER_IDS.plotOutline)) map.addLayer({
+    id: MAP_LAYER_IDS.plotOutline, type: 'line', source: MAP_SOURCE_IDS.plots,
+    paint: { 'line-color': '#f6f9ea', 'line-width': 1.5, 'line-opacity': 0.9 },
+  });
+  if (!map.getLayer(MAP_LAYER_IDS.detectionHeatmap)) map.addLayer({
+    id: MAP_LAYER_IDS.detectionHeatmap, type: 'heatmap', source: MAP_SOURCE_IDS.detections,
+    paint: { 'heatmap-weight': 1, 'heatmap-radius': 28, 'heatmap-intensity': 1.4,
+      'heatmap-color': ['interpolate', ['linear'], ['heatmap-density'], 0, 'rgba(255,157,55,0)', 0.4, '#ffb646', 1, '#e64d3d'] },
+  });
+  if (!map.getLayer(MAP_LAYER_IDS.detectionPoints)) map.addLayer({
+    id: MAP_LAYER_IDS.detectionPoints, type: 'circle', source: MAP_SOURCE_IDS.detections,
+    paint: { 'circle-radius': 8, 'circle-color': '#f37f3b', 'circle-stroke-color': '#fff6dd', 'circle-stroke-width': 2 },
+  });
+  if (!map.getLayer(MAP_LAYER_IDS.sensors)) map.addLayer({
+    id: MAP_LAYER_IDS.sensors, type: 'circle', source: MAP_SOURCE_IDS.sensors,
+    paint: { 'circle-radius': 6, 'circle-color': '#7dd9e8', 'circle-stroke-color': '#122f37', 'circle-stroke-width': 2 },
+  });
+}
+
+function updatePresentation(map: MapLibreMap, selectedPlotId: string | null, visibleLayers: VisibleLayers, detectionMode: DetectionMode): void {
+  const visibility = (id: string, shown: boolean) => {
+    if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', shown ? 'visible' : 'none');
+  };
+  visibility(MAP_LAYER_IDS.plotFill, visibleLayers.plots);
+  visibility(MAP_LAYER_IDS.plotOutline, visibleLayers.plots);
+  visibility(MAP_LAYER_IDS.detectionPoints, visibleLayers.detections && detectionMode === 'points');
+  visibility(MAP_LAYER_IDS.detectionHeatmap, visibleLayers.detections && detectionMode === 'heatmap');
+  visibility(MAP_LAYER_IDS.sensors, visibleLayers.sensors);
+  if (map.getLayer(MAP_LAYER_IDS.plotOutline)) {
+    map.setPaintProperty(MAP_LAYER_IDS.plotOutline, 'line-width', ['case', ['==', ['get', 'plotId'], selectedPlotId ?? ''], 4, 1.5]);
+  }
+}
+
+export function OperationalMapCanvas({ data, selectedPlotId, visibleLayers, detectionMode, onSelectPlot }: MapCanvasProps) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<MapLibreMap | null>(null);
+  const latest = useRef({ data, selectedPlotId, visibleLayers, detectionMode, onSelectPlot });
+  latest.current = { data, selectedPlotId, visibleLayers, detectionMode, onSelectPlot };
+  const [satelliteFailed, setSatelliteFailed] = useState(false);
+  const imagery = imageryConfiguration();
+
+  useEffect(() => {
+    if (!containerRef.current) return;
+    const map = new maplibregl.Map({
+      container: containerRef.current,
+      style: satelliteStyle(imagery.tileUrl, imagery.attribution),
+      center: [latest.current.data.farm.center.longitude, latest.current.data.farm.center.latitude],
+      zoom: 13,
+      attributionControl: { compact: false },
+    });
+    mapRef.current = map;
+    map.addControl(new maplibregl.NavigationControl(), 'bottom-right');
+    const sync = () => {
+      const current = latest.current;
+      installLayers(map, current.data);
+      updatePresentation(map, current.selectedPlotId, current.visibleLayers, current.detectionMode);
+    };
+    const selectPlot = (event: MapLayerMouseEvent) => {
+      const plotId = event.features?.[0]?.properties?.plotId;
+      if (typeof plotId === 'string') latest.current.onSelectPlot(plotId);
+    };
+    const onError = (event: MapEventType['error']) => {
+      const failure = event as unknown as { sourceId?: string; error?: { message?: string } };
+      const tileHost = new URL(imagery.tileUrl).host;
+      if (failure.sourceId === 'satellite' || (tileHost && failure.error?.message?.includes(tileHost))) {
+        setSatelliteFailed(true);
+        map.setStyle(fallbackStyle);
+      }
+    };
+    map.on('load', sync);
+    map.on('style.load', sync);
+    map.on('click', MAP_LAYER_IDS.plotFill, selectPlot);
+    map.on('error', onError);
+    return () => {
+      map.off('load', sync);
+      map.off('style.load', sync);
+      map.off('click', MAP_LAYER_IDS.plotFill, selectPlot);
+      map.off('error', onError);
+      map.remove();
+      mapRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (map?.getSource(MAP_SOURCE_IDS.plots)) {
+      installLayers(map, data);
+      updatePresentation(map, selectedPlotId, visibleLayers, detectionMode);
+    }
+  }, [data, selectedPlotId, visibleLayers, detectionMode]);
+
+  return <div className="operational-map-shell">
+    <div ref={containerRef} className="operational-map-canvas" aria-label="Mapa operacional de talhões e detecções orbitais não confirmadas" />
+    <div className="operational-map-legend" aria-label="Legenda do mapa">
+      <strong>Perigo de incêndio</strong>
+      <span><i style={{ backgroundColor: dangerColor('low') }} />Baixo</span>
+      <span><i style={{ backgroundColor: dangerColor('moderate') }} />Moderado</span>
+      <span><i style={{ backgroundColor: dangerColor('high') }} />Alto</span>
+      <span><i style={{ backgroundColor: dangerColor('insufficient_data') }} />Dados insuficientes</span>
+      <span><i className="operational-map-detection-key" />Detecção orbital não confirmada</span>
+      <small>Prioridade operacional no painel do talhão.</small>
+    </div>
+    <div className="operational-map-credits">
+      <span>Dados operacionais simulados</span>
+      <span>Imagem base: {imagery.attribution}, {imagery.dateLabel}. Não representa observação atual.</span>
+    </div>
+    {satelliteFailed && <div className="operational-map-notice" role="status">
+      Imagem de satélite indisponível. Base cartográfica simplificada ativa; talhões e observações continuam visíveis.
+    </div>}
+  </div>;
+}
