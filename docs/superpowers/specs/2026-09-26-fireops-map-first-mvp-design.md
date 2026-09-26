@@ -1,7 +1,7 @@
 # ForestTwin FireOps: MVP web Map First
 
 Data: 2026-09-26
-Estado: desenho aprovado em conversa; aguardando revisão deste documento
+Estado: aprovado pelo usuário em 2026-09-26
 
 ## Intenção e limite da entrega
 
