@@ -78,6 +78,18 @@ describe('OperationalMapCanvas', () => {
     expect(screen.getByRole('status').textContent).toMatch(/imagem de satélite indisponível/i);
   });
 
+  it('falls back when a relative configured tile source reports an error', () => {
+    vi.stubEnv('VITE_FIREOPS_SATELLITE_TILE_URL', '/tiles/{z}/{x}/{y}.png');
+    vi.stubEnv('VITE_FIREOPS_SATELLITE_ATTRIBUTION', 'Licensed local tiles');
+    vi.stubEnv('VITE_FIREOPS_SATELLITE_DATE_LABEL', '2026-08');
+    render(<OperationalMapCanvas data={data} selectedPlotId={null} visibleLayers={visibleLayers} detectionMode="points" onSelectPlot={vi.fn()} />);
+    const map = MapDouble.instances[0];
+    act(() => map.emit('load'));
+    act(() => map.emit('error', { sourceId: 'satellite' }));
+    expect(screen.getByRole('status').textContent).toMatch(/imagem de satélite indisponível/i);
+    expect(map.setStyle).toHaveBeenCalledWith(expect.objectContaining({ version: 8, sources: {} }));
+  });
+
   it('updates visibility and detection mode on the same map instance', () => {
     const { rerender } = render(<OperationalMapCanvas data={data} selectedPlotId={null} visibleLayers={visibleLayers} detectionMode="points" onSelectPlot={vi.fn()} />);
     const map = MapDouble.instances[0];

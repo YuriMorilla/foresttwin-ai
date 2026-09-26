@@ -125,7 +125,7 @@ export function OperationalMapCanvas({ data, selectedPlotId, visibleLayers, dete
     };
     const onError = (event: MapEventType['error']) => {
       const failure = event as unknown as { sourceId?: string; error?: { message?: string } };
-      const tileHost = new URL(imagery.tileUrl).host;
+      const tileHost = new URL(imagery.tileUrl, window.location.href).host;
       if (failure.sourceId === 'satellite' || (tileHost && failure.error?.message?.includes(tileHost))) {
         setSatelliteFailed(true);
         map.setStyle(fallbackStyle);
