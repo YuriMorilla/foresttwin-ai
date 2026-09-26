@@ -38,4 +38,26 @@ describe('demo gateway', () => {
     const second = await gateway.getOperationalMap({ farmId: 'demo-farm-01', periodHours: 24 });
     expect(second.plots[0].name).toBe('Talhão 01');
   });
+
+  it('filters observations to the requested window and removes filtered detection context', async () => {
+    const gateway = createDemoGateway();
+    const fullDay = await gateway.getOperationalMap({ farmId: 'demo-farm-01', periodHours: 24 });
+    const shortWindow = await gateway.getOperationalMap({ farmId: 'demo-farm-01', periodHours: 3 });
+    expect(fullDay.detections.map((detection) => detection.id)).toEqual(['detection-01', 'detection-02', 'detection-03']);
+    expect(shortWindow.detections.map((detection) => detection.id)).toEqual(['detection-02', 'detection-03']);
+    expect(shortWindow.history).toEqual([]);
+    expect(shortWindow.dangers).toHaveLength(5); // 09:00 is the inclusive lower boundary.
+    expect(shortWindow.priorities.find((priority) => priority.plot_id === 'plot-02')?.nearest_detection).toBeNull();
+    expect(shortWindow.priorities.find((priority) => priority.plot_id === 'plot-04')?.nearest_detection?.detection_id).toBe('detection-02');
+    expect(parseOperationalMap(shortWindow)).toEqual(shortWindow);
+  });
+
+  it('abstains from danger-based priorities when observations are outside the window', async () => {
+    const result = await createDemoGateway().getOperationalMap({ farmId: 'demo-farm-01', periodHours: 1 });
+    expect(result.detections).toEqual([]);
+    expect(result.dangers).toEqual([]);
+    expect(result.sensors).toEqual([]);
+    expect(result.priorities.every((priority) => priority.level === 'insufficient_data')).toBe(true);
+    expect(result.priorities.every((priority) => priority.nearest_detection === null)).toBe(true);
+  });
 });

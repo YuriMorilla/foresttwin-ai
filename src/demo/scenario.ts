@@ -1,4 +1,5 @@
 import { parseOperationalMap, type OperationalMap } from '../domain/operationalMap';
+import { areaM2ForWgs84Polygon, type Position } from '../domain/projectedGeometry';
 
 export const DEMO_AS_OF = '2026-09-26T12:00:00Z';
 
@@ -16,14 +17,15 @@ function plotGeometry(index: number) {
   const south = -22.11;
   const east = west + 0.005;
   const north = south + 0.005;
+  const coordinates: Position[][] = [[[west, south], [east, south], [east, north], [west, north], [west, south]]];
   return {
     type: 'Polygon' as const,
-    coordinates: [[[west, south], [east, south], [east, north], [west, north], [west, south]]],
+    coordinates,
     srid: 4326 as const,
     version: 'v1',
     valid_from: '2026-01-01T00:00:00Z',
     valid_to: null,
-    area_m2: 257000,
+    area_m2: areaM2ForWgs84Polygon(coordinates),
   };
 }
 
