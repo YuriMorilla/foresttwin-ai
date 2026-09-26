@@ -49,6 +49,16 @@ describe('PlotContextPanel', () => {
     expect(screen.getByText(/125 m/)).toBeTruthy();
   });
 
+  it('identifies farm weather as non-local context with station, coordinates, source and quality', () => {
+    render(<PlotContextPanel data={data} plotId="plot-01" onClose={vi.fn()} />);
+    const weather = screen.getByRole('region', { name: /meteorologia da fazenda/i });
+    expect(within(weather).getByText(/não representa medição local do talhão/i)).toBeTruthy();
+    expect(within(weather).getByText(/sensor-01/)).toBeTruthy();
+    expect(within(weather).getByText(/longitude -47,098.*latitude -22,107/i)).toBeTruthy();
+    expect(within(weather).getByText(/fonte: fictional-demo/i)).toBeTruthy();
+    expect(within(weather).getByText(/qualidade: boa/i)).toBeTruthy();
+  });
+
   it('abstains from a priority or danger claim when data is insufficient', () => {
     render(<PlotContextPanel data={data} plotId="plot-06" onClose={vi.fn()} />);
     expect(screen.getAllByText(/dados insuficientes/i).length).toBeGreaterThan(0);

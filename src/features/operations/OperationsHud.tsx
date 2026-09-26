@@ -18,13 +18,20 @@ const priorityLabels = { low: 'baixa', moderate: 'moderada', high: 'alta', insuf
 const dangerLabels = { low: 'baixo', moderate: 'moderado', high: 'alto' } as const;
 const priorityOrder = { high: 0, moderate: 1, low: 2, insufficient_data: 3 } as const;
 
+function effectivePriorityLevel(data: OperationalMap, plot: OperationalMap['plots'][number]) {
+  const priority = data.priorities.find((item) => item.plot_id === plot.id);
+  return plot.quality.status === 'insufficient' || !priority || priority.quality.status === 'insufficient'
+    ? 'insufficient_data'
+    : priority.level;
+}
+
 export function OperationsHud({ data, selectedPlotId, onSelectPlot, visibleLayers, onVisibleLayersChange, detectionMode, onDetectionModeChange }: OperationsHudProps) {
   const [query, setQuery] = useState('');
   const plots = useMemo(() => data.plots
     .filter((plot) => `${plot.name} ${plot.id}`.toLocaleLowerCase('pt-BR').includes(query.trim().toLocaleLowerCase('pt-BR')))
     .sort((first, second) => {
-      const firstLevel = data.priorities.find((priority) => priority.plot_id === first.id)?.level ?? 'insufficient_data';
-      const secondLevel = data.priorities.find((priority) => priority.plot_id === second.id)?.level ?? 'insufficient_data';
+      const firstLevel = effectivePriorityLevel(data, first);
+      const secondLevel = effectivePriorityLevel(data, second);
       return priorityOrder[firstLevel] - priorityOrder[secondLevel] || first.name.localeCompare(second.name, 'pt-BR');
     }), [data, query]);
 
@@ -69,9 +76,8 @@ export function OperationsHud({ data, selectedPlotId, onSelectPlot, visibleLayer
         <Stack spacing={0.75} className="operations-priority-list">
           {plots.length === 0 && <Typography variant="body2">Nenhum talhão corresponde à pesquisa.</Typography>}
           {plots.map((plot) => {
-            const priority = data.priorities.find((item) => item.plot_id === plot.id);
             const danger = data.dangers.find((item) => item.plot_id === plot.id);
-            const insufficient = plot.quality.status === 'insufficient' || priority?.quality.status === 'insufficient' || priority?.level === 'insufficient_data';
+            const priorityLevel = effectivePriorityLevel(data, plot);
             return <Button
               key={plot.id}
               variant={selectedPlotId === plot.id ? 'contained' : 'outlined'}
@@ -81,7 +87,7 @@ export function OperationsHud({ data, selectedPlotId, onSelectPlot, visibleLayer
             >
               <Stack sx={{ alignItems: 'flex-start' }} spacing={0.1}>
                 <Typography component="span" variant="body2" sx={{ fontWeight: 700 }}>{plot.name} · {plot.id}</Typography>
-                <Typography component="span" variant="caption">Prioridade demonstrativa: {insufficient ? 'dados insuficientes' : priority ? priorityLabels[priority.level] : 'dados insuficientes'}</Typography>
+                <Typography component="span" variant="caption">Prioridade demonstrativa: {priorityLabels[priorityLevel]}</Typography>
                 <Typography component="span" variant="caption">FireDanger: {danger && danger.quality.status !== 'insufficient' ? dangerLabels[danger.level] : 'dados insuficientes'}</Typography>
               </Stack>
             </Button>;

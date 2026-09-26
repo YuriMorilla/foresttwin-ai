@@ -73,11 +73,17 @@ export function PlotContextPanel({ data, plotId, onClose }: PlotContextPanelProp
         </> : <Typography variant="body2">Nenhuma detecção orbital associada a esta prioridade demonstrativa.</Typography>}
       </Box>
       <Divider />
-      <Box component="section" aria-label="Meteorologia simulada">
-        <Typography variant="subtitle2">Meteorologia simulada</Typography>
-        {data.sensors.length > 0 ? data.sensors.map((sensor) => <Typography key={sensor.id} variant="body2">
-          {sensor.temperature_c.toLocaleString('pt-BR')} °C · umidade relativa {sensor.relative_humidity_pct}% · observado em {timeLabel(sensor.observed_at)} · qualidade {qualityLabels[sensor.quality.status]}
-        </Typography>) : <Typography variant="body2">Dados insuficientes: sem observação de sensor.</Typography>}
+      <Box component="section" aria-label="Meteorologia da fazenda">
+        <Typography variant="subtitle2">Meteorologia da fazenda · simulada</Typography>
+        <Typography variant="body2">Contexto da fazenda; não representa medição local do talhão.</Typography>
+        {data.sensors.length > 0 ? data.sensors.map((sensor) => <Box key={sensor.id} className="operations-station">
+          <Typography variant="body2">Estação {sensor.id}</Typography>
+          <Typography variant="body2">{sensor.temperature_c.toLocaleString('pt-BR')} °C · umidade relativa {sensor.relative_humidity_pct}%</Typography>
+          <Typography variant="body2">Longitude {sensor.location.longitude.toLocaleString('pt-BR')}; latitude {sensor.location.latitude.toLocaleString('pt-BR')}</Typography>
+          <Typography variant="body2">Fonte: {sensor.quality.source}</Typography>
+          <Typography variant="body2">Observado em: {timeLabel(sensor.observed_at)} · disponível em: {timeLabel(sensor.available_at)}</Typography>
+          <Typography variant="body2">Qualidade: {qualityLabels[sensor.quality.status]}</Typography>
+        </Box>) : <Typography variant="body2">Dados insuficientes: sem observação de sensor.</Typography>}
       </Box>
       <Divider />
       <Box component="section" aria-label="Justificativas">

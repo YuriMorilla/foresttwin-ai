@@ -52,6 +52,20 @@ describe('OperationsHud', () => {
     expect(screen.getByText(/Dados simulados — demonstração/i)).toBeTruthy();
   });
 
+  it('ranks a priority with insufficient quality alongside insufficient-data plots', () => {
+    const withInsufficientPriority = structuredClone(data);
+    const priority = withInsufficientPriority.priorities.find((item) => item.plot_id === 'plot-01');
+    if (!priority) throw new Error('Missing test priority');
+    priority.level = 'high';
+    priority.quality.status = 'insufficient';
+    renderHud({ data: withInsufficientPriority });
+
+    const items = screen.getAllByRole('button', { name: /Talhão 0/ });
+    expect(items.at(-2)?.textContent).toContain('Talhão 01');
+    expect(items.at(-1)?.textContent).toContain('Talhão 06');
+    expect(within(items.at(-2)!).getByText(/prioridade demonstrativa: dados insuficientes/i)).toBeTruthy();
+  });
+
   it('toggles each layer without changing the other layer values', async () => {
     const user = userEvent.setup();
     const { onVisibleLayersChange } = renderHud();
