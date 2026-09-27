@@ -43,7 +43,8 @@ body { overflow: hidden; }
   .fireops-app .operational-map-legend { top: 45px; right: 8px; max-width: 152px; font-size: 9px; }
   .fireops-app .operational-map-credits { bottom: calc(43dvh + 8px); left: 8px; max-width: calc(100% - 16px); font-size: 9px; }
   .fireops-app .operational-map-notice { top: 36px; left: 8px; max-width: min(200px, calc(100% - 180px)); font-size: 10px; }
-  .has-selection .operational-map-credits, .has-selection .operational-map-legend { display: none; }
+  .has-selection .operational-map-credits { bottom: calc(62dvh + 8px); max-width: calc(100% - 58px); padding: 4px 6px; font-size: 9px; }
+  .has-selection .operational-map-legend { display: none; }
   .fireops-app .maplibregl-ctrl-bottom-right { bottom: 43dvh; }
   .has-selection .maplibregl-ctrl-bottom-right { bottom: 62dvh; }
 }

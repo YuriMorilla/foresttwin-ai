@@ -42,6 +42,42 @@ test('clicking a rendered demo plot selects it on the map', async ({ page }) => 
   await expect(page.getByRole('dialog', { name: 'Contexto do Talhão 03' })).toBeVisible();
 });
 
+test('HUD selection recenters a plot after the map is panned away', async ({ page }) => {
+  const map = page.getByLabel('Mapa operacional de talhões e detecções orbitais não confirmadas');
+  await expect(map).toHaveAttribute('data-render-ready', 'true');
+  await page.mouse.move(950, 490);
+  await page.mouse.down();
+  await page.mouse.move(350, 490, { steps: 8 });
+  await page.mouse.up();
+
+  const hud = page.getByRole('complementary', { name: 'Controles operacionais' });
+  await hud.getByRole('textbox', { name: 'Pesquisar talhão' }).fill('plot-02');
+  await hud.getByRole('button', { name: /Talhão 02/ }).click();
+  const panel = page.getByRole('dialog', { name: 'Contexto do Talhão 02' });
+  await expect(panel).toBeVisible();
+  await panel.getByRole('button', { name: 'Fechar contexto' }).click();
+  await map.click({ position: { x: 720, y: 410 } });
+  await expect(page.getByRole('dialog', { name: 'Contexto do Talhão 02' })).toBeVisible();
+});
+
+test('reselecting the same HUD plot recenters it after another pan', async ({ page }) => {
+  const map = page.getByLabel('Mapa operacional de talhões e detecções orbitais não confirmadas');
+  await expect(map).toHaveAttribute('data-render-ready', 'true');
+  const hud = page.getByRole('complementary', { name: 'Controles operacionais' });
+  await hud.getByRole('textbox', { name: 'Pesquisar talhão' }).fill('plot-02');
+  const plotButton = hud.getByRole('button', { name: /Talhão 02/ });
+  await plotButton.click();
+  await expect(page.getByRole('dialog', { name: 'Contexto do Talhão 02' })).toBeVisible();
+  await page.mouse.move(950, 490);
+  await page.mouse.down();
+  await page.mouse.move(350, 490, { steps: 8 });
+  await page.mouse.up();
+  await plotButton.click();
+  await page.getByRole('button', { name: 'Fechar contexto' }).click();
+  await map.click({ position: { x: 720, y: 410 } });
+  await expect(page.getByRole('dialog', { name: 'Contexto do Talhão 02' })).toBeVisible();
+});
+
 test('mobile keeps an exposed map when the plot bottom sheet opens', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const map = page.getByLabel('Mapa operacional de talhões e detecções orbitais não confirmadas');
@@ -56,9 +92,14 @@ test('mobile keeps an exposed map when the plot bottom sheet opens', async ({ pa
   expect(mapBox).not.toBeNull();
   expect(panelBox).not.toBeNull();
   expect(panelBox!.y - mapBox!.y).toBeGreaterThan(120);
+  const imageryCredit = page.getByText(/Imagem base:.*mosaico Sentinel-2 de 2020/);
+  await expect(imageryCredit).toBeVisible();
+  const creditBox = await imageryCredit.boundingBox();
+  expect(creditBox).not.toBeNull();
+  expect(creditBox!.y + creditBox!.height).toBeLessThanOrEqual(panelBox!.y);
   await expect(map).toHaveAttribute('data-render-ready', 'true');
   await page.screenshot({ path: testInfo.outputPath('mobile-before-map-click.png'), fullPage: true });
-  await map.click({ position: { x: 340, y: 106 } });
-  await expect(page.getByRole('dialog', { name: 'Contexto do Talhão 05' })).toBeVisible();
+  await map.click({ position: { x: 280, y: 106 } });
+  await expect(page.getByRole('dialog', { name: 'Contexto do Talhão 03' })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('mobile-operator.png'), fullPage: true });
 });

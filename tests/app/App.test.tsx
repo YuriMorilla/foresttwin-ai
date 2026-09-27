@@ -68,6 +68,20 @@ describe('operator journey', () => {
     expect(screen.getAllByText('Dados externos · via API').length).toBeGreaterThan(0);
   });
 
+  it('identifies mixed HTTP provenance and simulated records in the plot context', async () => {
+    const user = userEvent.setup();
+    httpResponse({ ...createDemoScenario(), data_origin: 'external' });
+    render(<App />);
+    await user.click(await screen.findByRole('button', { name: /Talhão 02/ }));
+    const panel = screen.getByRole('dialog', { name: 'Contexto do Talhão 02' });
+    expect(screen.getAllByText('Dados mistos — incluem simulações').length).toBeGreaterThanOrEqual(2);
+    expect(screen.queryByText('Dados externos · via API')).toBeNull();
+    expect(within(panel).getByText('Origem do talhão: simulada')).toBeTruthy();
+    expect(within(panel).getByText('Origem da prioridade: simulada')).toBeTruthy();
+    expect(within(panel).getByText('Origem do FireDanger: simulada')).toBeTruthy();
+    expect(within(panel).getByText('Origem da estação: simulada')).toBeTruthy();
+  });
+
   it('applies farm and period filters and clears stale selection', async () => {
     vi.stubEnv('VITE_FIREOPS_API_URL', '');
     const user = userEvent.setup();

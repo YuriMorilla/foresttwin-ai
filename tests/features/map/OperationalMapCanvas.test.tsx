@@ -16,6 +16,7 @@ const { MapDouble } = vi.hoisted(() => { class MapDouble {
   setLayoutProperty = vi.fn();
   setPaintProperty = vi.fn();
   setPadding = vi.fn();
+  easeTo = vi.fn();
   setStyle = vi.fn();
   addControl = vi.fn();
   constructor(options: MapDouble['options']) { this.options = options; MapDouble.instances.push(this); }
@@ -66,6 +67,12 @@ describe('OperationalMapCanvas', () => {
     expect(screen.getByText(/dados operacionais simulados/i)).toBeTruthy();
     expect(screen.getByText(/Perigo de incêndio/i)).toBeTruthy();
     expect(screen.getByText(/Detecção orbital não confirmada/i)).toBeTruthy();
+  });
+
+  it('labels mixed map provenance when the envelope is external but its records are simulated', () => {
+    render(<OperationalMapCanvas data={{ ...data, data_origin: 'external' }} selectedPlotId={null} visibleLayers={visibleLayers} detectionMode="points" onSelectPlot={vi.fn()} />);
+    expect(screen.getByText('Dados operacionais mistos — incluem simulações')).toBeTruthy();
+    expect(screen.queryByText('Dados operacionais externos')).toBeNull();
   });
 
   it('uses a configured licensed imagery source with its own attribution and date', () => {

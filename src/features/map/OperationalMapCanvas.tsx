@@ -5,6 +5,7 @@ import type { GeoJSONSource, Map as MapLibreMap, MapEventType, MapLayerMouseEven
 import 'maplibre-gl/dist/maplibre-gl.css';
 import type { OperationalMap } from '../../domain/operationalMap';
 import type { DetectionMode, VisibleLayers } from '../../domain/mapView';
+import { originSummary } from '../../domain/provenance';
 import {
   buildDetectionGeoJson, buildPlotGeoJson, buildSensorGeoJson, dangerColor, MAP_LAYER_IDS, MAP_SOURCE_IDS,
 } from './layers';
@@ -13,6 +14,7 @@ import './map.css';
 export type MapCanvasProps = {
   data: OperationalMap;
   selectedPlotId: string | null;
+  focusRevision?: number;
   visibleLayers: VisibleLayers;
   detectionMode: DetectionMode;
   onSelectPlot: (id: string) => void;
@@ -105,7 +107,19 @@ function updateMobilePadding(map: MapLibreMap, selectedPlotId: string | null): v
   map.setPadding({ top: 0, right: 0, bottom, left: 0 });
 }
 
-export function OperationalMapCanvas({ data, selectedPlotId, visibleLayers, detectionMode, onSelectPlot }: MapCanvasProps) {
+function focusPlot(map: MapLibreMap, data: OperationalMap, plotId: string): void {
+  const plot = data.plots.find((item) => item.id === plotId);
+  if (!plot) return;
+  const positions = plot.geometry.coordinates.flat();
+  const longitudes = positions.map(([longitude]) => longitude);
+  const latitudes = positions.map(([, latitude]) => latitude);
+  map.easeTo({
+    center: [(Math.min(...longitudes) + Math.max(...longitudes)) / 2, (Math.min(...latitudes) + Math.max(...latitudes)) / 2],
+    duration: 0,
+  });
+}
+
+export function OperationalMapCanvas({ data, selectedPlotId, focusRevision = 0, visibleLayers, detectionMode, onSelectPlot }: MapCanvasProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const latest = useRef({ data, selectedPlotId, visibleLayers, detectionMode, onSelectPlot });
@@ -176,6 +190,10 @@ export function OperationalMapCanvas({ data, selectedPlotId, visibleLayers, dete
     if (map) updateMobilePadding(map, selectedPlotId);
   }, [data, selectedPlotId, visibleLayers, detectionMode]);
 
+  useEffect(() => {
+    if (selectedPlotId && mapRef.current) focusPlot(mapRef.current, data, selectedPlotId);
+  }, [data, selectedPlotId, focusRevision]);
+
   return <div className="operational-map-shell">
     <div ref={containerRef} className="operational-map-canvas" data-render-ready={renderReady} aria-label="Mapa operacional de talhões e detecções orbitais não confirmadas" />
     <div className="operational-map-legend" aria-label="Legenda do mapa">
@@ -188,7 +206,7 @@ export function OperationalMapCanvas({ data, selectedPlotId, visibleLayers, dete
       <small>Prioridade operacional no painel do talhão.</small>
     </div>
     <div className="operational-map-credits">
-      <span>{data.data_origin === 'simulated' ? 'Dados operacionais simulados' : 'Dados operacionais externos'}</span>
+      <span>{originSummary(data) === 'simulated' ? 'Dados operacionais simulados' : originSummary(data) === 'external' ? 'Dados operacionais externos' : 'Dados operacionais mistos — incluem simulações'}</span>
       <span>Imagem base: {imagery.attribution}, {imagery.dateLabel}. Não representa observação atual.</span>
     </div>
     {satelliteFailed && <div className="operational-map-notice" role="status">

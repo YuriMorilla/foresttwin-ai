@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Box, Button, Checkbox, Chip, FormControl, FormControlLabel, FormGroup, FormLabel, Paper, Radio, RadioGroup, Stack, TextField, Typography } from '@mui/material';
 import type { OperationalMap } from '../../domain/operationalMap';
 import type { VisibleLayers, DetectionMode } from '../../domain/mapView';
+import { originSummary, originSummaryLabel, recordOriginLabel } from '../../domain/provenance';
 import './operations.css';
 
 export interface OperationsHudProps {
@@ -47,7 +48,7 @@ export function OperationsHud({ data, selectedPlotId, onSelectPlot, visibleLayer
         <Typography variant="body2">{data.farm.name}</Typography>
         <Typography variant="caption">Período: até {new Date(data.as_of).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })}</Typography>
       </Box>
-      <Chip label={data.data_origin === 'simulated' ? 'Dados simulados — demonstração' : 'Dados externos · via API'} color="warning" size="small" className="operations-demo-chip" />
+      <Chip label={originSummaryLabel(data)} color="warning" size="small" className="operations-demo-chip" />
       <TextField
         label="Pesquisar talhão"
         value={query}
@@ -77,6 +78,7 @@ export function OperationsHud({ data, selectedPlotId, onSelectPlot, visibleLayer
           {plots.length === 0 && <Typography variant="body2">Nenhum talhão corresponde à pesquisa.</Typography>}
           {plots.map((plot) => {
             const danger = data.dangers.find((item) => item.plot_id === plot.id);
+            const priority = data.priorities.find((item) => item.plot_id === plot.id);
             const priorityLevel = effectivePriorityLevel(data, plot);
             return <Button
               key={plot.id}
@@ -89,6 +91,7 @@ export function OperationsHud({ data, selectedPlotId, onSelectPlot, visibleLayer
                 <Typography component="span" variant="body2" sx={{ fontWeight: 700 }}>{plot.name} · {plot.id}</Typography>
                 <Typography component="span" variant="caption">Prioridade demonstrativa: {priorityLabels[priorityLevel]}</Typography>
                 <Typography component="span" variant="caption">FireDanger: {danger && danger.quality.status !== 'insufficient' ? dangerLabels[danger.level] : 'dados insuficientes'}</Typography>
+                {originSummary(data) === 'mixed' && <Typography component="span" variant="caption">Origem: talhão {recordOriginLabel(plot.data_origin)} · prioridade {priority ? recordOriginLabel(priority.data_origin) : 'indisponível'} · FireDanger {danger ? recordOriginLabel(danger.data_origin) : 'indisponível'}</Typography>}
               </Stack>
             </Button>;
           })}
