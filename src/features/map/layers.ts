@@ -42,7 +42,10 @@ export function buildPlotGeoJson(data: OperationalMap): FeatureCollection<Polygo
   return {
     type: 'FeatureCollection',
     features: data.plots.map((plot) => {
-      const danger = data.dangers.find((item) => item.plot_id === plot.id)?.level ?? 'insufficient_data';
+      const assessment = data.dangers.find((item) => item.plot_id === plot.id);
+      const danger = assessment && assessment.quality.status !== 'insufficient'
+        ? assessment.level
+        : 'insufficient_data';
       return {
         type: 'Feature' as const,
         id: plot.id,
