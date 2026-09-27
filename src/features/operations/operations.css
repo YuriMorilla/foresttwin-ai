@@ -96,7 +96,7 @@
   font: 12px/1.4 system-ui, sans-serif;
 }
 
-@media (min-width: 701px) and (max-width: 1050px) {
+@media (min-width: 901px) and (max-width: 1050px) {
   .operations-context-imagery-notice { display: block; }
 }
 
@@ -116,7 +116,7 @@
   background: #fff8e7 !important;
 }
 
-@media (max-width: 700px) {
+@media (max-width: 900px) {
   .operations-hud {
     position: fixed;
     top: auto;

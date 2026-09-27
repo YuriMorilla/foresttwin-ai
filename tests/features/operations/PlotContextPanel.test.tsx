@@ -74,7 +74,7 @@ describe('PlotContextPanel', () => {
 
   it('anchors the context as a bottom sheet on a narrow screen', () => {
     vi.stubGlobal('matchMedia', (query: string) => ({
-      matches: query === '(max-width: 700px)',
+      matches: query === '(max-width: 900px)',
       media: query,
       onchange: null,
       addListener: vi.fn(),

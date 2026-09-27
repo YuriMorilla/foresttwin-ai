@@ -19,7 +19,7 @@ function timeLabel(timestamp: string) {
 }
 
 export function PlotContextPanel({ data, plotId, satelliteFailed = false, onClose }: PlotContextPanelProps) {
-  const narrow = useMediaQuery('(max-width: 700px)');
+  const narrow = useMediaQuery('(max-width: 900px)');
   const plot = data.plots.find((item) => item.id === plotId);
   if (!plotId || !plot) return null;
 

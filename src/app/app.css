@@ -26,11 +26,8 @@ body { overflow: hidden; }
 .fireops-app .operational-map-notice { left: 350px; max-width: min(460px, calc(100% - 590px)); }
 .has-selection .operational-map-legend { right: 364px; }
 .has-selection .operational-map-credits { max-width: calc(100% - 730px); }
-@media (max-width: 1050px) and (min-width: 701px) { .workspace-brand small { display: none; } .workspace-brand strong { font-size: 16px; } .workspace-header { gap: 10px; padding: 12px; } .workspace-mode { max-width: 145px; } .has-selection .operations-hud { width: 250px; } .has-selection .workspace-time { left: 278px; max-width: 180px; } .has-selection .operational-map-legend, .has-selection .operational-map-notice { display: none; } }
-@media (min-width: 701px) and (max-width: 800px) {
-  .fireops-app .operations-context-paper { top: 123px; height: calc(100dvh - 123px); }
-}
-@media (max-width: 700px) {
+@media (max-width: 1050px) and (min-width: 901px) { .workspace-brand small { display: none; } .workspace-brand strong { font-size: 16px; } .workspace-header { gap: 10px; padding: 12px; } .workspace-mode { max-width: 145px; } .has-selection .operations-hud { width: 236px; } .has-selection .workspace-time { left: 264px; max-width: 180px; } .has-selection .operational-map-legend, .has-selection .operational-map-notice { display: none; } }
+@media (max-width: 900px) {
   .workspace-header { padding: 10px 12px; flex-wrap: wrap; gap: 8px; }
   .workspace-brand strong { font-size: 17px; }
   .workspace-brand small { display: none; }

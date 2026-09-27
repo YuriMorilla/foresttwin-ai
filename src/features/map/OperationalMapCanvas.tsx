@@ -113,7 +113,7 @@ function updatePresentation(map: MapLibreMap, data: OperationalMap, selectedPlot
 }
 
 function updateMobilePadding(map: MapLibreMap, selectedPlotId: string | null): void {
-  const bottom = window.matchMedia('(max-width: 700px)').matches
+  const bottom = window.matchMedia('(max-width: 900px)').matches
     ? window.innerHeight * (selectedPlotId ? 0.62 : 0.43)
     : 0;
   map.setPadding({ top: 0, right: 0, bottom, left: 0 });
