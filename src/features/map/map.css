@@ -81,6 +81,11 @@
   gap: 2px;
 }
 
+.operational-map-credits a {
+  color: inherit;
+  text-decoration: underline;
+}
+
 .operational-map-notice {
   top: 12px;
   border-color: #f8c44f;

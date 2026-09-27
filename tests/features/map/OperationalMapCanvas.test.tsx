@@ -12,7 +12,7 @@ const { MapDouble } = vi.hoisted(() => { class MapDouble {
   layers = new Set<string>();
   layerSpecs = new Map<string, { paint?: Record<string, unknown>; filter?: unknown }>();
   layerSources = new Map<string, string>();
-  options: { style: { sources?: Record<string, { tiles?: string[] }> } };
+  options: { style: { sources?: Record<string, { tiles?: string[]; attribution?: string }> } };
   remove = vi.fn();
   setLayoutProperty = vi.fn();
   setFilter = vi.fn();
@@ -55,6 +55,17 @@ beforeEach(() => vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: false }))))
 afterEach(() => { cleanup(); MapDouble.instances.length = 0; vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 
 describe('OperationalMapCanvas', () => {
+  it('shows the required EOxCloudless 2020 attribution and provider link', () => {
+    render(<OperationalMapCanvas data={data} selectedPlotId={null} visibleLayers={visibleLayers} detectionMode="points" onSelectPlot={vi.fn()} />);
+    const requiredAttribution = 'EOxCloudless https://cloudless.eox.at by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2020)';
+    expect(MapDouble.instances[0].options.style.sources?.satellite.attribution).toBe(requiredAttribution);
+    const credit = document.querySelector('.operational-map-credits');
+    expect(credit?.textContent).toContain(requiredAttribution);
+    const link = screen.getByRole('link', { name: 'https://cloudless.eox.at' });
+    expect(link.getAttribute('href')).toBe('https://cloudless.eox.at');
+    expect(credit?.contains(link)).toBe(true);
+  });
+
   it('starts a satellite map with source attribution and separate operational layers', () => {
     render(<OperationalMapCanvas data={data} selectedPlotId={null} visibleLayers={visibleLayers} detectionMode="points" onSelectPlot={vi.fn()} />);
     const map = MapDouble.instances[0];

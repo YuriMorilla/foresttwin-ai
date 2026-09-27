@@ -21,9 +21,10 @@ export type MapCanvasProps = {
   onSatelliteFailureChange?: (failed: boolean) => void;
 };
 
+const demoImageryUrl = 'https://cloudless.eox.at';
 const demoImagery = {
   tileUrl: 'https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2020_3857/default/g/{z}/{y}/{x}.jpg',
-  attribution: 'EOxCloudless by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2020)',
+  attribution: `EOxCloudless ${demoImageryUrl} by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2020)`,
   dateLabel: 'mosaico Sentinel-2 de 2020',
 } as const;
 
@@ -110,6 +111,11 @@ function updatePresentation(map: MapLibreMap, data: OperationalMap, selectedPlot
     map.setPaintProperty(MAP_LAYER_IDS.plotOutline, 'line-width', ['case', ['==', ['get', 'plotId'], selectedPlotId ?? ''], 4, 1.5]);
     map.setPaintProperty(MAP_LAYER_IDS.simulatedPlotOutline, 'line-width', ['case', ['==', ['get', 'plotId'], selectedPlotId ?? ''], 4, 2.5]);
   }
+}
+
+function linkedDemoAttribution(attribution: string) {
+  const urlStart = attribution.indexOf(demoImageryUrl);
+  return <>{attribution.slice(0, urlStart)}<a href={demoImageryUrl}>{demoImageryUrl}</a>{attribution.slice(urlStart + demoImageryUrl.length)}</>;
 }
 
 function updateMobilePadding(map: MapLibreMap, selectedPlotId: string | null): void {
@@ -232,7 +238,7 @@ export function OperationalMapCanvas({ data, selectedPlotId, focusRevision = 0, 
     </div>
     <div className="operational-map-credits">
       <span>{provenance === 'simulated' ? 'Dados operacionais simulados' : provenance === 'external' ? 'Dados operacionais externos' : 'Dados operacionais mistos — incluem simulações'}</span>
-      <span>Imagem base: {imagery.attribution}, {imagery.dateLabel}. Não representa observação atual.</span>
+      <span>Imagem base: {imagery === demoImagery ? linkedDemoAttribution(imagery.attribution) : imagery.attribution}, {imagery.dateLabel}. Não representa observação atual.</span>
     </div>
     {satelliteFailed && <div className="operational-map-notice" role="status">
       Imagem de satélite indisponível. Base cartográfica simplificada ativa; talhões e observações continuam visíveis.
