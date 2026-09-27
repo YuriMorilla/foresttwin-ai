@@ -18,7 +18,12 @@ describe('HTTP FireOps gateway', () => {
       expect(url.pathname).toBe('/v1/operational-map');
       expect([...url.searchParams.entries()]).toEqual([['farm_id', 'farm & 1'], ['period_hours', '24']]);
       expect(url.searchParams.has('tenant_id')).toBe(false);
-      return HttpResponse.json(createDemoScenario());
+      const map = createDemoScenario();
+      return HttpResponse.json({
+        ...map,
+        farm: { ...map.farm, id: 'farm & 1' },
+        plots: map.plots.map((plot) => ({ ...plot, farm_id: 'farm & 1' })),
+      });
     }));
     const result = await createHttpGateway('https://api.example.test/').getOperationalMap({ farmId: 'farm & 1', periodHours: 24 });
     expect(result.as_of).toBe('2026-09-26T12:00:00Z');
@@ -34,6 +39,12 @@ describe('HTTP FireOps gateway', () => {
   it('reports invalid JSON as a contract failure', async () => {
     server.use(http.get(endpoint, () => new HttpResponse('{invalid', { headers: { 'Content-Type': 'application/json' } })));
     await expect(createHttpGateway('https://api.example.test').getOperationalMap({ farmId: 'farm-1', periodHours: 24 }))
+      .rejects.toMatchObject({ kind: 'contract' });
+  });
+
+  it('rejects a valid response for a different farm without substituting demo data', async () => {
+    server.use(http.get(endpoint, () => HttpResponse.json(createDemoScenario())));
+    await expect(createHttpGateway('https://api.example.test').getOperationalMap({ farmId: 'other-farm', periodHours: 24 }))
       .rejects.toMatchObject({ kind: 'contract' });
   });
 

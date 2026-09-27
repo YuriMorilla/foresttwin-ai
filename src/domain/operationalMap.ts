@@ -105,12 +105,51 @@ export const operationalMapSchema = z.strictObject({
   sensors: z.array(sensorSchema),
   history: z.array(historySchema),
 }).superRefine((map, context) => {
+  const asOf = Date.parse(map.as_of);
+  const plotIds = new Set<string>();
+  map.plots.forEach((plot, index) => {
+    if (plotIds.has(plot.id)) {
+      context.addIssue({ code: 'custom', message: 'plot id must be unique', path: ['plots', index, 'id'] });
+    }
+    plotIds.add(plot.id);
+    if (plot.farm_id !== map.farm.id) {
+      context.addIssue({ code: 'custom', message: 'plot farm_id must match farm id', path: ['plots', index, 'farm_id'] });
+    }
+    if (Date.parse(plot.geometry.valid_from) > asOf) {
+      context.addIssue({ code: 'custom', message: 'geometry valid_from must not follow as_of', path: ['plots', index, 'geometry', 'valid_from'] });
+    }
+    if (plot.geometry.valid_to !== null && Date.parse(plot.geometry.valid_to) <= asOf) {
+      context.addIssue({ code: 'custom', message: 'geometry valid_to must follow as_of', path: ['plots', index, 'geometry', 'valid_to'] });
+    }
+  });
+
+  const detectionIds = new Set<string>();
+  map.detections.forEach((detection, index) => {
+    if (detectionIds.has(detection.id)) {
+      context.addIssue({ code: 'custom', message: 'detection id must be unique', path: ['detections', index, 'id'] });
+    }
+    detectionIds.add(detection.id);
+  });
+
+  for (const collection of ['dangers', 'priorities', 'history'] as const) {
+    map[collection].forEach((record, index) => {
+      if (!plotIds.has(record.plot_id)) {
+        context.addIssue({ code: 'custom', message: 'plot_id must reference a plot', path: [collection, index, 'plot_id'] });
+      }
+    });
+  }
+  map.priorities.forEach((priority, index) => {
+    if (priority.nearest_detection !== null && !detectionIds.has(priority.nearest_detection.detection_id)) {
+      context.addIssue({ code: 'custom', message: 'detection_id must reference a detection', path: ['priorities', index, 'nearest_detection', 'detection_id'] });
+    }
+  });
+
   for (const collection of ['detections', 'dangers', 'sensors', 'history'] as const) {
     map[collection].forEach((observation, index) => {
       if (Date.parse(observation.observed_at) > Date.parse(observation.available_at)) {
         context.addIssue({ code: 'custom', message: 'observed_at must not follow available_at', path: [collection, index, 'observed_at'] });
       }
-      if (Date.parse(observation.available_at) > Date.parse(map.as_of)) {
+      if (Date.parse(observation.available_at) > asOf) {
         context.addIssue({ code: 'custom', message: 'available_at must not follow as_of', path: [collection, index, 'available_at'] });
       }
     });

@@ -12,7 +12,7 @@ function validMap() {
     farm: { id: 'demo-farm-01', name: 'Fazenda fictícia', center: { longitude: -47.1, latitude: -22.1 }, data_origin: 'simulated' },
     plots: [{
       id: 'plot-01', farm_id: 'demo-farm-01', name: 'Talhão 01', data_origin: 'simulated',
-      geometry: { type: 'Polygon', coordinates: [[[-47.11, -22.11], [-47.10, -22.11], [-47.10, -22.10], [-47.11, -22.11]]], srid: 4326, version: 'v1', valid_from: '2026-01-01T00:00:00Z', valid_to: null, area_m2: 500000 },
+      geometry: { type: 'Polygon', coordinates: [[[-47.11, -22.11], [-47.10, -22.11], [-47.10, -22.10], [-47.11, -22.11]]], srid: 4326, version: 'v1', valid_from: '2026-01-01T00:00:00Z', valid_to: null as string | null, area_m2: 500000 },
       quality: { status: 'good', source: 'fictional-demo' },
     }],
     detections: [{
@@ -69,6 +69,60 @@ describe('operational map contract', () => {
   it('rejects a negative metric distance', () => {
     const input = validMap();
     input.priorities[0].nearest_detection.distance_m = -1;
+    expect(() => parseOperationalMap(input)).toThrow();
+  });
+
+  it('accepts geometry valid exactly from as_of with an open end', () => {
+    const input = validMap();
+    input.plots[0].geometry.valid_from = asOf;
+    expect(() => parseOperationalMap(input)).not.toThrow();
+  });
+
+  it('accepts geometry whose validity ends after as_of', () => {
+    const input = validMap();
+    input.plots[0].geometry.valid_to = '2026-09-26T12:01:00Z';
+    expect(() => parseOperationalMap(input)).not.toThrow();
+  });
+
+  it('rejects geometry whose validity begins after as_of', () => {
+    const input = validMap();
+    input.plots[0].geometry.valid_from = '2026-09-26T12:01:00Z';
+    expect(() => parseOperationalMap(input)).toThrow();
+  });
+
+  it.each(['2026-09-26T11:59:00Z', asOf])('rejects geometry whose validity ends at or before as_of (%s)', (validTo) => {
+    const input = validMap();
+    input.plots[0].geometry.valid_to = validTo;
+    expect(() => parseOperationalMap(input)).toThrow();
+  });
+
+  it('rejects a plot belonging to another farm', () => {
+    const input = validMap();
+    input.plots[0].farm_id = 'other-farm';
+    expect(() => parseOperationalMap(input)).toThrow();
+  });
+
+  it.each(['dangers', 'priorities', 'history'] as const)('rejects %s referencing an absent plot', (collection) => {
+    const input = validMap();
+    input[collection][0].plot_id = 'absent-plot';
+    expect(() => parseOperationalMap(input)).toThrow();
+  });
+
+  it('rejects a nearest detection referencing an absent detection', () => {
+    const input = validMap();
+    input.priorities[0].nearest_detection.detection_id = 'absent-detection';
+    expect(() => parseOperationalMap(input)).toThrow();
+  });
+
+  it('rejects duplicate plot IDs that make plot references ambiguous', () => {
+    const input = validMap();
+    input.plots.push({ ...input.plots[0] });
+    expect(() => parseOperationalMap(input)).toThrow();
+  });
+
+  it('rejects duplicate detection IDs that make nearest_detection ambiguous', () => {
+    const input = validMap();
+    input.detections.push({ ...input.detections[0] });
     expect(() => parseOperationalMap(input)).toThrow();
   });
 });

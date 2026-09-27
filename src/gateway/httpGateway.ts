@@ -38,7 +38,11 @@ export function createHttpGateway(baseUrl: string, fetchImpl: typeof fetch = fet
       let body: unknown;
       try {
         body = await response.json();
-        return parseOperationalMap(body);
+        const map = parseOperationalMap(body);
+        if (map.farm.id !== farmId) {
+          throw new Error('Response farm id does not match requested farm id');
+        }
+        return map;
       } catch (cause) {
         throw new HttpGatewayError('contract', 'Resposta operacional inválida. Tente novamente ou contate o suporte.', { cause });
       }
