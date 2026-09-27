@@ -55,7 +55,7 @@ describe('HTTP FireOps gateway', () => {
     const map = createDemoScenario();
     map.detections[0] = { ...map.detections[0], ...timestamps };
     server.use(http.get(endpoint, () => HttpResponse.json(map)));
-    await expect(createHttpGateway('https://api.example.test').getOperationalMap({ farmId: 'farm-1', periodHours: 24 }))
+    await expect(createHttpGateway('https://api.example.test').getOperationalMap({ farmId: 'demo-farm-01', periodHours: 24 }))
       .rejects.toMatchObject({ kind: 'contract' });
   });
 
