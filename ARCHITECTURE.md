@@ -1,0 +1,28 @@
+# Arquitetura implementada — FireOps MVP
+
+`PROJECT_MEMORY.md` é a fonte canônica (seções 22 e 24). Este documento descreve o **código presente** nesta fatia web, sem antecipar a implementação do monólito modular planejado.
+
+## Fluxo atual
+
+```text
+App (React, TanStack Query)
+  → FireOpsGateway.getOperationalMap({ farmId, periodHours })
+      → createDemoGateway() → cenário fixo e fictício
+      → createHttpGateway(baseUrl) → GET /v1/operational-map
+  → parseOperationalMap (Zod, schema_version 1.0)
+  → OperationsHud + PlotContextPanel + OperationalMapCanvas (MapLibre GL)
+```
+
+`src/app/App.tsx` seleciona o gateway uma vez pela presença de `VITE_FIREOPS_API_URL`. A ausência da URL seleciona modo demonstração; falhas do gateway HTTP permanecem erros. `src/gateway/useOperationalMap.ts` usa chave de consulta formada por `farmId` e `periodHours`, sem retry automático. O frontend não acessa banco de dados. A interface HTTP expõe somente `getOperationalMap(request)`; o serviço FastAPI é trabalho futuro.
+
+## Contrato e apresentação
+
+`src/domain/operationalMap.ts` define `OperationalMap` e `parseOperationalMap(input: unknown)`. A resposta inclui `schema_version`, `as_of`, `data_origin`, fazenda, `plots`, `detections`, `dangers`, `priorities`, `sensors` e `history`. Zod rejeita campos inesperados, coordenadas fora de faixa e observações para as quais `observed_at > available_at` ou `available_at > as_of`. Geometrias dos talhões têm GeoJSON WGS84, `srid: 4326`, versão, validade e `area_m2`. Cada coleção possui origem por registro, permitindo indicar dados externos, simulados ou mistos.
+
+`src/demo/scenario.ts` é determinístico e fixa o `as_of`. `src/gateway/demoGateway.ts` devolve uma resposta validada, filtra observações pelo período e retorna resposta vazia para outra fazenda. A demonstração não simula atualização em tempo real. `src/domain/projectedGeometry.ts` e `src/geo/distance.ts` projetam a região fictícia para UTM 23S (`EPSG:32723`) antes de calcular área e distância em metros; a função de distância é limitada à região do cenário. O adaptador HTTP aceita `nearest_detection.distance_m` com `method: "projected_utm"` e `unit: "m"`; a UI exibe esse valor, sem recalcular distância em graus.
+
+O mapa renderiza talhões coloridos por **FireDanger**, detecções e sensores como camadas distintas. A prioridade demonstrativa aparece na lista e no painel contextual. Em resposta de origens mistas, estilos e legenda distinguem registros simulados dos externos; no modo heatmap misto, só detecções externas entram no heatmap e as simuladas continuam como pontos. A imagem raster é contexto visual independente das observações operacionais. Quando falha, há aviso e estilo cartográfico simplificado.
+
+## Evolução planejada
+
+O monólito modular, API, workers, persistência PostGIS, ingestão idempotente, tenancy, auditoria e modelos são arquitetura **planejada** em `PROJECT_MEMORY.md`, não componentes desta entrega. A próxima fatia deve fornecer a rota HTTP com autenticação, autorização e origem temporal auditável, mantendo `FireOpsGateway` como limite do frontend. Alterações em semântica, stack, segurança, tenancy, targets ou claims exigem ADR e atualização da memória canônica.
