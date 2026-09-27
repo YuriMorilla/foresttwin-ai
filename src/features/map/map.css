@@ -56,6 +56,25 @@
   border-radius: 50%;
 }
 
+.operational-map-legend .operational-map-detection-key.external {
+  background: #d665d7;
+}
+
+.operational-map-legend .operational-map-sensor-key {
+  background: #7dd9e8;
+  border: 1px solid #122f37;
+  border-radius: 50%;
+}
+
+.operational-map-legend .operational-map-sensor-key.external {
+  background: #6c8eff;
+}
+
+.operational-map-legend .operational-map-simulated-outline-key {
+  height: 0;
+  border-top: 2px dashed #ffe6a6;
+}
+
 .operational-map-credits {
   bottom: 38px;
   display: grid;

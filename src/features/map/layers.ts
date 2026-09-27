@@ -3,7 +3,7 @@ import type { OperationalMap } from '../../domain/operationalMap';
 
 export const MAP_SOURCE_IDS = { plots: 'fireops-plots', detections: 'fireops-detections', sensors: 'fireops-sensors' } as const;
 export const MAP_LAYER_IDS = {
-  plotFill: 'fireops-plot-fill', plotOutline: 'fireops-plot-outline',
+  plotFill: 'fireops-plot-fill', plotOutline: 'fireops-plot-outline', simulatedPlotOutline: 'fireops-plot-simulated-outline',
   detectionPoints: 'fireops-detection-points', detectionHeatmap: 'fireops-detection-heatmap',
   sensors: 'fireops-sensors-circle',
 } as const;

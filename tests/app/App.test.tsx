@@ -80,6 +80,7 @@ describe('operator journey', () => {
     expect(within(panel).getByText('Origem da prioridade: simulada')).toBeTruthy();
     expect(within(panel).getByText('Origem do FireDanger: simulada')).toBeTruthy();
     expect(within(panel).getByText('Origem da estação: simulada')).toBeTruthy();
+    expect(screen.getAllByText('Origem da fazenda: simulada').length).toBeGreaterThanOrEqual(2);
   });
 
   it('applies farm and period filters and clears stale selection', async () => {

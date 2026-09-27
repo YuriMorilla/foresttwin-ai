@@ -10,10 +10,12 @@ const { MapDouble } = vi.hoisted(() => { class MapDouble {
   listeners = new Map<string, Set<Handler>>();
   sources = new Map<string, { setData: ReturnType<typeof vi.fn> }>();
   layers = new Set<string>();
+  layerSpecs = new Map<string, { paint?: Record<string, unknown>; filter?: unknown }>();
   layerSources = new Map<string, string>();
   options: { style: { sources?: Record<string, { tiles?: string[] }> } };
   remove = vi.fn();
   setLayoutProperty = vi.fn();
+  setFilter = vi.fn();
   setPaintProperty = vi.fn();
   setPadding = vi.fn();
   easeTo = vi.fn();
@@ -36,7 +38,7 @@ const { MapDouble } = vi.hoisted(() => { class MapDouble {
   }
   addSource(id: string) { this.sources.set(id, { setData: vi.fn() }); }
   getSource(id: string) { return this.sources.get(id); }
-  addLayer(layer: { id: string; source?: string }) { this.layers.add(layer.id); if (layer.source) this.layerSources.set(layer.id, layer.source); }
+  addLayer(layer: { id: string; source?: string; paint?: Record<string, unknown>; filter?: unknown }) { this.layers.add(layer.id); this.layerSpecs.set(layer.id, layer); if (layer.source) this.layerSources.set(layer.id, layer.source); }
   getLayer(id: string) { return this.layers.has(id) ? { id } : undefined; }
 }
 return { MapDouble }; });
@@ -73,6 +75,39 @@ describe('OperationalMapCanvas', () => {
     render(<OperationalMapCanvas data={{ ...data, data_origin: 'external' }} selectedPlotId={null} visibleLayers={visibleLayers} detectionMode="points" onSelectPlot={vi.fn()} />);
     expect(screen.getByText('Dados operacionais mistos — incluem simulações')).toBeTruthy();
     expect(screen.queryByText('Dados operacionais externos')).toBeNull();
+  });
+
+  it('distinguishes mixed feature origins and keeps simulated detections out of the heatmap', () => {
+    const mixed = {
+      ...data,
+      data_origin: 'external' as const,
+      plots: data.plots.map((plot, index) => index === 0 ? { ...plot, data_origin: 'external' as const } : plot),
+      detections: data.detections.map((detection, index) => index === 0 ? { ...detection, data_origin: 'external' as const } : detection),
+      sensors: data.sensors.map((sensor) => ({ ...sensor, data_origin: 'external' as const })),
+    };
+    render(<OperationalMapCanvas data={mixed} selectedPlotId={null} visibleLayers={visibleLayers} detectionMode="heatmap" onSelectPlot={vi.fn()} />);
+    const map = MapDouble.instances[0];
+    act(() => map.emit('load'));
+
+    expect(map.layerSpecs.get(MAP_LAYER_IDS.detectionPoints)?.paint?.['circle-color']).toEqual(['case', ['==', ['get', 'dataOrigin'], 'simulated'], '#f37f3b', '#d665d7']);
+    expect(map.layerSpecs.get(MAP_LAYER_IDS.sensors)?.paint?.['circle-color']).toEqual(['case', ['==', ['get', 'dataOrigin'], 'simulated'], '#7dd9e8', '#6c8eff']);
+    expect(map.layerSpecs.get('fireops-plot-simulated-outline')).toMatchObject({ paint: { 'line-dasharray': [2, 2] } });
+    expect(map.setFilter).toHaveBeenCalledWith(MAP_LAYER_IDS.detectionHeatmap, ['==', ['get', 'dataOrigin'], 'external']);
+    expect(map.setFilter).toHaveBeenCalledWith(MAP_LAYER_IDS.detectionPoints, ['==', ['get', 'dataOrigin'], 'simulated']);
+    expect(map.setLayoutProperty).toHaveBeenCalledWith(MAP_LAYER_IDS.detectionPoints, 'visibility', 'visible');
+    expect(map.setFilter).toHaveBeenCalledWith(MAP_LAYER_IDS.plotOutline, ['==', ['get', 'dataOrigin'], 'external']);
+    expect(screen.getByText('Heatmap: somente detecções externas; simulações permanecem como pontos.')).toBeTruthy();
+    expect(screen.getByText('Contorno tracejado: geometria de talhão simulada')).toBeTruthy();
+  });
+
+  it('keeps the all-simulated demo heatmap and hides its detection points', () => {
+    render(<OperationalMapCanvas data={data} selectedPlotId={null} visibleLayers={visibleLayers} detectionMode="heatmap" onSelectPlot={vi.fn()} />);
+    const map = MapDouble.instances[0];
+    act(() => map.emit('load'));
+    expect(map.setFilter).toHaveBeenCalledWith(MAP_LAYER_IDS.detectionHeatmap, null);
+    expect(map.setLayoutProperty).toHaveBeenCalledWith(MAP_LAYER_IDS.detectionHeatmap, 'visibility', 'visible');
+    expect(map.setLayoutProperty).toHaveBeenCalledWith(MAP_LAYER_IDS.detectionPoints, 'visibility', 'none');
+    expect(screen.getByText('Heatmap demonstrativo: detecções simuladas.')).toBeTruthy();
   });
 
   it('uses a configured licensed imagery source with its own attribution and date', () => {

@@ -46,6 +46,7 @@ export function PlotContextPanel({ data, plotId, onClose }: PlotContextPanelProp
       </Stack>
       <Chip label={originSummaryLabel(data)} color="warning" size="small" />
       <Typography variant="caption" sx={{ display: 'block' }}>{data.farm.name} · situação em {timeLabel(data.as_of)}</Typography>
+      <Typography variant="caption" sx={{ display: 'block' }}>Origem da fazenda: {recordOriginLabel(data.farm.data_origin)}</Typography>
       <Typography variant="caption">Origem do talhão: {recordOriginLabel(plot.data_origin)}</Typography>
       <Divider />
       <Stack spacing={1}>

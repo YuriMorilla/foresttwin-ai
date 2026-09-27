@@ -46,6 +46,7 @@ export function OperationsHud({ data, selectedPlotId, onSelectPlot, visibleLayer
         <Typography variant="overline">ForestTwin FireOps</Typography>
         <Typography variant="h6" component="h1">Mapa operacional</Typography>
         <Typography variant="body2">{data.farm.name}</Typography>
+        <Typography variant="caption" sx={{ display: 'block' }}>Origem da fazenda: {recordOriginLabel(data.farm.data_origin)}</Typography>
         <Typography variant="caption">Período: até {new Date(data.as_of).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })}</Typography>
       </Box>
       <Chip label={originSummaryLabel(data)} color="warning" size="small" className="operations-demo-chip" />

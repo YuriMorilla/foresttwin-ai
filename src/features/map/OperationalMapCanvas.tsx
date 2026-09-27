@@ -71,6 +71,11 @@ function installLayers(map: MapLibreMap, data: OperationalMap): void {
     id: MAP_LAYER_IDS.plotOutline, type: 'line', source: MAP_SOURCE_IDS.plots,
     paint: { 'line-color': '#f6f9ea', 'line-width': 1.5, 'line-opacity': 0.9 },
   });
+  if (!map.getLayer(MAP_LAYER_IDS.simulatedPlotOutline)) map.addLayer({
+    id: MAP_LAYER_IDS.simulatedPlotOutline, type: 'line', source: MAP_SOURCE_IDS.plots,
+    filter: ['==', ['get', 'dataOrigin'], 'simulated'],
+    paint: { 'line-color': '#ffe6a6', 'line-width': 2.5, 'line-dasharray': [2, 2] },
+  });
   if (!map.getLayer(MAP_LAYER_IDS.detectionHeatmap)) map.addLayer({
     id: MAP_LAYER_IDS.detectionHeatmap, type: 'heatmap', source: MAP_SOURCE_IDS.detections,
     paint: { 'heatmap-weight': 1, 'heatmap-radius': 28, 'heatmap-intensity': 1.4,
@@ -78,25 +83,31 @@ function installLayers(map: MapLibreMap, data: OperationalMap): void {
   });
   if (!map.getLayer(MAP_LAYER_IDS.detectionPoints)) map.addLayer({
     id: MAP_LAYER_IDS.detectionPoints, type: 'circle', source: MAP_SOURCE_IDS.detections,
-    paint: { 'circle-radius': 8, 'circle-color': '#f37f3b', 'circle-stroke-color': '#fff6dd', 'circle-stroke-width': 2 },
+    paint: { 'circle-radius': 8, 'circle-color': ['case', ['==', ['get', 'dataOrigin'], 'simulated'], '#f37f3b', '#d665d7'], 'circle-stroke-color': '#fff6dd', 'circle-stroke-width': 2 },
   });
   if (!map.getLayer(MAP_LAYER_IDS.sensors)) map.addLayer({
     id: MAP_LAYER_IDS.sensors, type: 'circle', source: MAP_SOURCE_IDS.sensors,
-    paint: { 'circle-radius': 6, 'circle-color': '#7dd9e8', 'circle-stroke-color': '#122f37', 'circle-stroke-width': 2 },
+    paint: { 'circle-radius': 6, 'circle-color': ['case', ['==', ['get', 'dataOrigin'], 'simulated'], '#7dd9e8', '#6c8eff'], 'circle-stroke-color': '#122f37', 'circle-stroke-width': 2 },
   });
 }
 
-function updatePresentation(map: MapLibreMap, selectedPlotId: string | null, visibleLayers: VisibleLayers, detectionMode: DetectionMode): void {
+function updatePresentation(map: MapLibreMap, data: OperationalMap, selectedPlotId: string | null, visibleLayers: VisibleLayers, detectionMode: DetectionMode): void {
+  const mixed = originSummary(data) === 'mixed';
   const visibility = (id: string, shown: boolean) => {
     if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', shown ? 'visible' : 'none');
   };
+  map.setFilter(MAP_LAYER_IDS.plotOutline, mixed ? ['==', ['get', 'dataOrigin'], 'external'] : null);
+  map.setFilter(MAP_LAYER_IDS.detectionHeatmap, mixed ? ['==', ['get', 'dataOrigin'], 'external'] : null);
+  map.setFilter(MAP_LAYER_IDS.detectionPoints, mixed && detectionMode === 'heatmap' ? ['==', ['get', 'dataOrigin'], 'simulated'] : null);
   visibility(MAP_LAYER_IDS.plotFill, visibleLayers.plots);
   visibility(MAP_LAYER_IDS.plotOutline, visibleLayers.plots);
-  visibility(MAP_LAYER_IDS.detectionPoints, visibleLayers.detections && detectionMode === 'points');
+  visibility(MAP_LAYER_IDS.simulatedPlotOutline, visibleLayers.plots && mixed);
+  visibility(MAP_LAYER_IDS.detectionPoints, visibleLayers.detections && (detectionMode === 'points' || mixed));
   visibility(MAP_LAYER_IDS.detectionHeatmap, visibleLayers.detections && detectionMode === 'heatmap');
   visibility(MAP_LAYER_IDS.sensors, visibleLayers.sensors);
   if (map.getLayer(MAP_LAYER_IDS.plotOutline)) {
     map.setPaintProperty(MAP_LAYER_IDS.plotOutline, 'line-width', ['case', ['==', ['get', 'plotId'], selectedPlotId ?? ''], 4, 1.5]);
+    map.setPaintProperty(MAP_LAYER_IDS.simulatedPlotOutline, 'line-width', ['case', ['==', ['get', 'plotId'], selectedPlotId ?? ''], 4, 2.5]);
   }
 }
 
@@ -127,6 +138,7 @@ export function OperationalMapCanvas({ data, selectedPlotId, focusRevision = 0, 
   const [satelliteFailed, setSatelliteFailed] = useState(false);
   const [renderReady, setRenderReady] = useState(false);
   const imagery = imageryConfiguration();
+  const provenance = originSummary(data);
 
   useEffect(() => {
     if (!containerRef.current) return;
@@ -142,7 +154,7 @@ export function OperationalMapCanvas({ data, selectedPlotId, focusRevision = 0, 
     const sync = () => {
       const current = latest.current;
       installLayers(map, current.data);
-      updatePresentation(map, current.selectedPlotId, current.visibleLayers, current.detectionMode);
+      updatePresentation(map, current.data, current.selectedPlotId, current.visibleLayers, current.detectionMode);
       updateMobilePadding(map, current.selectedPlotId);
     };
     const onResize = () => updateMobilePadding(map, latest.current.selectedPlotId);
@@ -185,7 +197,7 @@ export function OperationalMapCanvas({ data, selectedPlotId, focusRevision = 0, 
     const map = mapRef.current;
     if (map?.getSource(MAP_SOURCE_IDS.plots)) {
       installLayers(map, data);
-      updatePresentation(map, selectedPlotId, visibleLayers, detectionMode);
+      updatePresentation(map, data, selectedPlotId, visibleLayers, detectionMode);
     }
     if (map) updateMobilePadding(map, selectedPlotId);
   }, [data, selectedPlotId, visibleLayers, detectionMode]);
@@ -202,11 +214,21 @@ export function OperationalMapCanvas({ data, selectedPlotId, focusRevision = 0, 
       <span><i style={{ backgroundColor: dangerColor('moderate') }} />Moderado</span>
       <span><i style={{ backgroundColor: dangerColor('high') }} />Alto</span>
       <span><i style={{ backgroundColor: dangerColor('insufficient_data') }} />Dados insuficientes</span>
-      <span><i className="operational-map-detection-key" />Detecção orbital não confirmada</span>
+      {provenance === 'mixed' ? <>
+        <span><i className="operational-map-detection-key" />Detecção orbital não confirmada · simulada</span>
+        <span><i className="operational-map-detection-key external" />Detecção orbital não confirmada · externa</span>
+        <span><i className="operational-map-sensor-key" />Sensor simulado</span>
+        <span><i className="operational-map-sensor-key external" />Sensor externo</span>
+        <span><i className="operational-map-simulated-outline-key" />Contorno tracejado: geometria de talhão simulada</span>
+        {detectionMode === 'heatmap' && <small>Heatmap: somente detecções externas; simulações permanecem como pontos.</small>}
+      </> : <>
+        <span><i className={`operational-map-detection-key${provenance === 'external' ? ' external' : ''}`} />Detecção orbital não confirmada · {provenance === 'simulated' ? 'simulada' : 'externa'}</span>
+        {detectionMode === 'heatmap' && <small>{provenance === 'simulated' ? 'Heatmap demonstrativo: detecções simuladas.' : 'Heatmap: detecções externas não confirmadas.'}</small>}
+      </>}
       <small>Prioridade operacional no painel do talhão.</small>
     </div>
     <div className="operational-map-credits">
-      <span>{originSummary(data) === 'simulated' ? 'Dados operacionais simulados' : originSummary(data) === 'external' ? 'Dados operacionais externos' : 'Dados operacionais mistos — incluem simulações'}</span>
+      <span>{provenance === 'simulated' ? 'Dados operacionais simulados' : provenance === 'external' ? 'Dados operacionais externos' : 'Dados operacionais mistos — incluem simulações'}</span>
       <span>Imagem base: {imagery.attribution}, {imagery.dateLabel}. Não representa observação atual.</span>
     </div>
     {satelliteFailed && <div className="operational-map-notice" role="status">
