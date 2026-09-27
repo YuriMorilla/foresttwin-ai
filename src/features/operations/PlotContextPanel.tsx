@@ -1,6 +1,6 @@
 import { Box, Chip, Divider, Drawer, IconButton, List, ListItem, Paper, Stack, Typography, useMediaQuery } from '@mui/material';
 import type { OperationalMap } from '../../domain/operationalMap';
-import { originSummaryLabel, recordOriginLabel } from '../../domain/provenance';
+import { originSummary, originSummaryLabel, recordOriginLabel } from '../../domain/provenance';
 import './operations.css';
 
 export interface PlotContextPanelProps {
@@ -45,6 +45,17 @@ export function PlotContextPanel({ data, plotId, onClose }: PlotContextPanelProp
         <IconButton aria-label="Fechar contexto" onClick={onClose} size="large">×</IconButton>
       </Stack>
       <Chip label={originSummaryLabel(data)} color="warning" size="small" />
+      {originSummary(data) === 'mixed' && <Box component="section" role="region" aria-label="Proveniência dos símbolos no mapa" className="operations-map-origin-key">
+        <Typography variant="subtitle2" component="h3">Símbolos no mapa · origem</Typography>
+        <Box className="operations-map-origin-grid">
+          <span><i className="map-origin-detection simulated" />Detecção simulada</span>
+          <span><i className="map-origin-detection external" />Detecção externa</span>
+          <span><i className="map-origin-sensor simulated" />Sensor simulado</span>
+          <span><i className="map-origin-sensor external" />Sensor externo</span>
+          <span className="map-origin-plot-label"><i className="map-origin-plot" />Talhão simulado: contorno tracejado</span>
+        </Box>
+        <Typography variant="caption">No heatmap, somente detecções externas contribuem; as simuladas continuam como pontos.</Typography>
+      </Box>}
       <Typography variant="caption" sx={{ display: 'block' }}>{data.farm.name} · situação em {timeLabel(data.as_of)}</Typography>
       <Typography variant="caption" sx={{ display: 'block' }}>Origem da fazenda: {recordOriginLabel(data.farm.data_origin)}</Typography>
       <Typography variant="caption">Origem do talhão: {recordOriginLabel(plot.data_origin)}</Typography>

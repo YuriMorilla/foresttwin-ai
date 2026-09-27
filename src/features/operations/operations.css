@@ -41,6 +41,51 @@
   padding: 20px;
 }
 
+.operations-map-origin-key {
+  display: grid;
+  gap: 4px;
+  padding: 8px 10px;
+  border: 1px solid #b8c8ba;
+  border-radius: 7px;
+  background: #eef4ec;
+}
+
+.operations-map-origin-key .operations-map-origin-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 8px;
+  font: 11px/1.3 system-ui, sans-serif;
+}
+
+.operations-map-origin-grid span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.operations-map-origin-grid i {
+  display: inline-block;
+  flex: 0 0 11px;
+  width: 11px;
+  height: 11px;
+}
+
+.operations-map-origin-grid .map-origin-detection,
+.operations-map-origin-grid .map-origin-sensor {
+  border-radius: 50%;
+}
+
+.operations-map-origin-grid .map-origin-detection { border: 1px solid #fff6dd; }
+.operations-map-origin-grid .map-origin-detection.simulated { background: #f37f3b; }
+.operations-map-origin-grid .map-origin-detection.external { background: #d665d7; }
+.operations-map-origin-grid .map-origin-sensor { border: 1px solid #122f37; }
+.operations-map-origin-grid .map-origin-sensor.simulated { background: #7dd9e8; }
+.operations-map-origin-grid .map-origin-sensor.external { background: #6c8eff; }
+.operations-map-origin-grid .map-origin-plot-label { grid-column: 1 / -1; }
+.operations-map-origin-grid .map-origin-plot { height: 0; border-top: 2px dashed #ad8845; }
+
+.operations-map-origin-key > span:last-child { line-height: 1.2; }
+
 .operations-summary-card,
 .operations-human-gate {
   padding: 12px;

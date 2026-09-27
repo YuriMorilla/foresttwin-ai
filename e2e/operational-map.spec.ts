@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { createDemoScenario } from '../src/demo/scenario';
 
 test.beforeEach(async ({ page }) => {
   await page.route('https://tiles.maps.eox.at/**', (route) => route.abort());
@@ -103,3 +104,57 @@ test('mobile keeps an exposed map when the plot bottom sheet opens', async ({ pa
   await expect(page.getByRole('dialog', { name: 'Contexto do Talhão 03' })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('mobile-operator.png'), fullPage: true });
 });
+
+for (const width of [390, 900]) {
+  test(`selected mixed-origin map keeps its provenance key visible at ${width}px`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width, height: 844 });
+    const demo = createDemoScenario();
+    const mixed = {
+      ...demo,
+      data_origin: 'external' as const,
+      plots: demo.plots.map((plot, index) => index === 0 ? { ...plot, data_origin: 'external' as const } : plot),
+      detections: demo.detections.map((detection, index) => index === 0 ? { ...detection, data_origin: 'external' as const } : detection),
+      sensors: demo.sensors.map((sensor) => ({ ...sensor, data_origin: 'external' as const })),
+    };
+    await page.route('http://127.0.0.1:4174/v1/operational-map?**', (route) => route.fulfill({ json: mixed }));
+    await page.goto('http://127.0.0.1:4174/');
+    await expect(page.getByText('Modo API HTTP')).toBeVisible();
+    await expect(page.getByText('Dados mistos — incluem simulações').first()).toBeVisible();
+
+    const hud = page.getByRole('complementary', { name: 'Controles operacionais' });
+    await hud.getByRole('button', { name: /Talhão 02/ }).click();
+    const panel = page.getByRole('dialog', { name: 'Contexto do Talhão 02' });
+    await expect(panel).toBeVisible();
+    const key = panel.getByRole('region', { name: 'Proveniência dos símbolos no mapa' });
+    await expect(key).toBeVisible();
+    for (const label of ['Detecção simulada', 'Detecção externa', 'Sensor simulado', 'Sensor externo', 'Talhão simulado: contorno tracejado']) {
+      await expect(key.getByText(label, { exact: true })).toBeVisible();
+    }
+    await expect(key.locator('.map-origin-detection.simulated')).toHaveCSS('background-color', 'rgb(243, 127, 59)');
+    await expect(key.locator('.map-origin-detection.external')).toHaveCSS('background-color', 'rgb(214, 101, 215)');
+    await expect(key.locator('.map-origin-sensor.simulated')).toHaveCSS('background-color', 'rgb(125, 217, 232)');
+    await expect(key.locator('.map-origin-sensor.external')).toHaveCSS('background-color', 'rgb(108, 142, 255)');
+    await expect(key.locator('.map-origin-plot')).toHaveCSS('border-top-style', 'dashed');
+    await expect(key.getByText('No heatmap, somente detecções externas contribuem; as simuladas continuam como pontos.')).toBeVisible();
+
+    const panelBox = await panel.boundingBox();
+    const keyBox = await key.boundingBox();
+    expect(panelBox).not.toBeNull();
+    expect(keyBox).not.toBeNull();
+    expect(keyBox!.y).toBeGreaterThanOrEqual(panelBox!.y);
+    expect(keyBox!.y + keyBox!.height).toBeLessThanOrEqual(panelBox!.y + panelBox!.height);
+    const credit = page.getByText(/Imagem base:.*mosaico Sentinel-2 de 2020/);
+    await expect(credit).toBeVisible();
+    const creditBox = await credit.boundingBox();
+    expect(creditBox).not.toBeNull();
+    if (width <= 700) {
+      expect(creditBox!.y + creditBox!.height).toBeLessThanOrEqual(panelBox!.y);
+      const mapBox = await page.getByLabel('Mapa operacional de talhões e detecções orbitais não confirmadas').boundingBox();
+      expect(mapBox).not.toBeNull();
+      expect(panelBox!.y - mapBox!.y).toBeGreaterThan(120);
+    } else {
+      expect(creditBox!.x + creditBox!.width).toBeLessThanOrEqual(panelBox!.x);
+    }
+    await page.screenshot({ path: testInfo.outputPath(`mixed-selected-${width}.png`), fullPage: true });
+  });
+}
