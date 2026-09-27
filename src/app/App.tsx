@@ -22,6 +22,7 @@ function OperatorWorkspace() {
   const [focusRevision, setFocusRevision] = useState(0);
   const [visibleLayers, setVisibleLayers] = useState<VisibleLayers>({ plots: true, detections: true, sensors: false });
   const [detectionMode, setDetectionMode] = useState<DetectionMode>('points');
+  const [satelliteFailed, setSatelliteFailed] = useState(false);
   const query = useOperationalMap(gateway, { farmId, periodHours });
   const data = query.data;
   const contractError = query.error instanceof HttpGatewayError && query.error.kind === 'contract';
@@ -50,11 +51,11 @@ function OperatorWorkspace() {
       {query.isPending && <div className="workspace-state" role="status"><span className="loading-dot" />Carregando dados operacionais…</div>}
       {query.isError && <div className="workspace-state"><Alert severity="error"><strong>{contractError ? 'Resposta da API inválida' : 'Serviço operacional indisponível'}</strong><p>{contractError ? 'Os dados recebidos não atendem ao contrato operacional.' : 'Não foi possível consultar a fonte configurada.'}</p><Button onClick={() => void query.refetch()} disabled={query.isFetching}>Tentar novamente</Button></Alert></div>}
       {data && !query.isError && <>
-        <OperationalMapCanvas data={data} selectedPlotId={selectedPlotId} focusRevision={focusRevision} visibleLayers={visibleLayers} detectionMode={detectionMode} onSelectPlot={selectPlot} />
+        <OperationalMapCanvas data={data} selectedPlotId={selectedPlotId} focusRevision={focusRevision} visibleLayers={visibleLayers} detectionMode={detectionMode} onSelectPlot={selectPlot} onSatelliteFailureChange={setSatelliteFailed} />
         <div className="workspace-time">Situação em <time dateTime={data.as_of}>{new Date(data.as_of).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })}</time> · Brasília</div>
         {data.plots.length === 0 ? <div className="workspace-state" role="status"><strong>Nenhum talhão disponível</strong><span>Consulte outra fazenda ou período de observação.</span></div> : <>
           <OperationsHud data={data} selectedPlotId={selectedPlotId} onSelectPlot={selectPlot} visibleLayers={visibleLayers} onVisibleLayersChange={setVisibleLayers} detectionMode={detectionMode} onDetectionModeChange={setDetectionMode} />
-          <PlotContextPanel data={data} plotId={selectedPlotId} onClose={() => setSelectedPlotId(null)} />
+          <PlotContextPanel data={data} plotId={selectedPlotId} satelliteFailed={satelliteFailed} onClose={() => setSelectedPlotId(null)} />
         </>}
       </>}
     </section>

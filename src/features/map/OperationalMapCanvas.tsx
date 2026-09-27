@@ -18,6 +18,7 @@ export type MapCanvasProps = {
   visibleLayers: VisibleLayers;
   detectionMode: DetectionMode;
   onSelectPlot: (id: string) => void;
+  onSatelliteFailureChange?: (failed: boolean) => void;
 };
 
 const demoImagery = {
@@ -130,11 +131,11 @@ function focusPlot(map: MapLibreMap, data: OperationalMap, plotId: string): void
   });
 }
 
-export function OperationalMapCanvas({ data, selectedPlotId, focusRevision = 0, visibleLayers, detectionMode, onSelectPlot }: MapCanvasProps) {
+export function OperationalMapCanvas({ data, selectedPlotId, focusRevision = 0, visibleLayers, detectionMode, onSelectPlot, onSatelliteFailureChange }: MapCanvasProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
-  const latest = useRef({ data, selectedPlotId, visibleLayers, detectionMode, onSelectPlot });
-  latest.current = { data, selectedPlotId, visibleLayers, detectionMode, onSelectPlot };
+  const latest = useRef({ data, selectedPlotId, visibleLayers, detectionMode, onSelectPlot, onSatelliteFailureChange });
+  latest.current = { data, selectedPlotId, visibleLayers, detectionMode, onSelectPlot, onSatelliteFailureChange };
   const [satelliteFailed, setSatelliteFailed] = useState(false);
   const [renderReady, setRenderReady] = useState(false);
   const imagery = imageryConfiguration();
@@ -142,6 +143,7 @@ export function OperationalMapCanvas({ data, selectedPlotId, focusRevision = 0, 
 
   useEffect(() => {
     if (!containerRef.current) return;
+    latest.current.onSatelliteFailureChange?.(false);
     const map = new maplibregl.Map({
       container: containerRef.current,
       style: satelliteStyle(imagery.tileUrl, imagery.attribution),
@@ -168,6 +170,7 @@ export function OperationalMapCanvas({ data, selectedPlotId, focusRevision = 0, 
       if (failure.sourceId === 'satellite' || (tileHost && failure.error?.message?.includes(tileHost))) {
         setRenderReady(false);
         setSatelliteFailed(true);
+        latest.current.onSatelliteFailureChange?.(true);
         map.setStyle(fallbackStyle);
       }
     };

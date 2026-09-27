@@ -86,6 +86,20 @@
 
 .operations-map-origin-key > span:last-child { line-height: 1.2; }
 
+.operations-context-imagery-notice {
+  display: none;
+  padding: 9px 10px;
+  border: 1px solid #b8861c;
+  border-radius: 7px;
+  color: #4b3410;
+  background: #fff3d6;
+  font: 12px/1.4 system-ui, sans-serif;
+}
+
+@media (min-width: 701px) and (max-width: 1050px) {
+  .operations-context-imagery-notice { display: block; }
+}
+
 .operations-summary-card,
 .operations-human-gate {
   padding: 12px;

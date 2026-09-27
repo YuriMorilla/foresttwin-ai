@@ -6,6 +6,7 @@ import './operations.css';
 export interface PlotContextPanelProps {
   data: OperationalMap;
   plotId: string | null;
+  satelliteFailed?: boolean;
   onClose: () => void;
 }
 
@@ -17,7 +18,7 @@ function timeLabel(timestamp: string) {
   return new Date(timestamp).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short' });
 }
 
-export function PlotContextPanel({ data, plotId, onClose }: PlotContextPanelProps) {
+export function PlotContextPanel({ data, plotId, satelliteFailed = false, onClose }: PlotContextPanelProps) {
   const narrow = useMediaQuery('(max-width: 700px)');
   const plot = data.plots.find((item) => item.id === plotId);
   if (!plotId || !plot) return null;
@@ -55,6 +56,9 @@ export function PlotContextPanel({ data, plotId, onClose }: PlotContextPanelProp
           <span className="map-origin-plot-label"><i className="map-origin-plot" />Talhão simulado: contorno tracejado</span>
         </Box>
         <Typography variant="caption">No heatmap, somente detecções externas contribuem; as simuladas continuam como pontos.</Typography>
+      </Box>}
+      {satelliteFailed && <Box role="status" className="operations-context-imagery-notice">
+        Imagem de satélite indisponível. Base cartográfica simplificada ativa; talhões e observações continuam visíveis.
       </Box>}
       <Typography variant="caption" sx={{ display: 'block' }}>{data.farm.name} · situação em {timeLabel(data.as_of)}</Typography>
       <Typography variant="caption" sx={{ display: 'block' }}>Origem da fazenda: {recordOriginLabel(data.farm.data_origin)}</Typography>

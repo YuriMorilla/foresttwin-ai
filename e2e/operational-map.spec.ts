@@ -1,6 +1,17 @@
 import { expect, test } from '@playwright/test';
 import { createDemoScenario } from '../src/demo/scenario';
 
+function mixedScenario() {
+  const demo = createDemoScenario();
+  return {
+    ...demo,
+    data_origin: 'external' as const,
+    plots: demo.plots.map((plot, index) => index === 0 ? { ...plot, data_origin: 'external' as const } : plot),
+    detections: demo.detections.map((detection, index) => index === 0 ? { ...detection, data_origin: 'external' as const } : detection),
+    sensors: demo.sensors.map((sensor) => ({ ...sensor, data_origin: 'external' as const })),
+  };
+}
+
 test.beforeEach(async ({ page }) => {
   await page.route('https://tiles.maps.eox.at/**', (route) => route.abort());
   await page.goto('/');
@@ -108,15 +119,7 @@ test('mobile keeps an exposed map when the plot bottom sheet opens', async ({ pa
 for (const width of [390, 900]) {
   test(`selected mixed-origin map keeps its provenance key visible at ${width}px`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 844 });
-    const demo = createDemoScenario();
-    const mixed = {
-      ...demo,
-      data_origin: 'external' as const,
-      plots: demo.plots.map((plot, index) => index === 0 ? { ...plot, data_origin: 'external' as const } : plot),
-      detections: demo.detections.map((detection, index) => index === 0 ? { ...detection, data_origin: 'external' as const } : detection),
-      sensors: demo.sensors.map((sensor) => ({ ...sensor, data_origin: 'external' as const })),
-    };
-    await page.route('http://127.0.0.1:4174/v1/operational-map?**', (route) => route.fulfill({ json: mixed }));
+    await page.route('http://127.0.0.1:4174/v1/operational-map?**', (route) => route.fulfill({ json: mixedScenario() }));
     await page.goto('http://127.0.0.1:4174/');
     await expect(page.getByText('Modo API HTTP')).toBeVisible();
     await expect(page.getByText('Dados mistos — incluem simulações').first()).toBeVisible();
@@ -156,5 +159,42 @@ for (const width of [390, 900]) {
       expect(creditBox!.x + creditBox!.width).toBeLessThanOrEqual(panelBox!.x);
     }
     await page.screenshot({ path: testInfo.outputPath(`mixed-selected-${width}.png`), fullPage: true });
+  });
+}
+
+for (const width of [701, 900, 1050]) {
+  test(`selected tablet keeps the satellite fallback message readable at ${width}px`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.route('http://127.0.0.1:4174/v1/operational-map?**', (route) => route.fulfill({ json: mixedScenario() }));
+    await page.goto('http://127.0.0.1:4174/');
+    const hud = page.getByRole('complementary', { name: 'Controles operacionais' });
+    await hud.getByRole('button', { name: /Talhão 02/ }).click();
+    const panel = page.getByRole('dialog', { name: 'Contexto do Talhão 02' });
+    const key = panel.getByRole('region', { name: 'Proveniência dos símbolos no mapa' });
+    await expect(key).toBeVisible();
+    const notice = panel.getByRole('status');
+    await expect(notice).toContainText('Imagem de satélite indisponível');
+    await expect(notice).toContainText('Base cartográfica simplificada ativa');
+    await expect(notice).toBeVisible();
+    await expect(page.locator('.operational-map-notice')).toBeHidden();
+    await expect(page.getByLabel('Mapa operacional de talhões e detecções orbitais não confirmadas')).toHaveAttribute('data-render-ready', 'true');
+
+    const panelBox = await panel.boundingBox();
+    const noticeBox = await notice.boundingBox();
+    const keyBox = await key.boundingBox();
+    const hudBox = await hud.boundingBox();
+    const headerBox = await page.locator('.workspace-header').boundingBox();
+    expect(panelBox).not.toBeNull();
+    expect(noticeBox).not.toBeNull();
+    expect(keyBox).not.toBeNull();
+    expect(hudBox).not.toBeNull();
+    expect(headerBox).not.toBeNull();
+    expect(panelBox!.y).toBeGreaterThanOrEqual(headerBox!.y + headerBox!.height);
+    expect(noticeBox!.x).toBeGreaterThanOrEqual(panelBox!.x);
+    expect(noticeBox!.x + noticeBox!.width).toBeLessThanOrEqual(panelBox!.x + panelBox!.width);
+    expect(noticeBox!.y).toBeGreaterThanOrEqual(keyBox!.y + keyBox!.height);
+    expect(noticeBox!.y + noticeBox!.height).toBeLessThanOrEqual(panelBox!.y + panelBox!.height);
+    expect(hudBox!.x + hudBox!.width).toBeLessThanOrEqual(panelBox!.x);
+    await page.screenshot({ path: testInfo.outputPath(`tablet-fallback-${width}.png`), fullPage: true });
   });
 }
