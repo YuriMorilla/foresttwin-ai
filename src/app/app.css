@@ -1,0 +1,49 @@
+html, body, #root { width: 100%; height: 100%; margin: 0; }
+body { overflow: hidden; }
+* { box-sizing: border-box; }
+.fireops-app { height: 100dvh; display: flex; flex-direction: column; }
+.workspace-header { z-index: 20; display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 14px 22px; background: #f8faf6; border-bottom: 1px solid #c4d0c3; }
+.workspace-brand { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+.brand-mark { display: grid; place-items: center; color: #d2efb8; background: #244c3f; border-radius: 9px; width: 38px; height: 40px; font-size: 26px; font-weight: 750; }
+.workspace-brand strong { font-size: 20px; letter-spacing: -.6px; }
+.workspace-brand strong span { font-weight: 400; }
+.workspace-brand small { display: block; font-size: 11px; color: #63736b; }
+.workspace-mode { display: grid; gap: 2px; font-size: 11px; color: #785416; }
+.workspace-mode strong { color: #365345; text-transform: uppercase; letter-spacing: .08em; font-size: 10px; }
+.workspace-filters { display: flex; align-items: flex-end; gap: 10px; }
+.workspace-filters label { display: grid; gap: 3px; font-size: 10px; font-weight: 650; color: #506457; }
+.workspace-filters select, .workspace-filters input { max-width: 200px; height: 34px; border: 1px solid #becbbd; border-radius: 6px; padding: 0 9px; background: white; color: #203c31; font: 12px inherit; }
+.workspace-map { position: relative; flex: 1; min-height: 0; }
+.workspace-time { position: absolute; top: 14px; left: 350px; padding: 7px 10px; color: #f0f8e8; background: #19372eee; border: 1px solid #718875; border-radius: 6px; font-size: 11px; }
+.workspace-state { position: absolute; top: 30%; left: 50%; transform: translateX(-50%); display: grid; gap: 10px; padding: 24px; width: min(420px, calc(100% - 32px)); background: #f8faf6; border-radius: 14px; box-shadow: 0 12px 30px #001b1840; }
+.loading-dot { width: 12px; height: 12px; border-radius: 50%; background: #679765; }
+.fireops-app .operations-hud { top: 14px; left: 14px; width: 316px; max-height: calc(100% - 28px); padding: 17px; border: 1px solid #c9d5c4; }
+.fireops-app .operations-layer-list { display: flex; }
+.fireops-app .operations-priority-list { gap: 6px; }
+.fireops-app .operations-plot-button { border-color: #b4c5b0; }
+.fireops-app .operations-context-paper { top: 80px; height: calc(100dvh - 80px); width: 350px; }
+.fireops-app .operational-map-credits { left: 350px; max-width: min(520px, calc(100% - 410px)); }
+.fireops-app .operational-map-notice { left: 350px; max-width: min(460px, calc(100% - 590px)); }
+.has-selection .operational-map-legend { right: 364px; }
+.has-selection .operational-map-credits { max-width: calc(100% - 730px); }
+@media (max-width: 1050px) and (min-width: 701px) { .workspace-brand small { display: none; } .workspace-brand strong { font-size: 16px; } .workspace-header { gap: 10px; padding: 12px; } .workspace-mode { max-width: 145px; } .has-selection .operations-hud { width: 250px; } .has-selection .workspace-time { left: 278px; max-width: 180px; } .has-selection .operational-map-legend { display: none; } }
+@media (max-width: 700px) {
+  .workspace-header { padding: 10px 12px; flex-wrap: wrap; gap: 8px; }
+  .workspace-brand strong { font-size: 17px; }
+  .workspace-brand small { display: none; }
+  .brand-mark { width: 27px; height: 30px; font-size: 20px; }
+  .workspace-mode { font-size: 9px; gap: 0; }
+  .workspace-mode strong { font-size: 8px; }
+  .workspace-filters { width: 100%; gap: 8px; }
+  .workspace-filters label { flex: 1; }
+  .workspace-filters select, .workspace-filters input { max-width: 100%; width: 100%; height: 32px; font-size: 11px; }
+  .workspace-time { top: 8px; left: 8px; font-size: 10px; }
+  .fireops-app .operations-hud { top: auto; bottom: 0; left: 0; width: 100%; max-height: 43dvh; border-radius: 18px 18px 0 0; padding: 12px 16px 20px; }
+  .fireops-app .operations-context-paper { top: auto; bottom: 0; height: auto; width: 100%; max-height: 62dvh; }
+  .fireops-app .operational-map-legend { top: 45px; right: 8px; max-width: 152px; font-size: 9px; }
+  .fireops-app .operational-map-credits { bottom: calc(43dvh + 8px); left: 8px; max-width: calc(100% - 16px); font-size: 9px; }
+  .fireops-app .operational-map-notice { top: 36px; left: 8px; max-width: min(200px, calc(100% - 180px)); font-size: 10px; }
+  .has-selection .operational-map-credits, .has-selection .operational-map-legend { display: none; }
+  .fireops-app .maplibregl-ctrl-bottom-right { bottom: 43dvh; }
+  .has-selection .maplibregl-ctrl-bottom-right { bottom: 62dvh; }
+}

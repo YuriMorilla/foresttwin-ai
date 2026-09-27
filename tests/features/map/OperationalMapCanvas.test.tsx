@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createDemoScenario } from '../../../src/demo/scenario';
 import { MAP_LAYER_IDS, MAP_SOURCE_IDS } from '../../../src/features/map/layers';
 
@@ -15,6 +15,7 @@ const { MapDouble } = vi.hoisted(() => { class MapDouble {
   remove = vi.fn();
   setLayoutProperty = vi.fn();
   setPaintProperty = vi.fn();
+  setPadding = vi.fn();
   setStyle = vi.fn();
   addControl = vi.fn();
   constructor(options: MapDouble['options']) { this.options = options; MapDouble.instances.push(this); }
@@ -40,14 +41,15 @@ const { MapDouble } = vi.hoisted(() => { class MapDouble {
 return { MapDouble }; });
 
 vi.mock('maplibre-gl', () => ({
-  Map: MapDouble, NavigationControl: class {},
+  Map: MapDouble, NavigationControl: class {}, setWorkerUrl: vi.fn(),
 }));
 
 import { OperationalMapCanvas } from '../../../src/features/map/OperationalMapCanvas';
 
 const data = createDemoScenario();
 const visibleLayers = { plots: true, detections: true, sensors: true };
-afterEach(() => { cleanup(); MapDouble.instances.length = 0; vi.unstubAllEnvs(); });
+beforeEach(() => vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: false }))));
+afterEach(() => { cleanup(); MapDouble.instances.length = 0; vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 
 describe('OperationalMapCanvas', () => {
   it('starts a satellite map with source attribution and separate operational layers', () => {

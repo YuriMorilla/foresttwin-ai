@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import * as maplibregl from 'maplibre-gl';
+import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import type { GeoJSONSource, Map as MapLibreMap, MapEventType, MapLayerMouseEvent, StyleSpecification } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import type { OperationalMap } from '../../domain/operationalMap';
@@ -22,6 +23,8 @@ const demoImagery = {
   attribution: 'EOxCloudless by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2020)',
   dateLabel: 'mosaico Sentinel-2 de 2020',
 } as const;
+
+maplibregl.setWorkerUrl(workerUrl);
 
 function imageryConfiguration() {
   const tileUrl = import.meta.env.VITE_FIREOPS_SATELLITE_TILE_URL;
@@ -95,12 +98,20 @@ function updatePresentation(map: MapLibreMap, selectedPlotId: string | null, vis
   }
 }
 
+function updateMobilePadding(map: MapLibreMap, selectedPlotId: string | null): void {
+  const bottom = window.matchMedia('(max-width: 700px)').matches
+    ? window.innerHeight * (selectedPlotId ? 0.62 : 0.43)
+    : 0;
+  map.setPadding({ top: 0, right: 0, bottom, left: 0 });
+}
+
 export function OperationalMapCanvas({ data, selectedPlotId, visibleLayers, detectionMode, onSelectPlot }: MapCanvasProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const latest = useRef({ data, selectedPlotId, visibleLayers, detectionMode, onSelectPlot });
   latest.current = { data, selectedPlotId, visibleLayers, detectionMode, onSelectPlot };
   const [satelliteFailed, setSatelliteFailed] = useState(false);
+  const [renderReady, setRenderReady] = useState(false);
   const imagery = imageryConfiguration();
 
   useEffect(() => {
@@ -118,7 +129,9 @@ export function OperationalMapCanvas({ data, selectedPlotId, visibleLayers, dete
       const current = latest.current;
       installLayers(map, current.data);
       updatePresentation(map, current.selectedPlotId, current.visibleLayers, current.detectionMode);
+      updateMobilePadding(map, current.selectedPlotId);
     };
+    const onResize = () => updateMobilePadding(map, latest.current.selectedPlotId);
     const selectPlot = (event: MapLayerMouseEvent) => {
       const plotId = event.features?.[0]?.properties?.plotId;
       if (typeof plotId === 'string') latest.current.onSelectPlot(plotId);
@@ -127,19 +140,28 @@ export function OperationalMapCanvas({ data, selectedPlotId, visibleLayers, dete
       const failure = event as unknown as { sourceId?: string; error?: { message?: string } };
       const tileHost = new URL(imagery.tileUrl, window.location.href).host;
       if (failure.sourceId === 'satellite' || (tileHost && failure.error?.message?.includes(tileHost))) {
+        setRenderReady(false);
         setSatelliteFailed(true);
         map.setStyle(fallbackStyle);
       }
     };
+    const onIdle = () => {
+      if (map.getLayer(MAP_LAYER_IDS.plotFill)) setRenderReady(true);
+    };
     map.on('load', sync);
     map.on('style.load', sync);
+    map.on('idle', onIdle);
     map.on('click', MAP_LAYER_IDS.plotFill, selectPlot);
     map.on('error', onError);
+    window.addEventListener('resize', onResize);
+    onResize();
     return () => {
       map.off('load', sync);
       map.off('style.load', sync);
+      map.off('idle', onIdle);
       map.off('click', MAP_LAYER_IDS.plotFill, selectPlot);
       map.off('error', onError);
+      window.removeEventListener('resize', onResize);
       map.remove();
       mapRef.current = null;
     };
@@ -151,10 +173,11 @@ export function OperationalMapCanvas({ data, selectedPlotId, visibleLayers, dete
       installLayers(map, data);
       updatePresentation(map, selectedPlotId, visibleLayers, detectionMode);
     }
+    if (map) updateMobilePadding(map, selectedPlotId);
   }, [data, selectedPlotId, visibleLayers, detectionMode]);
 
   return <div className="operational-map-shell">
-    <div ref={containerRef} className="operational-map-canvas" aria-label="Mapa operacional de talhões e detecções orbitais não confirmadas" />
+    <div ref={containerRef} className="operational-map-canvas" data-render-ready={renderReady} aria-label="Mapa operacional de talhões e detecções orbitais não confirmadas" />
     <div className="operational-map-legend" aria-label="Legenda do mapa">
       <strong>Perigo de incêndio</strong>
       <span><i style={{ backgroundColor: dangerColor('low') }} />Baixo</span>
@@ -165,7 +188,7 @@ export function OperationalMapCanvas({ data, selectedPlotId, visibleLayers, dete
       <small>Prioridade operacional no painel do talhão.</small>
     </div>
     <div className="operational-map-credits">
-      <span>Dados operacionais simulados</span>
+      <span>{data.data_origin === 'simulated' ? 'Dados operacionais simulados' : 'Dados operacionais externos'}</span>
       <span>Imagem base: {imagery.attribution}, {imagery.dateLabel}. Não representa observação atual.</span>
     </div>
     {satelliteFailed && <div className="operational-map-notice" role="status">

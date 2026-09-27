@@ -47,7 +47,7 @@ export function OperationsHud({ data, selectedPlotId, onSelectPlot, visibleLayer
         <Typography variant="body2">{data.farm.name}</Typography>
         <Typography variant="caption">Período: até {new Date(data.as_of).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })}</Typography>
       </Box>
-      <Chip label="Dados simulados — demonstração" color="warning" size="small" className="operations-demo-chip" />
+      <Chip label={data.data_origin === 'simulated' ? 'Dados simulados — demonstração' : 'Dados externos · via API'} color="warning" size="small" className="operations-demo-chip" />
       <TextField
         label="Pesquisar talhão"
         value={query}

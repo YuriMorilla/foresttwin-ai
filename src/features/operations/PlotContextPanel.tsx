@@ -43,7 +43,7 @@ export function PlotContextPanel({ data, plotId, onClose }: PlotContextPanelProp
         </Box>
         <IconButton aria-label="Fechar contexto" onClick={onClose} size="large">×</IconButton>
       </Stack>
-      <Chip label="Dados simulados — demonstração" color="warning" size="small" />
+      <Chip label={data.data_origin === 'simulated' ? 'Dados simulados — demonstração' : 'Dados externos · via API'} color="warning" size="small" />
       <Typography variant="caption" sx={{ display: 'block' }}>{data.farm.name} · situação em {timeLabel(data.as_of)}</Typography>
       <Divider />
       <Stack spacing={1}>
@@ -74,7 +74,7 @@ export function PlotContextPanel({ data, plotId, onClose }: PlotContextPanelProp
       </Box>
       <Divider />
       <Box component="section" aria-label="Meteorologia da fazenda">
-        <Typography variant="subtitle2">Meteorologia da fazenda · simulada</Typography>
+        <Typography variant="subtitle2">Meteorologia da fazenda · {data.data_origin === 'simulated' ? 'simulada' : 'fonte externa'}</Typography>
         <Typography variant="body2">Contexto da fazenda; não representa medição local do talhão.</Typography>
         {data.sensors.length > 0 ? data.sensors.map((sensor) => <Box key={sensor.id} className="operations-station">
           <Typography variant="body2">Estação {sensor.id}</Typography>

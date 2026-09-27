@@ -1,0 +1,64 @@
+import { expect, test } from '@playwright/test';
+
+test.beforeEach(async ({ page }) => {
+  await page.route('https://tiles.maps.eox.at/**', (route) => route.abort());
+  await page.goto('/');
+});
+
+test('desktop operator searches, changes layers, and inspects a plot', async ({ page }, testInfo) => {
+  const map = page.getByLabel('Mapa operacional de talhões e detecções orbitais não confirmadas');
+  await expect(map).toBeVisible();
+  await expect(page.getByText('Dados simulados — demonstração').first()).toBeVisible();
+  await expect(page.getByText('Imagem de satélite indisponível')).toBeVisible();
+  const notice = page.getByText('Imagem de satélite indisponível');
+  const noticeBox = await notice.boundingBox();
+  const hudBox = await page.getByRole('complementary', { name: 'Controles operacionais' }).boundingBox();
+  expect(noticeBox).not.toBeNull();
+  expect(hudBox).not.toBeNull();
+  expect(noticeBox!.x).toBeGreaterThanOrEqual(hudBox!.x + hudBox!.width);
+
+  const hud = page.getByRole('complementary', { name: 'Controles operacionais' });
+  await hud.getByRole('checkbox', { name: 'Sensores' }).check();
+  await expect(hud.getByRole('checkbox', { name: 'Sensores' })).toBeChecked();
+  await hud.getByRole('radio', { name: 'Heatmap' }).check();
+  await expect(hud.getByRole('radio', { name: 'Heatmap' })).toBeChecked();
+  await hud.getByRole('textbox', { name: 'Pesquisar talhão' }).fill('plot-02');
+  await expect(hud.getByRole('button', { name: /Talhão 02/ })).toBeVisible();
+  await hud.getByRole('button', { name: /Talhão 02/ }).click();
+  const panel = page.getByRole('dialog', { name: 'Contexto do Talhão 02' });
+  await expect(panel).toBeVisible();
+  await expect(panel.getByText('Detecção orbital não confirmada')).toBeVisible();
+  await expect(panel.getByText('Validação humana necessária')).toBeVisible();
+  await expect(map).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('desktop-operator.png'), fullPage: true });
+});
+
+test('clicking a rendered demo plot selects it on the map', async ({ page }) => {
+  const map = page.getByLabel('Mapa operacional de talhões e detecções orbitais não confirmadas');
+  await expect(map).toBeVisible();
+  await expect(page.getByText('Imagem de satélite indisponível')).toBeVisible();
+  await expect(map).toHaveAttribute('data-render-ready', 'true');
+  await map.click({ position: { x: 700, y: 410 } });
+  await expect(page.getByRole('dialog', { name: 'Contexto do Talhão 03' })).toBeVisible();
+});
+
+test('mobile keeps an exposed map when the plot bottom sheet opens', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const map = page.getByLabel('Mapa operacional de talhões e detecções orbitais não confirmadas');
+  await expect(map).toBeVisible();
+  const hud = page.getByRole('complementary', { name: 'Controles operacionais' });
+  await hud.getByRole('textbox', { name: 'Pesquisar talhão' }).fill('plot-02');
+  await hud.getByRole('button', { name: /Talhão 02/ }).click();
+  const panel = page.getByRole('dialog', { name: 'Contexto do Talhão 02' });
+  await expect(panel).toBeVisible();
+  const mapBox = await map.boundingBox();
+  const panelBox = await panel.boundingBox();
+  expect(mapBox).not.toBeNull();
+  expect(panelBox).not.toBeNull();
+  expect(panelBox!.y - mapBox!.y).toBeGreaterThan(120);
+  await expect(map).toHaveAttribute('data-render-ready', 'true');
+  await page.screenshot({ path: testInfo.outputPath('mobile-before-map-click.png'), fullPage: true });
+  await map.click({ position: { x: 340, y: 106 } });
+  await expect(page.getByRole('dialog', { name: 'Contexto do Talhão 05' })).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('mobile-operator.png'), fullPage: true });
+});
