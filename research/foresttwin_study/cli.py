@@ -54,7 +54,8 @@ def _publish_directory(stage: Path, destination: Path) -> None:
 
 def _quality_rows(frame: pd.DataFrame) -> list[dict]:
     return [{'id': row.id, 'asset_sha256': row.asset_sha256,
-             'municipality_code': row.municipality_code, 'source_municipality': row.source_municipality,
+             'municipality_code': None if pd.isna(row.municipality_code) else row.municipality_code,
+             'source_municipality': row.source_municipality,
              'source_disagreement': bool(row.source_disagreement), 'on_boundary': bool(row.on_boundary)}
             for row in frame.loc[frame.municipality_code.isna() | frame.source_disagreement | frame.on_boundary]
             .sort_values(['asset_sha256', 'id']).itertuples(index=False)]
@@ -97,8 +98,10 @@ def build(repo_root: Path, *, fetcher=None) -> dict:
         cross_version = {'status': 'audited', 'scope': 'all MS-filtered 2025 detections',
                          'changed_count': len(changes),
                          'changes': [{'id': row.id, 'asset_sha256': row.asset_sha256,
-                                      'municipality_code_2019': row.municipality_code_2019,
-                                      'municipality_code_2023': row.municipality_code_2023}
+                                      'municipality_code_2019': (None if pd.isna(row.municipality_code_2019)
+                                                                 else row.municipality_code_2019),
+                                      'municipality_code_2023': (None if pd.isna(row.municipality_code_2023)
+                                                                 else row.municipality_code_2023)}
                                      for row in changes.itertuples(index=False)]}
         new.attrs['study_region'] = study_region_manifest(old, new, '5008305')
         new.attrs['study_audits'] = {

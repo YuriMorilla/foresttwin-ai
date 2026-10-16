@@ -5,13 +5,14 @@ from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 
 import geopandas as gpd
+import pandas as pd
 import pytest
 from shapely.geometry import box
 
 from foresttwin_study.contracts import Detection, RawAsset
 from foresttwin_study.evaluation import EvaluationReport
-from foresttwin_study.export import export_evaluation, export_study_snapshot
-from foresttwin_study.cli import build, _publish_directory
+from foresttwin_study.export import export_evaluation, export_study_snapshot, json_bytes
+from foresttwin_study.cli import build, _publish_directory, _quality_rows
 
 
 @pytest.fixture
@@ -84,6 +85,86 @@ def test_export_is_deterministic_for_same_inputs(inputs, tmp_path):
     reordered = [inputs[0][::-1], inputs[1].iloc[::-1], inputs[2], inputs[3][::-1]]
     export_study_snapshot(*reordered, second)
     assert first.read_bytes() == second.read_bytes()
+
+
+@pytest.mark.parametrize('missing', [None, float('nan'), pd.NA])
+def test_quality_records_serialize_missing_codes_as_null_without_dropping_rows(missing):
+    rows = pd.DataFrame([
+        {'id': 'unmatched', 'asset_sha256': 'a' * 64, 'municipality_code': missing,
+         'source_municipality': 'Outside', 'source_disagreement': False, 'on_boundary': False},
+        {'id': 'disagreement', 'asset_sha256': 'a' * 64, 'municipality_code': '5000203',
+         'source_municipality': 'Other name', 'source_disagreement': True, 'on_boundary': False},
+        {'id': 'boundary', 'asset_sha256': 'a' * 64, 'municipality_code': '5008305',
+         'source_municipality': 'Três Lagoas', 'source_disagreement': False, 'on_boundary': True},
+        {'id': 'clean', 'asset_sha256': 'a' * 64, 'municipality_code': '5008305',
+         'source_municipality': 'Três Lagoas', 'source_disagreement': False, 'on_boundary': False},
+    ])
+    payload = json_bytes(_quality_rows(rows))
+    records = json.loads(payload)
+    assert [row['id'] for row in records] == ['boundary', 'disagreement', 'unmatched']
+    assert [row['municipality_code'] for row in records] == ['5008305', '5000203', None]
+    assert records[-1]['source_municipality'] == 'Outside'
+    assert payload == json_bytes(_quality_rows(rows.iloc[::-1]))
+
+
+def test_build_preserves_unmatched_and_cross_version_null_codes_offline(tmp_path):
+    # Keep the complete pipeline real; only official network acquisition is replaced.
+    assets = {}
+
+    def fetch(spec, raw_root):
+        if spec.key in assets:
+            return assets[spec.key]
+        directory = tmp_path / 'fixtures' / spec.key
+        directory.mkdir(parents=True)
+        path = directory / 'source.zip'
+        if spec.key.startswith('inpe-'):
+            year = int(spec.key[-4:])
+            points = [('training', -48.75, 'Other')]
+            if year == 2025:
+                points += [('inside', -51.5, 'Três Lagoas'), ('lost', -48.25, 'Other'),
+                           ('gained', -49.25, 'Other'), ('unmatched', -40, 'Outside')]
+            text = 'id_bdq,foco_id,lat,lon,data_pas,pais,estado,municipio,bioma\n'
+            text += ''.join(f'{index},{name}-{year},-20.5,{lon},{year}-02-01T12:00:00Z,BR,MS,{municipality},Cerrado\n'
+                            for index, (name, lon, municipality) in enumerate(points))
+            with zipfile.ZipFile(path, 'w') as archive:
+                archive.writestr('detections.csv', text)
+        else:
+            other = box(-49, -21, -48, -20) if spec.key.endswith('2019') else box(-49.5, -21, -48.5, -20)
+            frame = gpd.GeoDataFrame({'CD_MUN': ['5008305', '5000203'],
+                                      'NM_MUN': ['Três Lagoas', 'Other']},
+                                     geometry=[box(-52, -21, -51, -20), other], crs=4674)
+            frame.to_file(directory / 'municipalities.shp', encoding='UTF-8')
+            with zipfile.ZipFile(path, 'w') as archive:
+                for member in sorted(directory.glob('municipalities.*')):
+                    archive.write(member, member.name)
+        assets[spec.key] = RawAsset(spec.key, hashlib.sha256(path.read_bytes()).hexdigest(), path,
+                                    datetime(2026, 10, 15, tzinfo=timezone.utc), spec.url,
+                                    {'last-modified': 'Wed, 20 May 2020 13:01:00 GMT'})
+        return assets[spec.key]
+
+    result = build(tmp_path, fetcher=fetch)
+    published = tmp_path / 'public/study'
+    snapshot = json.loads((published / 'ms-2025.json').read_bytes())
+    version = tmp_path / 'research/data/builds' / result['build_id']
+    model_quality = json.loads((version / 'assignment-2019-quality.json').read_bytes())
+    assert [(row['id'], row['municipality_code']) for row in model_quality] == [
+        ('gained-2025', None), ('unmatched-2025', None)]
+    assert [(row['id'], row['municipality_code']) for row in snapshot['audits']['map_quality_records']] == [
+        ('lost-2025', None), ('unmatched-2025', None)]
+    assert snapshot['audits']['cross_version']['changed_count'] == 2
+    assert snapshot['audits']['cross_version']['changes'] == [
+        {'id': 'gained-2025', 'asset_sha256': assets['inpe-ref-2025'].sha256,
+         'municipality_code_2019': None, 'municipality_code_2023': '5000203'},
+        {'id': 'lost-2025', 'asset_sha256': assets['inpe-ref-2025'].sha256,
+         'municipality_code_2019': '5000203', 'municipality_code_2023': None}]
+    assert snapshot['audits']['map_assignment']['unmatched_rows'] == 2
+    assert snapshot['audits']['model_assignment_2019']['unmatched_rows'] == 2
+    assert [row['id'] for row in snapshot['detections']] == ['inside-2025']
+    dataset_audit = json.loads((version / 'dataset-audit.json').read_bytes())
+    assert dataset_audit['unmatched_assignments_by_year']['2025'] == 2
+    first = {item.name: item.read_bytes() for item in published.iterdir()}
+    assert build(tmp_path, fetcher=fetch)['build_id'] == result['build_id']
+    assert {item.name: item.read_bytes() for item in published.iterdir()} == first
 
 
 def test_source_change_creates_new_manifest_version(inputs, tmp_path):
