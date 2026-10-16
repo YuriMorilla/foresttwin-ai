@@ -21,7 +21,7 @@ body { overflow: hidden; }
 .fireops-app .operations-layer-list { display: flex; }
 .fireops-app .operations-priority-list { gap: 6px; }
 .fireops-app .operations-plot-button { border-color: #b4c5b0; }
-.fireops-app .operations-context-paper { top: 80px; height: calc(100dvh - 80px); width: 350px; }
+.fireops-app .operations-context-paper { top: var(--fireops-header-height, 80px); height: calc(100dvh - var(--fireops-header-height, 80px)); width: 350px; }
 .fireops-app .operational-map-credits { left: 350px; max-width: min(520px, calc(100% - 410px)); }
 .fireops-app .operational-map-notice { left: 350px; max-width: min(460px, calc(100% - 590px)); }
 .has-selection .operational-map-legend { right: 364px; }

@@ -1,0 +1,74 @@
+.study-workspace { height: 100dvh; display: flex; flex-direction: column; color: #213f37; background: #f4f6ef; }
+.study-header { min-height: 80px; padding: 14px 22px; display: flex; align-items: center; justify-content: space-between; gap: 20px; border-bottom: 1px solid #bac8bc; }
+.study-brand { display: flex; align-items: center; gap: 10px; }
+.study-brand strong { font-size: 20px; letter-spacing: -.5px; }
+.study-brand strong span { font-weight: 400; }
+.study-brand small, .study-mode > span { display: block; font-size: 11px; color: #576e60; }
+.study-mode { display: grid; gap: 4px; }
+.app-mode-select { font: inherit; color: #254b3c; font-size: 11px; font-weight: 700; background: #fff; border: 1px solid #a5b8a7; padding: 4px; border-radius: 5px; max-width: 180px; }
+.fireops-app .workspace-mode { line-height: 1.2; }
+.fireops-app .app-mode-select { height: 20px; padding: 0 3px; font-size: 10px; }
+.study-body { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 370px; min-height: 0; }
+.study-geography { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: #142f32; }
+.study-map-shell { flex: 1; position: relative; min-height: 0; }
+.study-map { position: absolute; inset: 0; }
+.study-map-key { position: absolute; top: 16px; left: 16px; background: #102d2ce8; border: 1px solid #658f7c; color: #edf4df; padding: 10px 12px; border-radius: 7px; display: grid; gap: 6px; font-size: 11px; pointer-events: none; }
+.study-map-key span { display: flex; align-items: center; gap: 7px; }
+.study-municipality-key { width: 13px; height: 11px; border: 1px solid #b1d4bc; background: #578d7b; }
+.study-point-key { width: 10px; height: 10px; border-radius: 50%; background: #ffb76b; }
+.study-map-credit { position: absolute; bottom: 8px; left: 10px; color: #d6e7d7; background: #142f32dd; font-size: 10px; padding: 4px 7px; border-radius: 4px; pointer-events: none; }
+.study-map-caption { padding: 12px 18px; color: #d9ebd6; background: #1a3c3b; border-top: 1px solid #4e7466; font-size: 11px; line-height: 1.6; }
+.study-map-caption strong { display: block; color: #ffdcaa; font-size: 13px; margin-bottom: 3px; }
+.study-panel { overflow: auto; padding: 16px 18px 28px; border-left: 1px solid #b5c7b8; font-size: 12px; line-height: 1.55; }
+.study-panel h1 { font-size: 21px; line-height: 1.3; margin: 18px 0 6px; letter-spacing: -.6px; }
+.study-panel h2 { font-size: 16px; margin: 16px 0 7px; }
+.study-panel h3 { font-size: 14px; margin: 22px 0 8px; }
+.study-panel h4 { margin: 12px 0 6px; }
+.study-panel p { margin: 8px 0 12px; }
+.study-panel a { color: #245c56; text-underline-offset: 2px; }
+.study-panel button, .study-state button { cursor: pointer; font: inherit; color: inherit; border: 1px solid #b8c9ba; background: #fff; border-radius: 6px; padding: 8px 10px; }
+.study-tabs { display: flex; gap: 5px; position: sticky; top: -16px; padding: 5px 0 8px; background: #f4f6ef; z-index: 2; }
+.study-tabs button { flex: 1; font-size: 11px; }
+.study-tabs button[aria-pressed=true] { color: #f1f6e8; background: #285b4e; border-color: #285b4e; }
+.study-intro { color: #5b7164; }
+.study-period { display: flex; gap: 10px; margin-top: 16px; }
+.study-period label { display: grid; gap: 4px; font-size: 11px; flex: 1; min-width: 0; }
+.study-period input { width: 100%; min-width: 0; border: 1px solid #b3c4b6; border-radius: 5px; padding: 7px 5px; font: inherit; background: #fff; color: #254c3d; }
+.study-count { font-weight: 700; padding-bottom: 10px; border-bottom: 1px solid #cbd6ca; }
+.study-municipalities { display: grid; gap: 6px; }
+.study-municipalities button { display: flex; justify-content: space-between; align-items: center; text-align: left; }
+.study-municipalities button[aria-pressed=true] { border-color: #467b5d; background: #e3eddd; }
+.study-municipalities small { display: block; font-size: 9px; color: #67806b; }
+.study-municipalities strong { font-size: 18px; color: #56764e; }
+.study-selection { position: relative; padding: 12px; border: 1px solid #b99755; background: #fff9e7; border-radius: 7px; margin: 12px 0; overflow-wrap: anywhere; }
+.study-selection h2 { margin-top: 0; padding-right: 22px; }
+.study-selection .study-close { position: absolute; right: 6px; top: 6px; padding: 1px 8px; }
+.study-hash { overflow-wrap: anywhere; font-family: ui-monospace, monospace; font-size: 10px; }
+.study-panel details { margin: 12px 0; border-top: 1px solid #c9d5c7; padding-top: 10px; }
+.study-panel summary { cursor: pointer; font-weight: 650; }
+.study-detection-list button { display: block; width: 100%; text-align: left; margin: 5px 0; font-size: 11px; }
+.study-provenance { margin-top: 20px; color: #51695a; font-size: 11px; }
+.study-conclusion { padding: 12px; background: #fff1dd; border: 1px solid #d1ac72; border-radius: 7px; }
+.study-table-scroll { overflow-x: auto; }
+.study-panel table { width: 100%; border-collapse: collapse; font-size: 10px; line-height: 1.5; }
+.study-panel th, .study-panel td { padding: 6px 4px; border-bottom: 1px solid #d2dccc; text-align: right; vertical-align: top; }
+.study-panel th:first-child, .study-panel td:first-child { text-align: left; }
+.study-panel caption { color: #647960; text-align: left; margin-bottom: 5px; }
+.study-state { margin: auto; max-width: 420px; padding: 30px; }
+.study-state h1 { font-size: 22px; }
+.study-map-error { position: absolute; top: 90px; left: 12px; background: #fff3df; padding: 12px; max-width: 280px; font-size: 12px; }
+@media (max-width: 700px) {
+  .study-header { min-height: 85px; padding: 10px 12px; gap: 8px; }
+  .study-brand { gap: 7px; }
+  .study-brand strong { font-size: 16px; }
+  .study-brand small { font-size: 9px; max-width: 175px; }
+  .study-mode { max-width: 140px; }
+  .study-mode > span { font-size: 9px; }
+  .app-mode-select { max-width: 140px; font-size: 10px; }
+  .study-body { grid-template-columns: 1fr; grid-template-rows: minmax(270px, 45%) minmax(0, 1fr); }
+  .study-panel { border-left: 0; border-top: 1px solid #9eb9a7; padding: 12px 14px 24px; }
+  .study-map-key { top: 8px; left: 8px; font-size: 9px; padding: 7px; }
+  .study-map-caption { padding: 7px 12px; font-size: 9px; }
+  .study-map-caption strong { font-size: 11px; }
+  .study-tabs { top: -12px; }
+}
