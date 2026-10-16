@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { act, cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createDemoScenario } from '../../src/demo/scenario';
 import App from '../../src/app/App';
 
 // WebGL cannot run in jsdom; the real canvas is exercised in Playwright.
 vi.mock('../../src/features/map/OperationalMapCanvas', () => ({ OperationalMapCanvas: () => null }));
-afterEach(() => { cleanup(); vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 
 function httpResponse(body: unknown, status = 200) {
   vi.stubEnv('VITE_FIREOPS_API_URL', 'https://api.example.test');
@@ -15,6 +15,24 @@ function httpResponse(body: unknown, status = 200) {
 }
 
 describe('operator journey', () => {
+  it('measures header changes on window resize and cleans up when ResizeObserver is unavailable', () => {
+    vi.stubGlobal('ResizeObserver', undefined);
+    vi.stubEnv('VITE_FIREOPS_API_URL', 'https://api.example.test');
+    vi.stubGlobal('fetch', () => new Promise(() => {}));
+    let headerHeight = 88;
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(() => new DOMRect(0, 0, 900, headerHeight));
+    const { unmount } = render(<App />);
+    const workspace = screen.getByRole('main');
+    expect(workspace.style.getPropertyValue('--fireops-header-height')).toBe('88px');
+    headerHeight = 112;
+    act(() => { window.dispatchEvent(new Event('resize')); });
+    expect(workspace.style.getPropertyValue('--fireops-header-height')).toBe('112px');
+    unmount();
+    headerHeight = 140;
+    act(() => { window.dispatchEvent(new Event('resize')); });
+    expect(workspace.style.getPropertyValue('--fireops-header-height')).toBe('112px');
+  });
+
   it('starts in explicit demo mode and opens and closes the selected plot context', async () => {
     vi.stubEnv('VITE_FIREOPS_API_URL', '');
     const user = userEvent.setup();

@@ -1,6 +1,6 @@
 # Arquitetura implementada — FireOps MVP
 
-`PROJECT_MEMORY.md` é a fonte canônica (seções 22 e 24). Este documento descreve o **código presente** nesta fatia web, sem antecipar a implementação do monólito modular planejado.
+`PROJECT_MEMORY.md` é a fonte canônica (seções 22 e 24). Este documento descreve o **código presente** no MVP web e no Estudo MS, sem antecipar a implementação do monólito modular planejado.
 
 ## Fluxo atual
 
@@ -23,6 +23,18 @@ App (React, TanStack Query)
 
 O mapa renderiza talhões coloridos por **FireDanger**, detecções e sensores como camadas distintas. Uma avaliação com qualidade insuficiente recebe a cor de “dados insuficientes”, independentemente do nível informado. A prioridade demonstrativa aparece na lista e no painel contextual. Em resposta de origens mistas, estilos e legenda distinguem registros simulados dos externos; no modo heatmap misto, só detecções externas entram no heatmap e as simuladas continuam como pontos. A imagem raster é contexto visual independente das observações operacionais. Quando falha, há aviso e estilo cartográfico simplificado.
 
+## Fatia implementada de pesquisa INPE/MS
+
+Conforme ADR 0002, `research/foresttwin_study` executa `sources → observations → geography → dataset → evaluation → export`, orquestrado por `python -m foresttwin_study build --repo-root .`. Python 3.13 e dependências são travados em `research/uv.lock`. Há sete arquivos oficiais: INPE 2021–2025 e IBGE MS 2019/2023. O ano 2024 só integra fonte/auditoria, sem painel/ajuste. Brutos imutáveis e manifesto append-only ficam em `research/data/raw/`; builds completos em `research/data/builds/<build_id>/`, ambos ignorados pelo Git.
+
+A malha 2019 fornece labels municipais e features estáticas publicadas antes do treino; a malha 2023 fornece cinco polígonos regionais de exibição e associação dos 85 pontos de 2025. Associações e áreas usam geometria original; simplificação de 100 m só afeta display. Treino/validação excluem Três Lagoas e a união de seus vizinhos em ambas as versões. Calendário e geografia entram no modelo; focos históricos só entram como labels. O target municipal é (t,t+72h], diário UTC. A avaliação preserva resultados temporal e espacial separados, inclusive G2 não atingido.
+
+O CLI valida tudo em staging e publica o diretório completo `public/study/`, com `ms-2025.json`, `evaluation-2025.json` e `manifest.json`. Hashes/versionamento distinguem entrada, conteúdo e bytes finais. Versões anteriores de brutos/relatórios são preservadas. A troca de diretório no Windows pode ter breve ausência; não é recuperação garantida de queda de energia.
+
+`App` oferece entrada explícita Estudo MS e mantém o estado do demo montado. `loadStudy` lê os dois JSONs, aplica schemas próprios Zod (`StudySnapshot` e `StudyEvaluation`), verifica `build_id`, fontes e recorte. Erros HTTP/contrato/versão permanecem indisponíveis. `StudyWorkspace`/`StudyMap` mostram histórico, filtros de passagem UTC, seleção, proveniência e método/resultados, sem `OperationalMap`, fazenda, talhão, FireDanger ou prioridade operacional. `as_of` do snapshot é contexto de obtenção; disponibilidade histórica por linha é desconhecida. Esse fluxo é de leitura pública, sem API/backend/banco ou garantias de tenancy.
+
+Reprodução, dicionário, hashes, métricas e rollback: [estudo](docs/research/INPE_MS_STUDY.md) e [ADR 0002](docs/adr/0002-inpe-ms-research-slice.md). A CI verifica uv lock e testes científicos com fixtures, além dos quatro gates frontend; Playwright e build oficial são gates locais documentados.
+
 ## Evolução planejada
 
-O monólito modular, API, workers, persistência PostGIS, ingestão idempotente, tenancy, auditoria e modelos são arquitetura **planejada** em `PROJECT_MEMORY.md`, não componentes desta entrega. A próxima fatia deve fornecer a rota HTTP com autenticação, autorização e origem temporal auditável, mantendo `FireOpsGateway` como limite do frontend. Alterações em semântica, stack, segurança, tenancy, targets ou claims exigem ADR e atualização da memória canônica.
+O monólito modular, API, workers, persistência PostGIS, ingestão operacional idempotente, tenancy, auditoria operacional e modelos de produto são arquitetura **planejada** em `PROJECT_MEMORY.md`, não componentes desta entrega. A próxima fatia deve fornecer a rota HTTP com autenticação, autorização e origem temporal auditável, mantendo `FireOpsGateway` como limite do frontend. Alterações em semântica, stack, segurança, tenancy, targets ou claims exigem ADR e atualização da memória canônica.

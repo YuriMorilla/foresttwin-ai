@@ -37,6 +37,10 @@ function OperatorWorkspace({ modeSelector }: { modeSelector: ReactNode }) {
     if (!header || !app) return;
     const updateHeaderHeight = () => app.style.setProperty('--fireops-header-height', `${header.getBoundingClientRect().height}px`);
     updateHeaderHeight();
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', updateHeaderHeight);
+      return () => window.removeEventListener('resize', updateHeaderHeight);
+    }
     const observer = new ResizeObserver(updateHeaderHeight);
     observer.observe(header);
     return () => observer.disconnect();

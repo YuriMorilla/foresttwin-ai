@@ -1,4 +1,4 @@
-# ForestTwin FireOps — MVP demonstrativo
+# ForestTwin FireOps — demo e Estudo MS
 
 Aplicação web Map First para explorar talhões, condições de perigo e detecções orbitais **não confirmadas** no contexto de uma fazenda fictícia. É uma demonstração de apoio à decisão, sem evidência de campo ou validação científica. Nenhuma prioridade demonstrativa cria um alerta ou autoriza despacho.
 
@@ -14,6 +14,22 @@ pnpm dev
 Abra o endereço exibido pelo Vite. Sem `VITE_FIREOPS_API_URL`, a aplicação inicia explicitamente em **Modo demonstração**. O cenário em `src/demo/scenario.ts` tem `as_of=2026-09-26T12:00:00Z`, uma fazenda fictícia, seis talhões, três detecções orbitais não confirmadas, uma estação meteorológica fictícia e histórico demonstrativo. Todos os registros locais usam `data_origin=simulated`. O controle de período filtra observações do cenário fixo; ele não torna os dados atuais. Selecionar “Sem dados · demonstração” mostra o estado vazio.
 
 No mapa, pesquise pelo nome ou ID de um talhão, selecione pela lista ou pelo polígono, ligue ou desligue talhões, detecções e sensores, e alterne as detecções entre pontos e heatmap. O painel contextual mostra FireDanger, prioridade demonstrativa, origem, qualidade, tempos, `reason_codes` e a necessidade de validação humana. Em telas pequenas, o contexto aparece como painel inferior e o mapa permanece visível.
+
+## Estudo MS com dados reais
+
+Abra a entrada **Estudo MS** no seletor da aplicação. Ela mostra 85 detecções orbitais históricas INPE de 2025 em cinco municípios IBGE da região de Três Lagoas, com filtro de datas UTC, seleção, hashes, fonte e distinção entre passagem e obtenção. Os pontos são centros de pixels e permanecem **não confirmados**. A região é municipal, sem atribuição a talhões ou empresas. O estudo usa JSON público próprio; erros de carregamento/contrato/versão aparecem como indisponibilidade.
+
+O pacote `research/` implementa estudo retrospectivo do alvo municipal `(t,t+72h]`. Treina em 2021–2022, seleciona em 2023, audita/exclui 2024 e testa 2025 com a região totalmente reservada do ajuste. O modelo supera o baseline temporal, mas tem AP/Brier espacial 0.064886784/0.063081989 contra 0.078808649/0.062908409 do baseline: **G2 não atingido**. Não há validação operacional ou de campo. Limiares/top-5 são experimentais e não criam alertas.
+
+Para reproduzir ingestão oficial, auditorias, painel, avaliação e bundle, instale uv e execute da raiz (Python 3.13 é gerenciado por uv):
+
+```sh
+uv sync --project research --locked --python 3.13
+uv run --project research pytest research/tests -q
+uv run --project research python -m foresttwin_study build --repo-root .
+```
+
+O build requer internet para sete ZIPs oficiais. Brutos imutáveis e relatórios completos ficam em `research/data/raw/` e `research/data/builds/`, fora do Git; o bundle reduzido está em `public/study/`. Fonte igual reutiliza primeira obtenção, mantendo reconstruções determinísticas com mesmo ambiente/manifesto. Veja [método, dicionário, hashes e limites](docs/research/INPE_MS_STUDY.md) e [ADR 0002](docs/adr/0002-inpe-ms-research-slice.md). Para apenas abrir o bundle já versionado, basta executar o frontend.
 
 ## Modo HTTP
 
@@ -44,10 +60,10 @@ pnpm exec playwright install chromium
 pnpm exec playwright test
 ```
 
-Os testes de navegador usam Chromium e interceptam os tiles externos. O CI executa instalação com lockfile congelado e os quatro primeiros gates. A inspeção manual do mapa deve complementar testes automatizados quando a aparência for alterada.
+Os testes de navegador usam Chromium e interceptam os tiles externos. O CI executa instalação pnpm com lockfile congelado e os quatro primeiros gates, além da instalação `uv sync --project research --locked --python 3.13` e testes científicos com o uv lockfile. Os testes CI usam fixtures; o build oficial completo e Playwright são gates locais documentados. A inspeção manual do mapa deve complementar testes automatizados quando a aparência for alterada.
 
 ## Estado e fontes de verdade
 
-Esta fatia **não** inclui backend, autenticação, autorização, RLS, isolamento de tenants, ingestão real, banco, modelos validados, confirmação de incidentes, ações operacionais, alertas persistidos, validação em campo ou prontidão para produção. O HTTP gateway é um limite de integração, não uma integração disponível. Um foco orbital não é incêndio confirmado, área queimada ou dano.
+Esta fatia **não** inclui backend, autenticação, autorização, RLS, isolamento de tenants, ingestão operacional, banco, modelos validados para operação, confirmação de incidentes, ações operacionais, alertas persistidos, validação em campo ou prontidão para produção. O HTTP gateway é um limite de integração, não uma integração disponível. Um foco orbital não é incêndio confirmado, área queimada ou dano.
 
-Leia `PROJECT_MEMORY.md` antes de mudar semântica ou arquitetura. A ordem de autoridade está na seção 24 e os invariantes na seção 22. Consulte também `ARCHITECTURE.md`, `SECURITY.md`, `docs/domain/DOMAIN_MODEL.md` e `docs/adr/0001-map-first-demo-architecture.md`.
+Leia `PROJECT_MEMORY.md` antes de mudar semântica ou arquitetura. A ordem de autoridade está na seção 24 e os invariantes na seção 22. Consulte também `ARCHITECTURE.md`, `SECURITY.md`, `docs/domain/DOMAIN_MODEL.md`, `docs/adr/0001-map-first-demo-architecture.md`, `docs/adr/0002-inpe-ms-research-slice.md` e `docs/research/INPE_MS_STUDY.md`.

@@ -164,17 +164,21 @@ O protótipo possui:
 - interface desktop em formato HUD;
 - interface mobile com bottom sheet.
 
-Todos os dados atuais são simulados e carregam:
+Os dados do modo operacional demonstrativo são simulados e carregam:
 
 data_origin=simulated
 
 A existência dessa demonstração não significa que os modelos foram validados cientificamente ou em campo.
 
+Desde 2026-10-16 existe também a fatia **Estudo MS**, aprovada em 2026-10-15 e formalizada na ADR 0002. Ela tem contrato separado do demo e apresenta 85 detecções orbitais INPE de 2025 e cinco municípios IBGE 2023 (Água Clara, Brasilândia, Inocência, Selvíria e Três Lagoas), todos `data_origin=external`, históricos e não confirmados. Não são talhões, dados de empresas ou validação de campo. O pacote Python `research/` implementa ingestão imutável oficial, auditorias, painel município-dia, baseline/regressão logística, avaliação e exportação reproduzível de JSON versionado. O navegador valida contratos e `build_id` compatível, com erro explícito sem fallback ao demo. A API operacional, autenticação, tenancy, banco, alertas persistidos e shadow mode continuam planejados.
+
+Na avaliação real publicada, o modelo melhora AP/Brier temporal (0.189831624/0.069472457 versus 0.105509121/0.070665861), mas piora no teste espacial reservado (0.064886784/0.063081989 versus 0.078808649/0.062908409). G2 não atingido; não promover esse resultado a validação operacional. Fontes, hashes, contagens, partições, incerteza e comandos estão em `docs/research/INPE_MS_STUDY.md`.
+
 ## 9. Prontidão para APIs
 
 A interface não acessa o banco diretamente.
 
-Ela consome somente uma abstração chamada FireOpsGateway.
+No modo operacional demonstrativo/HTTP, ela consome uma abstração chamada FireOpsGateway. O Estudo MS carrega JSON estático por um loader próprio validado, sem banco.
 
 Atualmente existe uma implementação com dados simulados e uma implementação preparada para HTTP.
 
@@ -301,6 +305,8 @@ Aplicações móveis ou nativas só devem surgir quando houver requisitos de cam
 - SHAP e reason codes para explicabilidade;
 - MLflow para experimentos e registro de modelos.
 
+A fatia de pesquisa implementada usa Python 3.13/uv, pandas/NumPy, GeoPandas/Shapely/PyProj, scikit-learn e pytest, travados em `research/uv.lock`. Sua regressão logística e baseline sazonal são pesquisa municipal; LightGBM, SHAP e MLflow de produto permanecem planejados.
+
 ### Processamento assíncrono
 
 - outbox transacional no PostgreSQL;
@@ -415,11 +421,15 @@ Labels previstos:
 - orbital_confirmation: cicatriz de área queimada intersectando a unidade;
 - strong_label: incidente confirmado em campo.
 
-Target científico inicial:
+Target inicial de produto, ainda planejado para unidades florestais ou buffers versionados:
 
 label_fire_detection_72h = 1 quando uma detecção elegível ocorrer entre t+1h e t+72h dentro da unidade ou de um buffer versionado.
 
-Esse target estima futura detecção orbital. Ele não equivale diretamente à previsão de um incêndio real confirmado.
+Target municipal do **Estudo MS**, aprovado em 2026-10-15 e implementado conforme ADR 0002: `label_fire_detection_72h = 1` quando houver ao menos uma detecção elegível INPE do satélite de referência no município no intervalo **(t,t+72h]**, com corte diário às 00:00 UTC. Essa definição é específica do estudo e não altera silenciosamente o target inicial de produto.
+
+O estudo usa malha IBGE 2019 para features e associação de labels, calendário/geografia estática disponível antes de 2021, treino 2021–2022 e validação 2023 fora dos cinco municípios reservados. 2024 é auditado e excluído do painel/ajuste; 2025 separa teste temporal dos outros 74 municípios e teste espacial dos cinco reservados. Os últimos três dias de cada ano são excluídos por cobertura. Detecções anuais são labels retrospectivos, nunca features com disponibilidade histórica presumida. No mapa, `available_at=ingested_at` é a primeira obtenção completa do arquivo, com `observed_at <= available_at <= as_of`; não há replay operacional histórico.
+
+Ambos os targets estimam futura detecção orbital. Eles não equivalem à previsão de um incêndio real confirmado. Baseline e regressão logística do estudo são Predictions; limiares e top-5 estaduais são políticas experimentais de pesquisa, sem DecisionPriority operacional, alerta ou despacho. Métricas espaciais inferiores ao baseline, métricas nulas, incerteza e divergências de associação devem permanecer visíveis.
 
 FireExposure começa como um score geoespacial determinístico e permanece separado do target preditivo.
 
@@ -510,6 +520,8 @@ Antes da existência de ground truth de parceiros, o produto pode afirmar:
 
 “O modelo estima a probabilidade de futura detecção orbital associada a uma unidade de silvicultura e contextualiza sua exposição a fogo observado.”
 
+Esse é um claim de produto condicionado à implementação/avaliação correspondente, não um resultado já demonstrado pelo protótipo. Para a pesquisa implementada, o claim é: “O estudo retrospectivo estima futura detecção orbital por município de MS; melhora o baseline temporal, mas não o espacial, e não atingiu G2.” Não extrapolar suas métricas a unidades de silvicultura ou validação operacional.
+
 O produto não pode afirmar:
 
 - que prevê incêndios reais com certeza;
@@ -555,7 +567,7 @@ pnpm lint
 pnpm typecheck
 pnpm build
 
-O CI deve executar a mesma sequência com lockfile congelado.
+O CI executa a mesma sequência com lockfile pnpm congelado. Para a pesquisa implementada, também instala Python 3.13 com `uv sync --project research --locked --python 3.13` e executa `uv run --project research --locked pytest research/tests -q` usando `research/uv.lock`. A reprodução oficial completa usa `uv run --project research python -m foresttwin_study build --repo-root .`; fontes oficiais não são baixadas nos testes CI. Playwright complementa a verificação local da UI e do JSON real.
 
 Mudanças de semântica, stack, segurança, tenancy, targets ou claims exigem:
 
@@ -586,6 +598,9 @@ Ao trabalhar neste projeto:
 13. O histórico não pode ser sobrescrito silenciosamente.
 14. Não inventar resultados científicos, validações de campo ou integrações inexistentes.
 15. Alterações estruturais precisam de ADR.
+16. O Estudo MS usa município-dia e target (t,t+72h]; não atribuir suas observações ou métricas a talhões/empresas nem confundi-lo com o target inicial de produto.
+17. Preservar hashes, primeira obtenção, auditorias e versões brutas/completas do estudo; dados anuais sem disponibilidade histórica por linha não entram como features presumidamente disponíveis.
+18. Manter resultados espaciais inferiores ao baseline, G2 não atingido e métricas indefinidas como null; nenhum limiar/ranking experimental autoriza alerta ou ação operacional.
 
 ## 23. Dependências ainda abertas
 
@@ -622,5 +637,7 @@ PROJECT_MEMORY.md
 > especificações de domínio, dados ou ML
 > planos de execução
 > conversas e prompts externos
+
+A ADR 0002 formaliza a fatia de pesquisa aprovada e esta memória distingue seus targets e limites do produto. `docs/research/INPE_MS_STUDY.md` documenta o bundle publicado; fatos numéricos devem ser conferidos nos JSONs, no manifesto e nos hashes brutos reais antes de novos claims. Planos e relatórios de execução não provam por si só implementação ou validação de campo.
 
 O objetivo da próxima IA deve ser evoluir o ForestTwin por pequenas fatias verticais completas, sempre com critérios de aceitação, testes, segurança e documentação.
