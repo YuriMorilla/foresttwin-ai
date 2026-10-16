@@ -6,6 +6,7 @@ playwright-report/
 .superpowers/sdd/
 
 research/data/raw/
+research/data/builds/
 research/.venv/
 __pycache__/
 .pytest_cache/
