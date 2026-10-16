@@ -4,3 +4,8 @@ coverage/
 test-results/
 playwright-report/
 .superpowers/sdd/
+
+research/data/raw/
+research/.venv/
+__pycache__/
+.pytest_cache/
