@@ -142,3 +142,35 @@ def test_unmatched_detections_are_counted_without_municipal_labels():
     panel = build_panel(data, municipalities(), [2021], set())
     assert panel.label_fire_detection_72h.sum() == 0
     assert panel.attrs['unmatched_assignments_by_year'] == {'2021': 1}
+
+
+def test_rejects_mixed_annual_revisions_including_corrected_detection():
+    # A revised archive moves the same observation to another unit and date.
+    data = assignments([(0, '2021-01-02T00:00:00+00:00'),
+                        (1, '2021-07-02T00:00:00+00:00')])
+    data['id'] = 'same-corrected-focus'
+    data.loc[1, 'asset_sha256'] = 'b' * 64
+    with pytest.raises(ValueError, match='one.*hash.*year|annual.*version'):
+        build_panel(data, municipalities(), [2021], set())
+
+
+@pytest.mark.parametrize('invalid', ['missing', 'null', 'empty'])
+def test_requires_source_hash_for_each_observation(invalid):
+    data = assignments([(0, '2021-01-02T00:00:00+00:00')])
+    if invalid == 'missing':
+        data = data.drop(columns='asset_sha256')
+    else:
+        data['asset_sha256'] = None if invalid == 'null' else ''
+    with pytest.raises(ValueError, match='hash|columns'):
+        build_panel(data, municipalities(), [2021], set())
+
+
+def test_distinct_archive_hashes_across_years_preserve_both_years_labels():
+    data = assignments([(0, '2021-01-02T00:00:00+00:00'),
+                        (1, '2022-01-02T00:00:00+00:00')])
+    data.loc[1, 'asset_sha256'] = 'b' * 64
+    panel = build_panel(data, municipalities(), [2021, 2022], set())
+    jan_first = panel.loc[panel.as_of.dt.strftime('%m-%d') == '01-01']
+    assert jan_first.sort_values(['as_of', 'municipality_code']).label_fire_detection_72h.tolist() == [
+        1, 0, 0, 0, 0, 1, 0, 0]
+    assert panel.attrs['label_source_hashes'] == ['a' * 64, 'b' * 64]

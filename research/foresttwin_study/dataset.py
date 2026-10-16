@@ -64,7 +64,7 @@ def build_panel(assignments_2019: pd.DataFrame, municipalities_2019: gpd.GeoData
     if published_at.tzinfo is None or published_at >= pd.Timestamp('2021-01-01', tz='UTC'):
         raise ValueError('IBGE static features must be published before 2021')
 
-    required = {'municipality_code', 'observed_at', 'source_year', 'geometry_version'}
+    required = {'municipality_code', 'observed_at', 'source_year', 'geometry_version', 'asset_sha256'}
     if not required.issubset(assignments_2019.columns):
         raise ValueError('Missing assignment columns')
     observations = assignments_2019.copy()
@@ -75,7 +75,11 @@ def build_panel(assignments_2019: pd.DataFrame, municipalities_2019: gpd.GeoData
     observations['observed_at'] = _utc_times(observations.observed_at, 'observed_at')
     if not observations.observed_at.dt.year.eq(observations.source_year).all():
         raise ValueError('Observation timestamp does not match source_year')
-    if {'id', 'asset_sha256'}.issubset(observations.columns) and observations.duplicated(['id', 'asset_sha256']).any():
+    if not observations.asset_sha256.map(lambda value: isinstance(value, str) and bool(value.strip())).all():
+        raise ValueError('Every observation requires a nonempty source hash')
+    if not observations.groupby('source_year').asset_sha256.nunique().eq(1).all():
+        raise ValueError('Expected exactly one source hash per archive year; select one annual version')
+    if 'id' in observations and observations.duplicated(['id', 'asset_sha256']).any():
         raise ValueError('Duplicate observation identity')
     observations = observations.loc[observations.source_year.isin(years)]
 
@@ -130,7 +134,7 @@ def build_panel(assignments_2019: pd.DataFrame, municipalities_2019: gpd.GeoData
         'unmatched_assignments_by_year': {
             str(year): int(((observations.source_year == year) & observations.municipality_code.isna()).sum())
             for year in sorted(years)},
-        'label_source_hashes': sorted(observations.asset_sha256.unique()) if 'asset_sha256' in observations else [],
+        'label_source_hashes': sorted(observations.asset_sha256.unique()),
     }
     validate_partitions(panel, region_ids)
     return panel
