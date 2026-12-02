@@ -641,3 +641,53 @@ PROJECT_MEMORY.md
 A ADR 0002 formaliza a fatia de pesquisa aprovada e esta memória distingue seus targets e limites do produto. `docs/research/INPE_MS_STUDY.md` documenta o bundle publicado; fatos numéricos devem ser conferidos nos JSONs, no manifesto e nos hashes brutos reais antes de novos claims. Planos e relatórios de execução não provam por si só implementação ou validação de campo.
 
 O objetivo da próxima IA deve ser evoluir o ForestTwin por pequenas fatias verticais completas, sempre com critérios de aceitação, testes, segurança e documentação.
+
+## 25. Extensão regional autorizada em 2026-11-29
+
+ADR 0003 acrescenta Monitor regional INPE, consulta recente INMET, camada pública MapBiomas e experimento meteorológico exploratório. O bundle original Estudo MS é preservado. Consulte código/artefatos e relatórios atuais antes de citar números novos.
+
+`foresttwin_study.live` coleta lotes oficiais de dez minutos para os cinco municípios, preserva bytes e tentativas em SQLite local, publica `public/live/inpe.json` atomicamente e recupera lacunas nas últimas 24h. A UI mostra idade/cobertura/erros e oferece diário de revisão local exportável com identidade autodeclarada. A execução contínua depende do processo worker e computador ligados. Isso não fornece autenticação, entrega externa de alertas, operação multi-tenant ou validação de campo.
+
+`weather_recent` consulta estações INMET reais e publica `public/live/weather.json`. Respostas vazias são indisponibilidade, nunca chuva zero. Na implementação, a API recente retornou HTTP204 para as três estações consultadas. Não apresentar essa consulta como leitura meteorológica disponível.
+
+`silviculture` obtém tiles oficiais da plataforma MapBiomas classe9/2025. A máscara local é uma amostragem visual de aproximadamente72m; distâncias projetadas se referem a essa máscara e centros de pixels. Limites originais de talhão, espécie, proprietário e dano continuam desconhecidos.
+
+`weather` compara três modelos nos mesmos município-dias: referência mensal, calendário/geografia, e calendário/geografia com chuva7d, umidade mínima24h e vento máximo24h anteriores ao corte. Treino2021–22, seleção2023, avaliação2025 já conhecida, portanto exploratória. Arquivos anuais INMET não provam disponibilidade histórica por registro. Há imputação ajustada só no treino e cobertura explícita. Na primeira execução regional, AP melhorou (~0.0649→0.0769) e Brier piorou (~0.0631→0.0659); melhora conjunta não demonstrada. Brasilândia e Selvíria têm zero dias com cobertura meteorológica completa em2025 nas estações fixadas. Protocolo prospectivo2027 está documentado e exige congelamento auditável e inputs realmente disponíveis no corte. Nenhum resultado autoriza alerta crítico ou despacho.
+
+## 26. Polimento de uso regional
+
+Atualização 2026-12-01 conforme ADR0004: meteorologia atual tem fonte alternativa Open-Meteo/NOAA GFS (`gfs_global`), explicitamente `model_estimate`, para pontos de referência de cinco sedes municipais. Dados externos de modelo não equivalem a medições de estação nem a validação de previsão de fogo. `model_locations` preserva validade, primeira obtenção, consulta, URL/hash e unidades. Brutos/attempts ficam em research/data/open-meteo-recent. Falha usa último valor verificável com estado stale sem rejuvenescer timestamp. INMET continua com estado independente. Não usar essa fonte para substituir as features do estudo histórico INMET sem novo experimento. Silvicultura é verde; detecções orbitais são pontos laranja. Estado das fontes aparece acima do mapa e INPE atualizado se refere apenas aos lotes INPE.
+
+O monitor passa a ser a entrada padrão sem API operacional configurada. `?view=live`, `?view=study` e `?view=operations` abrem cada área diretamente e acompanham voltar/avançar do navegador. O cenário demonstrativo mantém seu estado depois de visitado. Cabeçalho e layout responsivo usam a identidade existente e dão prioridade ao mapa.
+
+O monitor oferece filtros de município, horas anteriores ao `as_of` do snapshot e revisão local. Mapa, lista e CSV usam a mesma seleção, ordenada por passagem recente. CSV contém coordenadas, horários UTC, satélite, fonte, hash e situação da revisão, com proteção para fórmulas de planilha. Selecionar município ou detecção centraliza o mapa; um botão restaura toda a região. Meteorologia e cobertura/fontes têm abas próprias. Datas de interface indicam Brasília e horários UTC permanecem na evidência. Fonte antiga, vazia ou inválida continua explicitamente identificada.
+
+## 27. Previsão contínua experimental
+
+Conforme ADR0005, `forecast_training` implementa novo ajuste regional município-hora com calendário, município, temperatura/umidade/vento GFS histórico e contagem recente da referência AQUA_M-T em (t-27h,t-3h]. O alvo é detecção futura da referência em (t,t+72h]. Malha original2019. Treino2021-04 a2022, validação2023 e teste2025 com purgas temporais. O novo ajuste usa os cinco municípios, sem validação espacial; não reinterpreta o estudo anterior que os reservou. Arquivos GFS históricos e anuais INPE não demonstram disponibilidade individual em tempo histórico. A hipótese de atraso3h e sensibilidades0/3/6h permanecem explícitas.
+
+Bundle novo em public/forecast/{model,evaluation,protocol,manifest}.json, com pinning de modelo/manifesto/entradas. O ajuste real usou162555linhas; teste43305horas municipais. AP/Brier do completo~0.189974/0.058774 versus mensal~0.155884/0.062980 e calendário~0.192437/0.058506. Incremento meteorologia/focos recentes não melhorou calendário. Intervalos pareados da diferença com mensal incluem0. No limiar experimental, precisão13.81%,recall61.88%,86.19% das janelas selecionadas falsamente positivas. Isso não autoriza alegação de confiabilidade operacional nem contagem de alertas/incidentes independentes.
+
+`forecast_live --watch` atualiza INPE/GFS a cada10min e emite uma previsão por município/hora, com as_of real após leitura das fontes. Preserva modelo, entradas e previsões imutáveis no SQLite research/data/live/forecast.sqlite3. Repete a mesma hora sem sobrescrever previsão. Recusa entradas antigas, futuras, inválidas, fora do suporte ou com cobertura insuficiente. As contagens usam a referência e a malha2019, relendo os brutos nacionais, não as associações2023 do mapa.
+
+Avaliação prospectiva após72h+6h exige cobertura completa. Lacunas são não avaliáveis; AP de uma classe fica null. Publicações tardias podem criar novas versões dos desfechos, inclusive depois da margem. As primeiras5previsões reais foram emitidas2026-12-02T01:06:43Z; confiabilidade prospectiva inicialmente pendente. Não tratar essas probabilidades experimentais como alerta ou decisão.
+
+Anomalia observada: loteINPE00:20 contém108registros semhora, de outros satélites. Monitor geral mantém erro. No cálculo específico do alvo, registros inequivocamente de outros satélites/regiões ou intervalos de data disjuntos podem ser excluídos com prova preservada. Datas parciais são intervalos, nunca meia-noite inventada; sobreposição potencial bloqueia emissão/apuração. Essa recuperação é específica à janela e não declara o lote genericamente válido.
+
+## 28. Apresentação do Estudo MS para TCC
+
+Curadoria de interface em 2026-12-01 mantém os artefatos científicos e seus resultados. Observações reúne mapa, filtros de município/data UTC, distribuição mensal dos pontos e CSV do mesmo recorte. Origem, hashes e detalhes completos ficam em seções expansíveis. Selecionar município filtra os registros; restaurar recorte completo volta aos 85 pontos de 2025.
+
+Método e resultados usa relatório amplo com problema, fontes, unidade de análise, particionamento, três experimentos selecionáveis, interpretação de AP/Brier, conclusões, limitações e reprodução. Extensões INMET e GFS têm validação própria; falha de uma extensão não vira zero nem bloqueia o original. Auditoria científica original, nulos e resultados desfavoráveis continuam acessíveis ao final. Diário e horário não são a mesma população; MapBiomas é contexto visual e não feature desses modelos.
+
+Apresentação amplia a leitura e permite sair com Esc. Impressão inclui os três experimentos; síntese TXT reúne números dos artefatos validados e fontes; downloads JSON preservam rastreabilidade. Esses recursos são material de apoio ao TCC, sem alterar o status exploratório, atingir G2 ou demonstrar confiabilidade operacional.
+
+## 29. Interface focada e contexto meteorológico por detecção
+
+Pedido posterior do usuário em2026-12-01 substitui a interface da seção28: retirar a aba FireOps e os controles de apresentação/método/resultados, pois fará slides externos. ADR0006 formaliza duas áreas ativas: Monitor regional e Histórico de detecções. Links operations caem no monitor; VITE_FIREOPS_API_URL não seleciona interface antiga. Código legado de contratos e artefatos científicos/brutos permanecem; não reativar essa aba sem instrução do usuário.
+
+Selecionar uma detecção mostra contexto GFS nas coordenadas solicitadas e na hora UTC truncada para baixo da passagem. Não usa a meteorologia atual para explicar2025 nem substitui o ponto pela sede municipal. Temperatura, umidade, vento/direção, precipitação e série de25registros horários até a hora da passagem são estimativas de grade. Chuva24h exige as24leituras horárias anteriores completas; faltas são null. Fonte, primeira obtenção, coordenadas retornadas e SHA-256 ficam acessíveis, com CSV. Não inferir causa, incêndio confirmado, perigo validado ou melhoria preditiva a partir desse contexto.
+
+`point_weather` preserva respostas originais e metadados em research/data/detection-weather, publica public/weather/detections.json atomicamente e aceita --watch (120s) para novosIDs do monitor. Publicação inclui os85históricos e o recorte live atual; evidências antigas permanecem no disco. available fica em cache imutável; partial/unavailable são tentados novamente após cooldown6h, com versões preservadas. Fonte recente api.open-meteo.com/v1/forecast; histórica historical-forecast-api.open-meteo.com/v1/forecast; modelo gfs_global, unidades explícitas. Dados de outroID/coordenada/passagem são recusados. O frontend relê o snapshot, não dispara ingestão. Sem coletor ligado, novos pontos podem ficar pendentes; falha meteorológica não bloqueia as detecções.
+
+A coleta inicial retornou85/85contextos históricos completos, com2125registros horários e10625valores meteorológicos externos. Isso é completude dessa coleta, não acurácia meteorológica ou confiabilidade de previsão de fogo. Modelos/avaliações originais permanecem inalterados, inclusive G2nãoatingido e validação operacional pendente.

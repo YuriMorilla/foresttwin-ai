@@ -14,6 +14,7 @@
 .study-map { position: absolute; inset: 0; }
 .study-map-key { position: absolute; top: 16px; left: 16px; background: #102d2ce8; border: 1px solid #658f7c; color: #edf4df; padding: 10px 12px; border-radius: 7px; display: grid; gap: 6px; font-size: 11px; pointer-events: none; }
 .study-map-key span { display: flex; align-items: center; gap: 7px; }
+.study-map-key label { pointer-events: auto; cursor: pointer; }
 .study-municipality-key { width: 13px; height: 11px; border: 1px solid #b1d4bc; background: #578d7b; }
 .study-point-key { width: 10px; height: 10px; border-radius: 50%; background: #ffb76b; }
 .study-map-credit { position: absolute; bottom: 8px; left: 10px; color: #d6e7d7; background: #142f32dd; font-size: 10px; padding: 4px 7px; border-radius: 4px; pointer-events: none; }

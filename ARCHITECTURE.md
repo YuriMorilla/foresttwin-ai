@@ -1,4 +1,16 @@
-# Arquitetura implementada — FireOps MVP
+# Arquitetura implementada — ForestTwin AI
+
+## Interface ativa — dezembro de2026
+
+ADR0006 substitui a navegação antiga: `App` monta somente Monitor regional ou Histórico de detecções. FireOps e relatório/apresentação foram retirados por instrução do usuário; links operations redirecionam ao monitor. Os módulos de demonstração/gateway descritos abaixo são legado preservado e não são montados pela interface ativa.
+
+`point_weather` consome identidades/coordenadas/passagens dos JSONs INPE histórico e recente, obtém GFS em cada ponto, preserva bruto/primeira obtenção/SHA-256 e publica `public/weather/detections.json` atomicamente. `--watch` verifica novos pontos a cada120s. Snapshot público inclui85históricos e IDs do live atual; brutos/cache/versionamentos dos expirados permanecem no disco. `DetectionWeather` valida contrato Zod e associação exata ID/coordenadas/passagem antes de exibir série de25registros horários, valores na hora UTC truncada, chuva24h, origem e CSV. Source grid é estimativa, não estação. Falha/pendência não bloqueia mapa; UI apenas relê o snapshot, não consulta banco nem dispara ingestão. Contexto não modifica modelos de previsão.
+
+## Extensão regional de novembro de 2026
+
+Conforme ADR0003, três comandos Python independentes acrescentam coleta pública: `live` (INPE10min com tentativas/brutos/versionamento em SQLite), `weather_recent` (consulta INMET recente) e `silviculture` (máscara visual MapBiomas). O frontend lê snapshots próprios validados. `Monitor regional` apresenta mapa municipal com pontos atuais, contexto de silvicultura2025, atualização/cobertura e diário local exportável. Os workers dependem de processos locais contínuos, sem implantação externa.
+
+`weather` gera avaliação exploratória INMET/INPE2025, incluindo três modelos, cobertura, erros, agrupamentos de janelas, orçamento e incerteza pareada. O Estudo MS original permanece congelado. O protocolo prospectivo2027 exige captura futura e congelamento auditável. Relatórios específicos ficam em `docs/research/`.
 
 `PROJECT_MEMORY.md` é a fonte canônica (seções 22 e 24). Este documento descreve o **código presente** no MVP web e no Estudo MS, sem antecipar a implementação do monólito modular planejado.
 

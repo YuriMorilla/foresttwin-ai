@@ -7,6 +7,18 @@ playwright-report/
 
 research/data/raw/
 research/data/builds/
+research/data/inmet-recent/
+research/data/open-meteo-recent/
+research/data/detection-weather/
+research/data/forecast-gfs/
+research/data/gfs-probe.json
+research/data/gfs-probe2.json
+research/data/weather-recent-last-run.json
+research/data/live/
+research/data/silviculture/
+research/data/
 research/.venv/
+.tmp/
+tmp/
 __pycache__/
 .pytest_cache/

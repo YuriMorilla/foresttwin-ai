@@ -1,0 +1,100 @@
+.study-data-heading h1 {
+  margin: 6px 0 8px;
+  font-size: 23px;
+}
+.study-data-heading p {
+  color: #687b63;
+  font-size: 11px;
+}
+.study-municipality-filter {
+  display: grid;
+  gap: 5px;
+  font-size: 11px;
+  margin-top: 12px;
+  color: #59734f;
+}
+.study-municipality-filter select {
+  width: 100%;
+  padding: 8px;
+  font: inherit;
+  border: 1px solid #cdd9c4;
+  border-radius: 5px;
+  color: #35533c;
+}
+.study-data-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-top: 18px;
+  border-bottom: 1px solid #d9e2d1;
+  padding-bottom: 12px;
+  font-size: 12px;
+}
+.study-data-actions button,
+.study-panel button.study-reset-filter {
+  font-size: 10px;
+  padding: 5px 7px;
+  border: 0;
+  background: transparent;
+  color: #4b6d42;
+}
+.study-data-actions button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.study-seasonality {
+  margin: 20px 0;
+}
+.study-seasonality h2 {
+  font-size: 13px;
+  margin-bottom: 2px;
+}
+.study-seasonality > p {
+  color: #71816a;
+  font-size: 10px;
+}
+.monthly-chart {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 5px;
+  height: 115px;
+  align-items: end;
+  margin-top: 10px;
+}
+.monthly-chart > div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+}
+.monthly-value {
+  font-size: 9px;
+  height: 15px;
+  color: #4a6743;
+}
+.monthly-track {
+  display: flex;
+  align-items: end;
+  width: 100%;
+  height: 76px;
+  background: #f1f5e9;
+  border-bottom: 1px solid #baccae;
+}
+.monthly-track span {
+  width: 100%;
+  min-height: 0;
+  border-radius: 2px 2px 0 0;
+  background: #78986a;
+}
+.monthly-chart small {
+  font-size: 8px;
+  color: #697b60;
+  margin-top: 5px;
+}
+
+@media (max-width: 700px) {
+  .history-workspace .study-body {
+    grid-template-rows: minmax(250px, 42%) minmax(0, 1fr);
+  }
+}

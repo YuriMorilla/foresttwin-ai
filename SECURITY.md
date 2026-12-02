@@ -1,6 +1,14 @@
 # Segurança — MVP demonstrativo e pesquisa pública
 
-`PROJECT_MEMORY.md` governa os requisitos futuros de segurança. O MVP atual é uma aplicação web de leitura com dados locais simulados por padrão. Ele não oferece controle de acesso para dados sensíveis e não deve ser usado como implantação operacional.
+## Extensão regional de novembro de 2026
+
+ADR0003 acrescenta armazenamento local de lotes públicos e tentativas INPE em SQLite, snapshots atômicos e diário de revisão no localStorage do navegador. Identidade é autodeclarada. O diário não constitui autenticação, auditoria corporativa nem confirmação independente de campo. A exportação é uma ação explícita do usuário. Nenhum envio externo é configurado.
+
+Arquivos INMET são limitados por tamanho, número de membros e expansão antes do consumo; brutos/hash são preservados. Publicação histórica das leituras permanece desconhecida na análise exploratória. Máscara MapBiomas tem hashes de geometria, configuração e snapshot de referência, verificados no frontend. Workers e UI expõem falhas e desatualização. Implantação pública e ingestão de dados privados continuam dependentes dos controles operacionais descritos abaixo.
+
+`PROJECT_MEMORY.md` governa os requisitos futuros de segurança. A interface ativa é uma aplicação web de leitura de fontes públicas regionais. A demonstração FireOps foi retirada conforme ADR0006; descrições de seus contratos abaixo se referem ao código legado preservado. Não oferece controle de acesso para dados sensíveis e não deve ser usada como implantação operacional.
+
+Meteorologia por detecção usa coletor Python HTTPS restrito aos dois hosts Open-Meteo autorizados, sem redirects, com limites de tempo/tamanho e validação de coordenadas de grade (até40km por geodesia), unidades e janela UTC. Preserva brutos/hash/primeira obtenção e tentativas/versões locais. O navegador valida novamente contrato, proveniência e identidade antes da exibição; não acessa SQLite diretamente. Dados meteorológicos continuam model_estimate, nunca medições no pixel ou confirmação do incêndio. Respostas antigas/nulas/inválidas não são substituídas por clima de outro ponto.
 
 ## Limites implementados
 
