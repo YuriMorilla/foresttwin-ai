@@ -1,9 +1,27 @@
 import { expect, test } from '@playwright/test';
+import weather from '../public/live/weather.json' with { type: 'json' };
 
 test('regional monitor loads public sources and history keeps silviculture controls', async ({
   page,
 }, info) => {
   test.setTimeout(60000);
+  const checked = Date.now();
+  const weatherFixture = {
+    ...weather,
+    checked_at: new Date(checked).toISOString(),
+    model_locations: weather.model_locations.map((row) => ({
+      ...row,
+      retrieved_at: new Date(checked).toISOString(),
+      valid_at: new Date(checked - 15 * 60_000).toISOString(),
+      status: 'available',
+    })),
+    stations: weather.stations.map((station) => ({
+      ...station,
+      status: 'unavailable',
+      observations: [],
+    })),
+  };
+  await page.route('**/live/weather.json', (route) => route.fulfill({ json: weatherFixture }));
   await page.goto('/');
   await page.getByLabel('Modo de visualização').selectOption('live');
   await expect(

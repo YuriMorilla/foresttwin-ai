@@ -33,6 +33,7 @@ test('filters, exports and reviews a detection, with navigation and mobile acces
       },
     }),
   );
+  await page.route('**/live/inpe-30d.json', (route) => route.fulfill({ status: 404 }));
   await page.goto('/');
   await expect(page.getByLabel('Modo de visualização')).toHaveValue('live');
   await expect(
@@ -80,7 +81,7 @@ test('filters, exports and reviews a detection, with navigation and mobile acces
     ),
   ).toBe(true);
   phase = 'expired';
-  await page.getByRole('button', { name: 'Consultar atualização' }).click();
+  await page.getByRole('button', { name: 'Recarregar dados publicados' }).click();
   await expect(page.getByLabel('Mapa regional do monitor INPE')).toHaveAttribute('data-detection-count', '0');
   await page.reload();
   const queue = page.getByRole('region', { name: 'Casos pendentes' });

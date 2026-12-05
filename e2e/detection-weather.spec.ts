@@ -149,6 +149,7 @@ test('regional monitor refuses historical weather for a different passage of the
       },
     }),
   );
+  await page.route('**/live/inpe-30d.json', (route) => route.fulfill({ status: 404 }));
   // Only test data is adapted to the monitor's recent slot; source weather remains the real historical point.
   await page.route('**/weather/detections.json', (route) =>
     route.fulfill({

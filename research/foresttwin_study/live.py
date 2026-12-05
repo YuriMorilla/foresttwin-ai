@@ -157,6 +157,75 @@ def snapshot(db, window, region, now):
                 detections=sorted(detections.values(), key=lambda r:r["observed_at"], reverse=True))
 
 
+def backfill_slots(db, now, days):
+    """Return missing slots for an explicitly requested, bounded backfill."""
+    if days not in (7, 30):
+        raise ValueError("Backfill is limited to 7 or 30 days")
+    window = slots(now, days * 24 * 6)
+    known = {row[0] for row in db.execute(
+        "SELECT DISTINCT slot FROM version WHERE slot BETWEEN ? AND ?",
+        (stamp(window[-1]), stamp(window[0])),
+    )}
+    return [slot for slot in window if stamp(slot) not in known]
+
+
+def recent_snapshot(db, region, now):
+    """Build the independent 30-day artifact from immutable local SQLite data."""
+    window = slots(now, 30 * 24 * 6)
+    start, end = stamp(window[-1]), stamp(window[0])
+    versions = db.execute(
+        "SELECT slot,hash,available,total,rows FROM version "
+        "WHERE slot BETWEEN ? AND ? ORDER BY slot,available,hash",
+        (start, end),
+    ).fetchall()
+    latest_by_slot = {row[0]: row for row in versions}
+    batches, detections = [], {}
+    for key, digest, available, total, encoded in latest_by_slot.values():
+        slot = datetime.fromisoformat(key.replace("Z", "+00:00"))
+        url = BASE + name(slot)
+        rows = json.loads(encoded)
+        batches.append(dict(slot=key, source_url=url, sha256=digest,
+                            available_at=available, total_rows=total,
+                            regional_rows=len(rows)))
+        for row in rows:
+            ref = dict(slot=key, source_url=url, sha256=digest, available_at=available)
+            item = detections.setdefault(row["id"], dict(**row, source_refs=[]))
+            if not any((source["slot"], source["sha256"]) == (key, digest)
+                       for source in item["source_refs"]):
+                item["source_refs"].append(ref)
+            if available < item.get("first_obtained_at", available):
+                item["first_obtained_at"] = available
+                item["source_url"] = url
+                item["sha256"] = digest
+            elif "first_obtained_at" not in item:
+                item.update(first_obtained_at=available, source_url=url, sha256=digest)
+    batches.sort(key=lambda batch: batch["slot"], reverse=True)
+    for item in detections.values():
+        item["source_refs"].sort(key=lambda source: (source["available_at"], source["slot"], source["sha256"]))
+        item.update(available_at=item["first_obtained_at"], ingested_at=item["first_obtained_at"],
+                    data_origin="external", kind="orbital_unconfirmed")
+    covered_slots = [batch["slot"] for batch in batches]
+    last_attempt = db.execute(
+        "SELECT MAX(at) FROM attempt WHERE slot BETWEEN ? AND ?", (start, end)
+    ).fetchone()[0]
+    last_success = db.execute(
+        "SELECT MAX(a.at) FROM attempt a JOIN version v ON v.slot=a.slot AND v.hash=a.hash "
+        "WHERE a.error IS NULL AND a.slot BETWEEN ? AND ?", (start, end)
+    ).fetchone()[0]
+    return dict(
+        schema_version="1.0", data_origin="external", generated_at=stamp(now),
+        as_of=end, last_attempt_at=last_attempt, last_successful_at=last_success,
+        geometry_sha256=GEOMETRY, municipalities=dict(zip(region.CD_MUN, region.NM_MUN)),
+        window_start=start, window_end=end,
+        coverage=dict(start=min(covered_slots) if covered_slots else None,
+                      end=max(covered_slots) if covered_slots else None,
+                      expected_batches=len(window), covered_batches=len(batches),
+                      gaps=len(window)-len(batches)),
+        batches=batches,
+        detections=sorted(detections.values(), key=lambda row: (row["observed_at"], row["id"]), reverse=True),
+    )
+
+
 def publish(path, document):
     path.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile(dir=path.parent, delete=False, mode="w", encoding="utf8") as temp:
@@ -167,7 +236,7 @@ def publish(path, document):
         Path(temp.name).unlink(missing_ok=True)
 
 
-def collect(repo, count):
+def collect(repo, count, backfill_days=None):
     if not 1 <= count <= 144:
         raise ValueError("Expected 1..144 batches")
     root = repo / "research/data/raw"
@@ -176,13 +245,18 @@ def collect(repo, count):
     # SQLite releases this lease even when the process exits unexpectedly.
     with sqlite3.connect(root / "inpe-poll-lock.sqlite3", timeout=60) as lease:
         lease.execute("BEGIN EXCLUSIVE")
-        return _collect_locked(repo, count, root)
+        return _collect_locked(repo, count, root, backfill_days)
 
 
-def _collect_locked(repo, count, root):
+def _collect_locked(repo, count, root, backfill_days=None):
     region = municipalities(root)
     with sqlite3.connect(root / "inpe-live.sqlite3", timeout=60) as db:
         initialize(db)
+        if backfill_days is not None:
+            pending_backfill = backfill_slots(db, datetime.now(UTC), backfill_days)
+            with ThreadPoolExecutor(max_workers=4) as pool:
+                for item in pool.map(download, pending_backfill):
+                    ingest(db, *item, region)
         window = slots(datetime.now(UTC), count)
         pending = []
         for slot in window:
@@ -198,6 +272,7 @@ def _collect_locked(repo, count, root):
         dest = repo / "public/live/inpe.json"
         if not dest.exists() or json.loads(dest.read_text(encoding="utf8"))["window_end"] <= doc["window_end"]:
             publish(dest, doc)
+        publish(repo / "public/live/inpe-30d.json", recent_snapshot(db, region, datetime.now(UTC)))
     return doc
 
 
@@ -206,12 +281,17 @@ def main():
     parser.add_argument("--watch", action="store_true")
     parser.add_argument("--repo-root", type=Path, default=Path.cwd())
     parser.add_argument("--batches", type=int, choices=range(1, 145), default=144, metavar="1..144")
+    parser.add_argument("--backfill-days", type=int, choices=(7, 30),
+                        help="Busca única e limitada de lotes recentes ausentes; não usar com --watch")
     args = parser.parse_args()
+    if args.watch and args.backfill_days is not None:
+        parser.error("--backfill-days é uma execução única e não pode ser combinado com --watch")
     while True:
         try:
-            doc = collect(args.repo_root.resolve(), args.batches)
+            doc = collect(args.repo_root.resolve(), args.batches, args.backfill_days)
             print(f"{doc['as_of']} | {len(doc['batches'])}/{doc['expected_batches']} lotes | "
-                  f"{len(doc['detections'])} detecções regionais", flush=True)
+                  f"{len(doc['detections'])} detecções regionais | "
+                  "artefato 30d publicado", flush=True)
         except Exception:
             if not args.watch:
                 raise

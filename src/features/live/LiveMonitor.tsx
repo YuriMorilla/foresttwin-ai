@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { liveSchema, liveStatus, type LiveSnapshot } from './liveSchema';
+import { parseRecentSnapshot, recentCoverage, selectRecentDetections, type RecentSnapshot, type WindowHours } from './recentWindow';
 import { StudyMap } from '../study/StudyMap';
 import { loadStudy } from '../../study/loadStudy';
 import { WeatherSourceHealth } from './RecentWeather';
@@ -23,13 +24,18 @@ function utc(value: string) {
 export function LiveMonitor({
   children,
   onSelectDetection,
+  onOpenHistoricalExample,
   snapshotUrl = '/live/inpe.json',
+  recentSnapshotUrl = '/live/inpe-30d.json',
 }: {
   children?: ReactNode;
   onSelectDetection?: (id: string) => void;
+  onOpenHistoricalExample?: (id: string) => void;
   snapshotUrl?: string;
+  recentSnapshotUrl?: string;
 }) {
   const [snapshot, setSnapshot] = useState<LiveSnapshot | null>(null);
+  const [recentSnapshot, setRecentSnapshot] = useState<RecentSnapshot | null>(null);
   const [error, setError] = useState(false);
   const [refreshing, setRefreshing] = useState(true);
   const [clock, setClock] = useState(Date.now());
@@ -37,6 +43,7 @@ export function LiveMonitor({
   const [journal, setJournal] = useState(readJournal);
   const [storageError, setStorageError] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
+  const [selectedWindow, setSelectedWindow] = useState<WindowHours>(168);
   const [filters, setFilters] = useState<Filters>({
     municipality: '',
     hours: 0,
@@ -48,13 +55,16 @@ export function LiveMonitor({
   const [geography, setGeography] = useState<Pick<
     StudySnapshot,
     'municipalities'
-  > | null>(null);
+  > & { historicalExampleId: string | null } | null>(null);
   const [geographyError, setGeographyError] = useState(false);
   useEffect(() => {
     let active = true;
     loadStudy()
       .then(({ snapshot: study }) => {
-        if (active) setGeography({ municipalities: study.municipalities });
+        if (active) setGeography({
+          municipalities: study.municipalities,
+          historicalExampleId: study.detections[0]?.id ?? null,
+        });
       })
       .catch(() => {
         if (active) setGeographyError(true);
@@ -78,17 +88,23 @@ export function LiveMonitor({
       pending = true;
       setRefreshing(true);
       try {
-        const response = await fetch(snapshotUrl, {
-          cache: 'no-store',
-          signal: controller.signal,
-        });
-        if (!response.ok) throw new Error('HTTP');
-        const value = liveSchema.parse(await response.json());
-        if (!controller.signal.aborted) {
-          setSnapshot(value);
-          setError(false);
-          setClock(Date.now());
-        }
+        const [legacyResult, recentResult] = await Promise.allSettled([
+          fetch(snapshotUrl, { cache: 'no-store', signal: controller.signal }).then(async (response) => {
+            if (!response.ok) throw new Error('HTTP');
+            return liveSchema.parse(await response.json());
+          }),
+          fetch(recentSnapshotUrl, { cache: 'no-store', signal: controller.signal }).then(async (response) => {
+            if (!response.ok) throw new Error('HTTP');
+            return parseRecentSnapshot(await response.json());
+          }),
+        ]);
+        if (controller.signal.aborted) return;
+        const legacyValue = legacyResult.status === 'fulfilled' ? legacyResult.value : null;
+        const recentValue = recentResult.status === 'fulfilled' ? recentResult.value : null;
+        setSnapshot(legacyValue);
+        setRecentSnapshot(recentValue);
+        setError(!legacyValue && !recentValue);
+        setClock(Date.now());
       } catch {
         if (!controller.signal.aborted) setError(true);
       } finally {
@@ -105,17 +121,39 @@ export function LiveMonitor({
       controller.abort();
       clearInterval(interval);
     };
-  }, [attempt, snapshotUrl]);
-  const detections = snapshot
-    ? filterDetections(snapshot, filters, journal.cases)
-    : [];
-  const current = snapshot?.detections.find((d) => d.id === selected);
+  }, [attempt, snapshotUrl, recentSnapshotUrl]);
+  const municipalities: Record<string, string> = recentSnapshot?.municipalities ?? snapshot?.municipalities ?? {};
+  const activeDetections = recentSnapshot?.detections ?? snapshot?.detections ?? [];
+  const activeHours: WindowHours = recentSnapshot ? selectedWindow : 24;
+  const coverage = recentSnapshot
+    ? recentCoverage(recentSnapshot, activeHours, clock)
+    : snapshot
+      ? {
+          state: liveStatus(snapshot, clock) === 'Coleta desatualizada' ? 'stale' as const
+            : snapshot.gaps.length ? 'partial' as const : 'complete' as const,
+          coveredBatches: snapshot.batches.length,
+          expectedBatches: snapshot.expected_batches,
+          start: snapshot.batches.map((batch) => batch.slot).sort()[0] ?? null,
+          end: snapshot.batches.map((batch) => batch.slot).sort().at(-1) ?? null,
+        }
+      : recentCoverage(null, 24, clock);
+  const detections = recentSnapshot
+    ? selectRecentDetections(recentSnapshot, activeHours, filters.municipality, filters.review, journal.cases)
+    : snapshot
+      ? filterDetections(snapshot, { ...filters, hours: 24 }, journal.cases)
+      : [];
+  const detections24h = recentSnapshot
+    ? selectRecentDetections(recentSnapshot, 24, '', 'all', journal.cases)
+    : snapshot
+      ? filterDetections(snapshot, { municipality: '', hours: 24, review: 'all' }, journal.cases)
+      : [];
+  const current = activeDetections.find((d) => d.id === selected);
   const item = selected ? journal.cases.get(selected) : undefined;
   const evidence = item?.evidence ?? (current && snapshot
-    ? { ...current, municipality_name: snapshot.municipalities[current.municipality_code] } : null);
-  const currentIds = snapshot && !error ? new Set(snapshot.detections.map((d) => d.id)) : null;
+    ? { ...current, municipality_name: municipalities[current.municipality_code] } : null);
+  const currentIds = (recentSnapshot || snapshot) && !error ? new Set(activeDetections.map((d) => d.id)) : null;
   const pendingIds = new Set(Array.from(journal.cases.values()).filter((c) => c.state !== 'Encerrada').map((c) => c.id));
-  for (const point of snapshot?.detections ?? [])
+  for (const point of detections)
     if (!journal.cases.has(point.id)) pendingIds.add(point.id);
   function save(entry: CaseEvent) {
     try {
@@ -129,7 +167,7 @@ export function LiveMonitor({
     }
   }
   function select(id: string) {
-    if (snapshot && id in snapshot.municipalities) {
+    if (id in municipalities) {
       setFilters((current) => ({ ...current, municipality: id }));
     }
     setSelected(id);
@@ -140,6 +178,16 @@ export function LiveMonitor({
     setFilters(next);
     setSelected(next.municipality || null);
   }
+  const legacyLastSuccess = snapshot?.batches.map((batch) => batch.available_at).sort().at(-1) ?? null;
+  const lastCollection = recentSnapshot?.last_successful_at ?? legacyLastSuccess;
+  const lastAttempt = recentSnapshot?.last_attempt_at ?? snapshot?.as_of ?? null;
+  const generatedAt = recentSnapshot?.generated_at ?? null;
+  const legacyGeneratedAt = snapshot?.as_of ?? null;
+  const collectionAge = lastCollection ? Math.max(0, clock - Date.parse(lastCollection)) : null;
+  const ageText = collectionAge === null ? 'indisponível' : collectionAge < 60_000 ? 'menos de 1 min' : collectionAge < 3_600_000 ? `${Math.floor(collectionAge / 60_000)} min` : `${Math.floor(collectionAge / 3_600_000)} h`;
+  const statusLabel = coverage.state === 'complete' ? 'Cobertura completa'
+    : coverage.state === 'partial' ? 'Cobertura parcial'
+      : 'Dados indisponíveis ou desatualizados';
   const detail = selected && (item || evidence) ? (
     <CaseDetail key={selected} id={selected} item={item} evidence={evidence} save={save}
       presence={!currentIds ? 'unknown' : currentIds.has(selected) ? 'current' : 'outside'}
@@ -165,8 +213,9 @@ export function LiveMonitor({
           className="refresh-button"
           disabled={refreshing}
           onClick={() => setAttempt((v) => v + 1)}
+          title="Recarrega os arquivos publicados; a coleta depende do coletor INPE em execução."
         >
-          {refreshing ? 'Consultando…' : 'Consultar atualização'}{' '}
+          {refreshing ? 'Recarregando…' : 'Recarregar dados publicados'}{' '}
           <span aria-hidden="true">↻</span>
         </button>
       </header>
@@ -176,17 +225,17 @@ export function LiveMonitor({
           interpretar a cobertura.
         </p>
       )}
-      {!snapshot && !error && <p role="status">Consultando lotes INPE…</p>}
+      {!snapshot && !recentSnapshot && !error && <p role="status">Consultando dados publicados do INPE…</p>}
       <WeatherSourceHealth />
-      {!snapshot && <div className="live-panel live-panel-content">{localCases}</div>}
-      {!snapshot && error && <div className="weather-fallback">{children}</div>}
-      {snapshot && (
+      {!snapshot && !recentSnapshot && <div className="live-panel live-panel-content">{localCases}</div>}
+      {!snapshot && !recentSnapshot && error && <div className="weather-fallback">{children}</div>}
+      {(snapshot || recentSnapshot) && (
         <>
           <div className="live-overview">
             <div>
-              <span className="eyebrow">Nos lotes obtidos</span>
+              <span className="eyebrow">{coverage.state === 'stale' || coverage.state === 'unavailable' ? '24h no último arquivo' : 'Detecções nas últimas 24h'}</span>
               <strong>
-                {snapshot.detections.length}
+                {detections24h.length}
                 <small> detecções</small>
               </strong>
             </div>
@@ -198,19 +247,20 @@ export function LiveMonitor({
               </strong>
             </div>
             <div
-              className={`live-status ${liveStatus(snapshot, clock) === 'Coleta atualizada' ? 'is-current' : 'is-warning'}`}
+              className={`live-status ${coverage.state === 'complete' ? 'is-current' : 'is-warning'}`}
               role="status"
             >
               <strong>
                 <i aria-hidden="true" />
-                INPE · {liveStatus(snapshot, clock)}
+                INPE · {statusLabel}
               </strong>
               <span>
-                {snapshot.batches.length}/{snapshot.expected_batches} lotes ·
-                coleta {displayTime(snapshot.as_of)} · Brasília
+                Última coleta válida {lastCollection ? displayTime(lastCollection) : 'indisponível'} · há {ageText}
               </span>
+              {generatedAt && <small>JSON de 30 dias gerado {displayTime(generatedAt)} · Brasília</small>}
             </div>
           </div>
+          {!recentSnapshot && <p className="live-coverage-note" role="status">Recorte recente de 7/30 dias indisponível ou inválido. Exibindo somente o snapshot de até 24h; o histórico de 2025 permanece separado.</p>}
           <div className="live-workspace">
             <section
               className="live-geography"
@@ -218,7 +268,7 @@ export function LiveMonitor({
             >
               <div className="live-map-title">
                 <span>Três Lagoas e região</span>
-                <span>{detections.length} pontos na seleção</span>
+                <span>{detections.length} {detections.length === 1 ? 'ponto' : 'pontos'} na seleção · {activeHours === 24 ? '24h' : activeHours === 168 ? '7 dias' : '30 dias'}</span>
               </div>
               {geography && (
                 <div className="live-map">
@@ -292,7 +342,7 @@ export function LiveMonitor({
                           downloadFile(
                             detectionsCsv(
                               detections,
-                              snapshot.municipalities,
+                              municipalities,
                               journal.cases,
                             ),
                             'foresttwin-deteccoes.csv',
@@ -316,7 +366,7 @@ export function LiveMonitor({
                           }
                         >
                           <option value="">Todos os municípios</option>
-                          {Object.entries(snapshot.municipalities).map(
+                          {Object.entries(municipalities).map(
                             ([code, name]) => (
                               <option key={code} value={code}>
                                 {name}
@@ -329,18 +379,17 @@ export function LiveMonitor({
                         <label>
                           Passagem do satélite
                           <select
-                            value={filters.hours}
-                            onChange={(event) =>
-                              changeFilters({
-                                ...filters,
-                                hours: Number(event.target.value),
-                              })
-                            }
+                          value={activeHours}
+                          onChange={(event) => {
+                            const hours = Number(event.target.value) as WindowHours;
+                            setSelectedWindow(hours);
+                            setFilters((current) => ({ ...current, hours }));
+                            setSelected(null);
+                          }}
                           >
-                            <option value={0}>Todos os lotes obtidos</option>
-                            <option value={1}>Última 1 hora</option>
-                            <option value={6}>Últimas 6 horas</option>
-                            <option value={24}>Últimas 24 horas</option>
+                          <option value={24}>Últimas 24h</option>
+                          <option value={168} disabled={!recentSnapshot}>Últimos 7 dias</option>
+                          <option value={720} disabled={!recentSnapshot}>Últimos 30 dias</option>
                           </select>
                         </label>
                         <label>
@@ -368,24 +417,30 @@ export function LiveMonitor({
                         : 'detecções na seleção'}{' '}
                       · mais recentes primeiro
                     </p>
-                    {filters.hours > 0 && (
-                      <p className="live-list-caption">
-                        Período relativo à coleta de{' '}
-                        {displayTime(snapshot.as_of)} · Brasília.
-                      </p>
-                    )}
+                    <p className="live-coverage-note" role="status">
+                      {coverage.state === 'complete' && `Cobertura completa: ${coverage.coveredBatches}/${coverage.expectedBatches} lotes esperados.`}
+                      {coverage.state === 'partial' && `Nenhuma passagem fora dos lotes obtidos pode ser considerada observada. Cobertura parcial: ${coverage.coveredBatches}/${coverage.expectedBatches} lotes; evidência entre ${coverage.start ? displayTime(coverage.start) : 'indisponível'} e ${coverage.end ? displayTime(coverage.end) : 'indisponível'}.`}
+                      {coverage.state === 'stale' && 'Dados indisponíveis ou desatualizados. A coleta não avançou recentemente; uma contagem zero não é confiável.'}
+                      {coverage.state === 'unavailable' && 'Dados indisponíveis ou desatualizados. Não há lotes válidos suficientes para interpretar ausência de detecções.'}
+                    </p>
                     {detections.length === 0 && (
                       <div className="live-empty">
                         <span aria-hidden="true">◎</span>
                         <h3>
-                          {snapshot.detections.length
-                            ? 'Nenhuma detecção com estes filtros'
-                            : 'Sem detecções nos lotes obtidos'}
+                          {coverage.state === 'stale' || coverage.state === 'unavailable'
+                            ? 'Dados indisponíveis ou desatualizados'
+                            : filters.municipality || filters.review !== 'all'
+                              ? 'Nenhuma detecção com estes filtros'
+                              : coverage.state === 'complete'
+                                ? 'Nenhuma detecção no recorte com cobertura completa'
+                                : 'Nenhuma detecção nos lotes obtidos, cobertura parcial'}
                         </h3>
                         <p>
-                          {snapshot.detections.length
-                            ? 'Amplie o período ou consulte outros municípios.'
-                            : 'Acompanhe a atualização e a cobertura da coleta. Nuvens e passagem dos satélites limitam a observação.'}
+                          {coverage.state === 'stale' || coverage.state === 'unavailable'
+                            ? 'O arquivo disponível não permite afirmar que houve zero detecções no período escolhido.'
+                            : coverage.state === 'complete'
+                              ? 'Nenhuma detecção foi encontrada nos lotes que cobrem integralmente este recorte. Nuvens e passagem dos satélites ainda limitam a observação.'
+                              : 'Este resultado considera apenas lotes obtidos. Os intervalos sem coleta são desconhecidos, não dias sem fogo.'}
                         </p>
                         {(filters.municipality ||
                           filters.hours ||
@@ -402,6 +457,7 @@ export function LiveMonitor({
                             Limpar filtros
                           </button>
                         )}
+                        {geography?.historicalExampleId && onOpenHistoricalExample && <button onClick={() => onOpenHistoricalExample(geography.historicalExampleId!)}>Ver uma detecção no histórico</button>}
                       </div>
                     )}
                     {!detail && (
@@ -415,7 +471,7 @@ export function LiveMonitor({
                           >
                             <span>
                               <strong>
-                                {snapshot.municipalities[d.municipality_code]}
+                                {municipalities[d.municipality_code]}
                               </strong>
                               <small>
                                 {displayTime(d.observed_at)} · {d.satellite} ·
@@ -449,34 +505,36 @@ export function LiveMonitor({
                   <section>
                     <span className="eyebrow">Disponibilidade dos dados</span>
                     <h2>Coleta e fontes</h2>
-                    <p>
-                      Última execução da coleta {displayTime(snapshot.as_of)} ·
-                      Brasília.
-                    </p>
+                    <p>Último lote válido obtido: {lastCollection ? displayTime(lastCollection) : 'indisponível'} · Brasília · há {ageText}.</p>
+                    {lastAttempt && lastAttempt !== lastCollection && <p>Tentativa mais recente do coletor: {displayTime(lastAttempt)} · Brasília. Uma tentativa não atualiza os dados se não obtiver um lote válido.</p>}
+                    {generatedAt && <p>Geração do JSON de 30 dias: {displayTime(generatedAt)} · Brasília. Essa hora não substitui a idade da coleta.</p>}
+                    {!recentSnapshot && legacyGeneratedAt && <p>Geração do snapshot de até 24h: {displayTime(legacyGeneratedAt)} · Brasília. Essa hora não substitui a idade do último lote válido.</p>}
+                    {!recentSnapshot && <p>Recorte disponível: snapshot publicado de até 24h. O artefato recente de 30 dias está indisponível ou inválido.</p>}
                     <p>
                       A consulta do navegador ocorre a cada minuto. O coletor
                       precisa permanecer em execução para obter novos lotes.
                     </p>
+                    <p>Janela escolhida: últimas {activeHours === 24 ? '24 horas' : activeHours === 168 ? '7 dias' : '30 dias'} de passagem orbital.</p>
                     <div
                       className="coverage-track"
-                      aria-label={`Cobertura ${snapshot.batches.length} de ${snapshot.expected_batches} lotes`}
+                      aria-label={`Cobertura ${coverage.coveredBatches} de ${coverage.expectedBatches} lotes`}
                     >
                       <span
                         style={{
-                          width: `${(snapshot.batches.length / snapshot.expected_batches) * 100}%`,
+                          width: `${(coverage.coveredBatches / coverage.expectedBatches) * 100}%`,
                         }}
                       />
                     </div>
                     <p>
-                      {snapshot.batches.length}/{snapshot.expected_batches}{' '}
-                      lotes obtidos
+                      {coverage.coveredBatches}/{coverage.expectedBatches} lotes obtidos no recorte de passagem escolhido.
                     </p>
                     <p>
-                      Janela de publicação {displayTime(snapshot.window_start)}{' '}
-                      a {displayTime(snapshot.window_end)} · Brasília. As
-                      passagens podem ser anteriores.
+                      Evidência de cobertura entre {coverage.start ? displayTime(coverage.start) : 'indisponível'} e {coverage.end ? displayTime(coverage.end) : 'indisponível'} · Brasília. Horário de passagem e cobertura dos lotes são informações distintas.
                     </p>
-                    {snapshot.gaps.length > 0 && (
+                    {recentSnapshot && coverage.state !== 'complete' && (
+                      <p>{coverage.expectedBatches - coverage.coveredBatches} lotes esperados sem evidência de coleta nesta janela; isso não significa ausência de detecções.</p>
+                    )}
+                    {!recentSnapshot && snapshot && snapshot.gaps.length > 0 && (
                       <details>
                         <summary>
                           {snapshot.gaps.length} lacunas de coleta
@@ -492,7 +550,7 @@ export function LiveMonitor({
                     )}
                     <details>
                       <summary>Proveniência dos lotes</summary>
-                      {snapshot.batches.map((b) => (
+                      {(recentSnapshot?.batches ?? snapshot?.batches ?? []).map((b) => (
                         <p key={b.slot}>
                           <a
                             href={b.source_url}

@@ -27,6 +27,8 @@ Instale as dependências científicas:
 uv sync --project research --locked --python 3.13
 ```
 
+O monitor combina `public/live/inpe.json` (contrato atual de até 24h) com `public/live/inpe-30d.json` (janela recente independente, com cobertura por lote). O seletor usa a **hora de passagem**; a cobertura informa separadamente quantos arquivos de dez minutos foram obtidos. Janelas incompletas são parciais, nunca preenchidas com zeros.
+
 Em terminais separados, mantenha frontend e estes processos:
 
 ```powershell
@@ -37,6 +39,14 @@ pnpm monitor:point-weather
 `monitor:forecast` coleta INPE/GFS a cada10min, emite uma previsão experimental por município/hora e apura desfechos posteriormente. SQLite local preserva previsões, entradas e revisões. Alternativamente, `monitor:inpe` e `monitor:inmet` executam os coletores separadamente.
 
 `monitor:point-weather` verifica a cada120s os pontos históricos e os novos registros do monitor, preserva respostas brutas com hash em `research/data/detection-weather/` e publica `public/weather/detections.json` atomicamente. Uma nova detecção pode ficar com contexto pendente até o coletor processá-la. O botão de nova consulta no navegador relê o snapshot; não inicia ingestão remota. Sem processos/computador ligados não há coleta contínua. Dados históricos já publicados podem ser visualizados apenas com o frontend.
+
+Para a coleta INPE realmente avançar, mantenha também este processo em execução (um terminal separado):
+
+```powershell
+pnpm monitor:inpe
+```
+
+O coletor atualiza o snapshot de 24h e deriva o JSON de até 30 dias do SQLite local; cada ciclo consulta apenas os lotes recentes e lacunas, não refaz 30 dias de downloads. `Recarregar dados publicados` no navegador só relê os arquivos existentes. Se for necessário buscar explicitamente lotes antigos para ampliar a cobertura, execute uma única vez `uv run --project research --locked python -m foresttwin_study.live --repo-root . --backfill-days 7` ou substitua por `30`. O backfill é limitado, separado da operação contínua e não pode ser combinado com `--watch`.
 
 Para reconstruir o contexto uma vez, execute `pnpm research:point-weather`. O histórico utiliza o arquivo de previsões GFS; registros recentes usam a API GFS recente. Essa consulta descritiva não modifica features, coeficientes ou avaliações dos modelos existentes.
 

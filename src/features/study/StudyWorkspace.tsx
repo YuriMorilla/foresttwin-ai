@@ -11,7 +11,7 @@ import './study.css';
 import './history.css';
 
 type Bundle = Awaited<ReturnType<typeof loadStudy>>;
-export function StudyWorkspace({ modeSelector }: { modeSelector?: ReactNode }) {
+export function StudyWorkspace({ modeSelector, initialDetectionId = null }: { modeSelector?: ReactNode; initialDetectionId?: string | null }) {
   const [bundle, setBundle] = useState<Bundle | null>(null);
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -40,6 +40,14 @@ export function StudyWorkspace({ modeSelector }: { modeSelector?: ReactNode }) {
     };
   }, [attempt]);
   const snapshot = bundle?.snapshot;
+  useEffect(() => {
+    if (!initialDetectionId || !snapshot) return;
+    const example = snapshot.detections.find((detection) => detection.id === initialDetectionId);
+    if (example) {
+      setSelected(example.id);
+      setMunicipalityFilter(example.municipality_code);
+    }
+  }, [initialDetectionId, snapshot]);
   const validPeriod =
     start >= '2025-01-01' &&
     end <= '2025-12-31' &&
@@ -93,6 +101,7 @@ export function StudyWorkspace({ modeSelector }: { modeSelector?: ReactNode }) {
   return (
     <main className="study-workspace history-workspace">
       <WorkspaceHeader title="Histórico de detecções" selector={modeSelector} />
+      {initialDetectionId && <p className="historical-example" role="status">Exemplo histórico real · detecção orbital INPE de 2025 · não incluída no monitor recente.</p>}
       {!bundle && (
         <div className="study-state" role={error ? 'alert' : 'status'}>
           <h1>{error ? 'Histórico indisponível' : 'Carregando histórico…'}</h1>

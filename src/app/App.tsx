@@ -27,17 +27,31 @@ export default function App() {
         url.searchParams.set('view', next);
         window.history.replaceState(null, '', url);
       }
+      setHistoricalExampleId(
+        next === 'study' && url.searchParams.get('example') === 'historical'
+          ? url.searchParams.get('detection')
+          : null,
+      );
       setMode(next);
     }
     sync();
     window.addEventListener('popstate', sync);
     return () => window.removeEventListener('popstate', sync);
   }, []);
-  function navigate(value: string) {
+  const [historicalExampleId, setHistoricalExampleId] = useState<string | null>(null);
+  function navigate(value: string, detectionId?: string) {
     if (value !== 'study' && value !== 'live') return;
     const url = new URL(window.location.href);
     url.searchParams.set('view', value);
+    if (value === 'study' && detectionId) {
+      url.searchParams.set('detection', detectionId);
+      url.searchParams.set('example', 'historical');
+    } else {
+      url.searchParams.delete('detection');
+      url.searchParams.delete('example');
+    }
     window.history.pushState(null, '', url);
+    setHistoricalExampleId(value === 'study' && detectionId ? detectionId : null);
     setMode(value);
   }
   useEffect(() => {
@@ -58,11 +72,11 @@ export default function App() {
     <ThemeProvider theme={theme}>
       <CssBaseline />
       {mode === 'study' ? (
-        <StudyWorkspace modeSelector={selector} />
+        <StudyWorkspace modeSelector={selector} initialDetectionId={historicalExampleId} />
       ) : (
         <main className="regional-monitor">
           <WorkspaceHeader title="Três Lagoas e região" selector={selector} />
-          <LiveMonitor>
+          <LiveMonitor onOpenHistoricalExample={(id) => navigate('study', id)}>
             <RecentWeather />
           </LiveMonitor>
         </main>

@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { LiveMonitor } from '../../../src/features/live/LiveMonitor';
 import { liveSchema, liveStatus } from '../../../src/features/live/liveSchema';
 import actual from '../../../public/live/inpe.json';
+import { recentWindowFixture } from '../../fixtures/recentWindow';
 vi.mock('../../../src/features/study/StudyMap', () => ({ StudyMap: () => null }));
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); localStorage.clear(); });
@@ -22,10 +23,12 @@ it('shows stale and failed fetching explicitly', async () => {
   vi.stubGlobal('fetch', async () => new Response(JSON.stringify(actual)));
   const user = userEvent.setup();
   render(<LiveMonitor />);
+  expect(await screen.findByText(/INPE · Dados indisponíveis ou desatualizados/)).toBeTruthy();
+  expect(screen.getByRole('heading', { name: 'Dados indisponíveis ou desatualizados' })).toBeTruthy();
   await user.click(await screen.findByRole('button', { name: 'Coleta e fontes' }));
-  expect(await screen.findByText(/Última execução da coleta/)).toBeTruthy();
+  expect(await screen.findByText(/Último lote válido obtido/)).toBeTruthy();
   vi.stubGlobal('fetch', async () => new Response('', { status: 503 }));
-  await user.click(screen.getByRole('button', { name: 'Consultar atualização' }));
+  await user.click(screen.getByRole('button', { name: 'Recarregar dados publicados' }));
   expect((await screen.findByRole('alert')).textContent).toContain('Falha ao consultar');
 });
 
@@ -57,8 +60,8 @@ it('keeps a case pending across refresh, reload and INPE outage, and closes it e
   await user.click(screen.getByRole('button', { name: 'Registrar em verificação' }));
   expect(within(screen.getByRole('region', { name: 'Casos pendentes' })).getByText('Em verificação')).toBeTruthy();
   rows = [];
-  await user.click(screen.getByRole('button', { name: 'Consultar atualização' }));
-  expect(await screen.findByText('0 pontos na seleção')).toBeTruthy();
+  await user.click(screen.getByRole('button', { name: 'Recarregar dados publicados' }));
+  expect(await screen.findByText(/0 pontos na seleção/)).toBeTruthy();
   expect(within(screen.getByRole('region', { name: 'Revisão local da detecção' })).getByText(/Fora da janela atual/)).toBeTruthy();
   monitor.unmount();
   available = false;
@@ -98,4 +101,28 @@ it('preserves legacy outcome and missing evidence during offline review', async 
   expect(detail.getByText(/Meteorologia indisponível/i)).toBeTruthy();
   expect(detail.queryByRole('link', { name: /INPE/ })).toBeNull();
   expect(localStorage.getItem(legacyKey)).toBe(legacy);
+});
+
+it('defaults to seven days and falls back to the intact 24h snapshot when the longer artifact is invalid', async () => {
+  const user = userEvent.setup();
+  const fixture = recentWindowFixture();
+  vi.stubGlobal('fetch', async (url: string) =>
+    url === '/live/inpe-30d.json' ? Response.json(fixture) : Response.json(actual),
+  );
+  render(<LiveMonitor />);
+  const passage = await screen.findByRole('combobox', { name: 'Passagem do satélite' });
+  expect((passage as HTMLSelectElement).value).toBe('168');
+  expect(await screen.findByRole('button', { name: /AQUA_M-T/ })).toBeTruthy();
+  expect(screen.getByText('1 ponto na seleção · 7 dias')).toBeTruthy();
+  await user.selectOptions(passage, '24');
+  expect(screen.queryByRole('button', { name: /AQUA_M-T/ })).toBeNull();
+  expect(screen.getByRole('heading', { name: 'Nenhuma detecção nos lotes obtidos, cobertura parcial' })).toBeTruthy();
+
+  vi.stubGlobal('fetch', async (url: string) =>
+    url === '/live/inpe-30d.json' ? Response.json({ invalid: true }) : Response.json(actual),
+  );
+  await user.click(screen.getByRole('button', { name: 'Recarregar dados publicados' }));
+  await screen.findByText(/Recorte recente de 7\/30 dias indisponível/);
+  expect((passage as HTMLSelectElement).value).toBe('24');
+  expect(screen.getByText(/Exibindo somente o snapshot de até 24h/)).toBeTruthy();
 });
