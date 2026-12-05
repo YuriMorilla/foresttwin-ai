@@ -4,6 +4,10 @@ const timestamp = z.iso.datetime({ offset: true });
 const hash = z.string().regex(/^[a-f0-9]{64}$/);
 const code = z.enum(['5000203', '5002308', '5004403', '5007802', '5008305']);
 const sourceUrl = z.url().refine((url) => /^https:\/\/dataserver-coids\.inpe\.br\/queimadas\/queimadas\/focos\/csv\/10min\/focos_10min_\d{8}_\d{4}\.csv$/.test(url));
+export const detectionSchema = z.object({ id: hash, municipality_code: code, observed_at: timestamp,
+    available_at: timestamp, ingested_at: timestamp, satellite: z.string().min(1),
+    latitude: z.number().min(-90).max(90), longitude: z.number().min(-180).max(180),
+    source_url: sourceUrl, sha256: hash, data_origin: z.literal('external'), kind: z.literal('orbital_unconfirmed') });
 export const liveSchema = z.object({
   schema_version: z.literal('1.0'), data_origin: z.literal('external'), as_of: timestamp,
   geometry_sha256: hash, municipalities: z.record(code, z.string()),
@@ -11,10 +15,7 @@ export const liveSchema = z.object({
   batches: z.array(z.object({ slot: timestamp, source_url: sourceUrl, sha256: hash,
     available_at: timestamp, total_rows: z.number().int().nonnegative(), regional_rows: z.number().int().nonnegative() })),
   gaps: z.array(z.object({ slot: timestamp, reason: z.string() })),
-  detections: z.array(z.object({ id: hash, municipality_code: code, observed_at: timestamp,
-    available_at: timestamp, ingested_at: timestamp, satellite: z.string().min(1),
-    latitude: z.number().min(-90).max(90), longitude: z.number().min(-180).max(180),
-    source_url: sourceUrl, sha256: hash, data_origin: z.literal('external'), kind: z.literal('orbital_unconfirmed') })),
+  detections: z.array(detectionSchema),
 }).superRefine((doc, ctx) => {
   const invalid = (message: string) => ctx.addIssue({ code: 'custom', message });
   if (doc.batches.length + doc.gaps.length !== doc.expected_batches) invalid('Cobertura de lotes inconsistente');

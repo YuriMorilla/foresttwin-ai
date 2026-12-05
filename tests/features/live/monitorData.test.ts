@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { CaseMap } from '../../../src/features/live/localCases';
 import actual from '../../../public/live/inpe.json';
 import { liveSchema } from '../../../src/features/live/liveSchema';
 import {
@@ -30,15 +31,10 @@ const old: Detection = {
     Date.parse(snapshot.as_of) - 7 * 3600_000,
   ).toISOString(),
 };
-const reviews = [
-  {
-    detection_id: base.id,
-    at: snapshot.as_of,
-    actor: 'Operador',
-    note: 'Em análise',
-    status: 'Em verificação',
-  },
-];
+const cases: CaseMap = new Map([[base.id, {
+  id: base.id, state: 'Em verificação', evidence: null,
+  history: [{ detection_id: base.id, at: snapshot.as_of, actor: 'Equipe', note: 'Teste', action: 'reviewed', outcome: 'Ocorrência relatada' }],
+}]]);
 const values = { ...snapshot, detections: [old, base] };
 
 describe('regional monitor selection', () => {
@@ -47,14 +43,14 @@ describe('regional monitor selection', () => {
       filterDetections(
         values,
         { municipality: '', hours: 0, review: 'all' },
-        [],
+        new Map(),
       ).map((d) => d.id),
     ).toEqual([base.id, old.id]);
     expect(
       filterDetections(
         values,
         { municipality: '', hours: 6, review: 'all' },
-        [],
+        new Map(),
       ),
     ).toEqual([base]);
   });
@@ -63,37 +59,38 @@ describe('regional monitor selection', () => {
       filterDetections(
         values,
         { municipality: '5008305', hours: 0, review: 'pending' },
-        reviews,
+        cases,
       ),
     ).toEqual([old]);
     expect(
       filterDetections(
         values,
         { municipality: '5008305', hours: 1, review: 'all' },
-        reviews,
+        cases,
       ),
     ).toEqual([]);
     expect(
       filterDetections(
         values,
         { municipality: '', hours: 0, review: 'reviewed' },
-        reviews,
+        cases,
       ),
-    ).toEqual([base]);
+    ).toEqual([]);
+    expect(filterDetections(values, { municipality: '', hours: 0, review: 'pending' }, cases)).toEqual([base, old]);
     expect(values.detections).toEqual([old, base]);
   });
   it('exports selected records with provenance, review and spreadsheet escaping', () => {
-    const csv = detectionsCsv([base], { '5000203': '=TEST;"quoted"' }, reviews);
+    const csv = detectionsCsv([base], { '5000203': '=TEST;"quoted"' }, cases);
     expect(csv).toContain('"\'=TEST;""quoted"""');
     expect(csv).toContain('"-20"');
     expect(csv).toContain(base.source_url);
-    expect(csv).toContain('Em verificação');
+    expect(csv).toContain('"Em verificação";"Ocorrência relatada"');
     expect(csv).not.toContain(old.id);
     expect(
       detectionsCsv(
         [{ ...base, satellite: '-1+2' }],
         { '5000203': 'Água Clara' },
-        [],
+        new Map(),
       ),
     ).toContain('"\'-1+2"');
   });

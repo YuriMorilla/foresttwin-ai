@@ -9,8 +9,10 @@ from datetime import UTC, datetime, timedelta
 import hashlib
 import json
 import math
+import os
 from pathlib import Path
 import subprocess
+import tempfile
 import time
 import shutil
 import threading
@@ -98,22 +100,45 @@ def normalize_model(payload, now):
     return result
 
 
+def _publish_raw(target, payload):
+    temporary = None
+    try:
+        with tempfile.NamedTemporaryFile(mode='wb', dir=target.parent, prefix='.weather-', delete=False) as file:
+            temporary = Path(file.name)
+            file.write(payload)
+            file.flush()
+            os.fsync(file.fileno())
+        # Linking publishes the closed file atomically and fails if the name already exists.
+        try:
+            os.link(temporary, target)
+        except FileExistsError:
+            if target.read_bytes() != payload:
+                raise ValueError('Hash bruto meteorológico divergente')
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
+
+
+def _append_attempt(directory, attempt):
+    with AUDIT_LOCK:
+        with (directory / 'attempts.jsonl').open('a', encoding='utf8') as file:
+            file.write(json.dumps(attempt, ensure_ascii=False, allow_nan=False) + '\n')
+
+
 def persist_attempt(directory, payload, attempt):
     """Content-addressed original bytes plus append-only acquisition metadata."""
     directory.mkdir(parents=True, exist_ok=True)
     if payload is not None:
         digest = hashlib.sha256(payload).hexdigest()
-        target = directory / (digest + '.json')
         try:
-            with target.open('xb') as file:
-                file.write(payload)
-        except FileExistsError:
-            if target.read_bytes() != payload:
-                raise ValueError('Hash bruto meteorológico divergente')
+            _publish_raw(directory / f'{digest}.json', payload)
+        except (OSError, ValueError) as exc:
+            attempt.pop('sha256', None)
+            attempt.update(status='unavailable', reason=str(exc)[:240])
+            _append_attempt(directory, attempt)
+            raise
         attempt['sha256'] = digest
-    with AUDIT_LOCK:
-        with (directory / 'attempts.jsonl').open('a', encoding='utf8') as file:
-            file.write(json.dumps(attempt, ensure_ascii=False, allow_nan=False) + '\n')
+    _append_attempt(directory, attempt)
     return attempt.get('sha256')
 
 

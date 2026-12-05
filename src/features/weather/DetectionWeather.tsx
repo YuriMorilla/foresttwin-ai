@@ -387,8 +387,7 @@ export function DetectionWeather({
         <div className="dw-message" role="alert">
           <strong>Meteorologia indisponível</strong>
           <p>
-            Falha ao consultar ou validar o snapshot. A detecção continua
-            disponível no mapa.
+            Falha ao consultar ou validar os dados meteorológicos desta passagem.
           </p>
           <button type="button" onClick={retry}>
             Tentar novamente
@@ -399,7 +398,7 @@ export function DetectionWeather({
         <div className="dw-message" role="status">
           <strong>Aguardando coleta para esta detecção</strong>
           <p>
-            Sem registro compatível com o ID, as coordenadas e a passagem
+            Meteorologia indisponível. Sem registro compatível com o ID, as coordenadas e a passagem
             selecionados. Nova consulta automática a cada 2 minutos.
           </p>
           <button type="button" onClick={retry}>

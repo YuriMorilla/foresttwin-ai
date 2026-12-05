@@ -1,6 +1,9 @@
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 import hashlib
+import io
 import json
+import threading
 import pytest
 from foresttwin_study import weather_recent
 from foresttwin_study.weather_recent import normalize
@@ -86,6 +89,78 @@ def test_collection_preserves_raw_provenance_and_keeps_inmet_failure_visible(tmp
     assert 'wind_speed_unit=kmh' in entry['source_url']
     assert (tmp_path / 'research/data/open-meteo-recent' / (entry['sha256'] + '.json')).read_bytes() == raw
     assert (tmp_path / 'research/data/open-meteo-recent/attempts.jsonl').exists()
+
+
+def test_identical_concurrent_responses_publish_one_complete_blob_and_two_attempts(tmp_path, monkeypatch):
+    payload = b'{"precipitation":0}'
+    digest = hashlib.sha256(payload).hexdigest()
+    target = tmp_path / f'{digest}.json'
+    first_opened, allow_first_write = threading.Event(), threading.Event()
+    first_thread = None
+    real_open = io.open
+
+    def pause_first_binary_writer(file, mode='r', *args, **kwargs):
+        handle = real_open(file, mode, *args, **kwargs)
+        if threading.current_thread() is first_thread and mode in ('xb', 'wb'):
+            first_opened.set()
+            if not allow_first_write.wait(timeout=10):
+                handle.close()
+                raise AssertionError('The second attempt did not return while the first writer was paused')
+        return handle
+
+    first = {'source_url': 'https://api.open-meteo.com/v1/forecast?latitude=-20',
+             'retrieved_at': '2026-12-01T12:00:01+00:00'}
+    second = {'source_url': 'https://api.open-meteo.com/v1/forecast?latitude=-21',
+              'retrieved_at': '2026-12-01T12:00:02+00:00'}
+
+    def first_attempt():
+        nonlocal first_thread
+        first_thread = threading.current_thread()
+        return weather_recent.persist_attempt(tmp_path, payload, first.copy())
+
+    monkeypatch.setattr(io, 'open', pause_first_binary_writer)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        paused = pool.submit(first_attempt)
+        try:
+            assert first_opened.wait(timeout=10)
+            final_visible_during_write = target.exists()
+            concurrent = pool.submit(weather_recent.persist_attempt, tmp_path, payload, second.copy())
+            assert concurrent.result(timeout=10) == digest
+            assert target.read_bytes() == payload
+        finally:
+            allow_first_write.set()
+        assert paused.result(timeout=10) == digest
+
+    assert not final_visible_during_write
+    journal = tmp_path / 'attempts.jsonl'
+    assert {file.name for file in tmp_path.iterdir()} == {target.name, journal.name}
+    assert target.read_bytes() == payload
+    assert [json.loads(line) for line in journal.read_text(encoding='utf8').splitlines()] == [
+        {**second, 'sha256': digest}, {**first, 'sha256': digest},
+    ]
+
+
+def test_existing_divergent_blob_is_preserved_and_the_failure_is_recorded(tmp_path):
+    payload = b'{"precipitation":0}'
+    digest = hashlib.sha256(payload).hexdigest()
+    target = tmp_path / f'{digest}.json'
+    corrupt_bytes = b'partial content from an earlier failed process'
+    target.write_bytes(corrupt_bytes)
+    attempt = {'source_url': 'https://api.open-meteo.com/v1/forecast',
+               'retrieved_at': '2026-12-01T12:00:01+00:00', 'status': 'available'}
+
+    with pytest.raises(ValueError, match='Hash bruto meteorológico divergente'):
+        weather_recent.persist_attempt(tmp_path, payload, attempt.copy())
+
+    assert target.read_bytes() == corrupt_bytes
+    journal = tmp_path / 'attempts.jsonl'
+    assert {file.name for file in tmp_path.iterdir()} == {target.name, journal.name}
+    [recorded] = [json.loads(line) for line in journal.read_text(encoding='utf8').splitlines()]
+    assert recorded['status'] == 'unavailable'
+    assert recorded['retrieved_at'] == attempt['retrieved_at']
+    assert recorded['source_url'] == attempt['source_url']
+    assert 'sha256' not in recorded
+    assert 'Hash bruto meteorológico divergente' in recorded['reason']
 
 
 def test_failed_refresh_preserves_last_known_without_resetting_retrieval_clock(tmp_path, monkeypatch):

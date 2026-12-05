@@ -21,11 +21,12 @@ test('filters, exports and reviews a detection, with navigation and mobile acces
     data_origin: 'external',
     kind: 'orbital_unconfirmed',
   };
+  let phase: 'recent' | 'expired' | 'offline' = 'recent';
   await page.route('**/live/inpe.json', (route) =>
-    route.fulfill({
+    phase === 'offline' ? route.fulfill({ status: 503 }) : route.fulfill({
       json: {
         ...actual,
-        detections: [
+        detections: phase === 'expired' ? [] : [
           detection,
           { ...detection, id: 'b'.repeat(64), municipality_code: '5008305' },
         ],
@@ -51,11 +52,12 @@ test('filters, exports and reviews a detection, with navigation and mobile acces
   expect(csv).toContain(detection.id);
   expect(csv).not.toContain('b'.repeat(64));
   await page.getByRole('button', { name: /Água Clara.*TEST/ }).click();
+  await page.getByRole('button', { name: 'Abrir caso' }).click();
   await page.getByLabel('Responsável pelo relato').fill('Operador de teste');
   await page
     .getByLabel('Observação de campo ou motivo')
     .fill('Teste de revisão local, sem confirmação de campo.');
-  await page.getByRole('button', { name: 'Registrar revisão local' }).click();
+  await page.getByRole('button', { name: 'Registrar em verificação' }).click();
   await expect(
     page.getByText('Revisão salva neste navegador.', { exact: true }),
   ).toBeVisible();
@@ -63,25 +65,49 @@ test('filters, exports and reviews a detection, with navigation and mobile acces
   await page
     .getByRole('combobox', { name: 'Revisão local', exact: true })
     .selectOption('pending');
-  await expect(
-    page.getByText('Nenhuma detecção com estes filtros', { exact: true }),
-  ).toBeVisible();
-  await page.getByRole('button', { name: 'Limpar filtros' }).click();
-  await expect(
-    page.getByRole('button', { name: /Água Clara.*Revisada/ }),
-  ).toBeVisible();
+  await expect(page.getByRole('button', { name: /Água Clara.*TEST.*Em verificação/ })).toBeVisible();
+  await page.getByRole('combobox', { name: 'Município', exact: true }).selectOption('');
   await page.getByLabel('Modo de visualização').selectOption('study');
   await expect(page).toHaveURL(/view=study/);
   await page.goBack();
   await expect(page.getByLabel('Modo de visualização')).toHaveValue('live');
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole('button', { name: /Três Lagoas.*TEST/ }).click();
-  await expect(page.getByLabel('Responsável pelo relato')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Abrir caso' })).toBeVisible();
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= window.innerWidth,
     ),
   ).toBe(true);
+  phase = 'expired';
+  await page.getByRole('button', { name: 'Consultar atualização' }).click();
+  await expect(page.getByLabel('Mapa regional do monitor INPE')).toHaveAttribute('data-detection-count', '0');
+  await page.reload();
+  const queue = page.getByRole('region', { name: 'Casos pendentes' });
+  await queue.getByRole('button', { name: /Água Clara.*Fora da janela atual/ }).click();
+  const detail = page.getByRole('region', { name: 'Revisão local da detecção' });
+  await expect(detail).toContainText('Teste de revisão local');
+  await detail.getByText('Evidência e horários UTC').click();
+  await expect(detail.getByRole('link', { name: 'Lote original INPE' })).toHaveAttribute('href', detection.source_url);
+  await expect(detail).toContainText(detection.sha256);
+
+  phase = 'offline';
+  await page.reload();
+  await queue.getByRole('button', { name: /Água Clara/ }).click();
+  await detail.getByLabel('Responsável pelo relato').fill('Operador de teste');
+  await detail.getByLabel('Observação de campo ou motivo').fill('Revisão concluída para o teste.');
+  await detail.getByLabel('Desfecho relatado').selectOption('Ocorrência relatada');
+  await detail.getByRole('button', { name: 'Encerrar caso' }).click();
+  await expect(queue.getByRole('button')).toHaveCount(0);
+  await page.getByText('Histórico local · 1 caso', { exact: true }).click();
+  await expect(page.getByRole('button', { name: /Água Clara.*Encerrada/ })).toBeVisible();
+  const exportDone = page.waitForEvent('download');
+  await page.getByRole('button', { name: /Exportar casos e revisões/ }).click();
+  const archive = JSON.parse(await readFile((await (await exportDone).path())!, 'utf8'));
+  expect(archive.cases).toHaveLength(1);
+  expect(archive.cases[0]).toMatchObject({ id: detection.id, state: 'Encerrada', evidence: detection });
+  expect(archive.cases[0].history.map((entry: { action: string }) => entry.action)).toEqual(['opened', 'reviewed', 'closed']);
+  expect(archive.reviews[1].status).toBe('Ocorrência relatada');
   await page.screenshot({
     path: info.outputPath('review-mobile.png'),
     fullPage: true,

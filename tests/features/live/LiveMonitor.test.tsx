@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { LiveMonitor } from '../../../src/features/live/LiveMonitor';
 import { liveSchema, liveStatus } from '../../../src/features/live/liveSchema';
@@ -28,21 +28,74 @@ it('shows stale and failed fetching explicitly', async () => {
   await user.click(screen.getByRole('button', { name: 'Consultar atualização' }));
   expect((await screen.findByRole('alert')).textContent).toContain('Falha ao consultar');
 });
-it('preserves local operator reports and exports only with an explicit action', async () => {
-  const batch = actual.batches[0];
-  const id = 'a'.repeat(64);
-  vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ ...actual, detections: [{
-    id, municipality_code: '5000203', observed_at: batch.slot, available_at: batch.available_at,
-    ingested_at: batch.available_at, satellite: 'TEST', latitude: -20, longitude: -52,
-    source_url: batch.source_url, sha256: batch.sha256, data_origin: 'external', kind: 'orbital_unconfirmed',
-  }] })));
-  const user = userEvent.setup(); render(<LiveMonitor />);
+
+const legacyKey = 'foresttwin-local-reviews-v1';
+const sampleBatch = actual.batches[0];
+// Synthetic detection used exclusively to exercise the browser journal.
+const fixtureDetection = {
+  id: 'a'.repeat(64), municipality_code: '5000203', satellite: 'TEST',
+  observed_at: sampleBatch.slot, available_at: sampleBatch.available_at,
+  ingested_at: sampleBatch.available_at, latitude: -20, longitude: -52,
+  source_url: sampleBatch.source_url, sha256: sampleBatch.sha256,
+  data_origin: 'external', kind: 'orbital_unconfirmed',
+};
+it('keeps a case pending across refresh, reload and INPE outage, and closes it explicitly', async () => {
+  const user = userEvent.setup();
+  let available = true;
+  let rows = [fixtureDetection];
+  vi.stubGlobal('fetch', async (url: string) =>
+    url === '/live/inpe.json' && available
+      ? Response.json({ ...actual, detections: rows })
+      : new Response(null, { status: 503 }),
+  );
+  const monitor = render(<LiveMonitor />);
   await user.click(await screen.findByRole('button', { name: /TEST/ }));
+  await user.click(screen.getByRole('button', { name: 'Abrir caso' }));
   await user.type(screen.getByLabelText('Responsável pelo relato'), 'Operador A');
-  await user.type(screen.getByLabelText('Observação de campo ou motivo'), 'Verificação por rádio solicitada');
-  await user.click(screen.getByRole('button', { name: 'Registrar revisão local' }));
-  await user.click(screen.getByText('Diário local · 1 registros'));
-  expect(screen.getByRole('button', { name: 'Exportar 1 revisões locais' })).toBeTruthy();
-  expect(JSON.parse(localStorage.getItem('foresttwin-local-reviews-v1')!)).toHaveLength(1);
+  await user.type(screen.getByLabelText('Observação de campo ou motivo'), 'Equipe em contato.');
+  await user.selectOptions(screen.getByLabelText('Desfecho relatado'), 'Ocorrência relatada');
+  await user.click(screen.getByRole('button', { name: 'Registrar em verificação' }));
+  expect(within(screen.getByRole('region', { name: 'Casos pendentes' })).getByText('Em verificação')).toBeTruthy();
+  rows = [];
+  await user.click(screen.getByRole('button', { name: 'Consultar atualização' }));
+  expect(await screen.findByText('0 pontos na seleção')).toBeTruthy();
+  expect(within(screen.getByRole('region', { name: 'Revisão local da detecção' })).getByText(/Fora da janela atual/)).toBeTruthy();
+  monitor.unmount();
+  available = false;
+  render(<LiveMonitor />);
+  const pending = await screen.findByRole('region', { name: 'Casos pendentes' });
+  await user.click(within(pending).getByRole('button', { name: /Água Clara/ }));
+  const detail = within(screen.getByRole('region', { name: 'Revisão local da detecção' }));
+  expect(detail.getByText(/Equipe em contato/)).toBeTruthy();
+  expect(detail.getByRole('link', { name: 'Lote original INPE', hidden: true }).getAttribute('href')).toBe(sampleBatch.source_url);
+  expect(detail.getByText(new RegExp(sampleBatch.sha256))).toBeTruthy();
+  expect(detail.getByText(/-20.00000, -52.00000/)).toBeTruthy();
+  expect(await detail.findByText('Meteorologia indisponível')).toBeTruthy();
+  await user.click(detail.getByRole('button', { name: 'Encerrar caso' }));
+  expect(within(pending).getAllByRole('button')).toHaveLength(1);
+  await user.type(detail.getByLabelText('Responsável pelo relato'), 'Operador B');
+  await user.type(detail.getByLabelText('Observação de campo ou motivo'), 'Consulta concluída.');
+  await user.click(detail.getByRole('button', { name: 'Encerrar caso' }));
+  expect(within(pending).queryByRole('button')).toBeNull();
+  expect(detail.getByText(/Consulta concluída/)).toBeTruthy();
+  expect(detail.getByText(/Equipe em contato/)).toBeTruthy();
+  await user.click(screen.getByText(/Histórico local ·/));
+  expect(screen.getByRole('button', { name: /Água Clara.*Encerrada/ })).toBeTruthy();
+  expect(screen.getByRole('button', { name: /Exportar.*revisões locais/ })).toBeTruthy();
 });
 
+it('preserves legacy outcome and missing evidence during offline review', async () => {
+  const user = userEvent.setup();
+  const legacy = JSON.stringify([{ detection_id: 'b'.repeat(64), at: '2025-01-01T12:00:00Z', actor: 'Operador antigo', note: 'Relato histórico de teste', status: 'Ocorrência relatada' }]);
+  localStorage.setItem(legacyKey, legacy);
+  vi.stubGlobal('fetch', async () => new Response(null, { status: 503 }));
+  render(<LiveMonitor />);
+  const queue = await screen.findByRole('region', { name: 'Casos pendentes' });
+  await user.click(within(queue).getByRole('button'));
+  const detail = within(screen.getByRole('region', { name: 'Revisão local da detecção' }));
+  expect(detail.getByText(/Relato histórico de teste/)).toBeTruthy();
+  expect(detail.getByText(/registro antigo.*coordenadas/i)).toBeTruthy();
+  expect(detail.getByText(/Meteorologia indisponível/i)).toBeTruthy();
+  expect(detail.queryByRole('link', { name: /INPE/ })).toBeNull();
+  expect(localStorage.getItem(legacyKey)).toBe(legacy);
+});

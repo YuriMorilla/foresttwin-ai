@@ -1,11 +1,11 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { z } from 'zod';
+import { useEffect, useState, type ReactNode } from 'react';
 import { liveSchema, liveStatus, type LiveSnapshot } from './liveSchema';
 import { StudyMap } from '../study/StudyMap';
 import { loadStudy } from '../../study/loadStudy';
 import { WeatherSourceHealth } from './RecentWeather';
 import { ForecastPanel } from './ForecastPanel';
-import { DetectionWeather } from '../weather/DetectionWeather';
+import { CaseDetail, CaseJournal } from './LocalCasePanel';
+import { appendCaseEvent, isJournalKey, readJournal, type CaseEvent } from './localCases';
 import type { StudySnapshot } from '../../study/studySchema';
 import '../study/study.css';
 import './live.css';
@@ -17,30 +17,6 @@ import {
   type Filters,
 } from './monitorData';
 
-const reviewSchema = z.array(
-  z.object({
-    detection_id: z.string().regex(/^[a-f0-9]{64}$/),
-    at: z.iso.datetime(),
-    actor: z.string().min(1).max(80),
-    note: z.string().min(1).max(1000),
-    status: z.enum([
-      'Em verificação',
-      'Ocorrência relatada',
-      'Sem confirmação',
-    ]),
-  }),
-);
-type Review = z.infer<typeof reviewSchema>[number];
-const storageKey = 'foresttwin-local-reviews-v1';
-function savedReviews(): Review[] {
-  try {
-    return reviewSchema.parse(
-      JSON.parse(localStorage.getItem(storageKey) ?? '[]'),
-    );
-  } catch {
-    return [];
-  }
-}
 function utc(value: string) {
   return value.replace('T', ' ').replace('Z', ' UTC');
 }
@@ -58,10 +34,9 @@ export function LiveMonitor({
   const [refreshing, setRefreshing] = useState(true);
   const [clock, setClock] = useState(Date.now());
   const [attempt, setAttempt] = useState(0);
-  const [reviews, setReviews] = useState(savedReviews);
+  const [journal, setJournal] = useState(readJournal);
   const [storageError, setStorageError] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
-  const context = useRef<HTMLElement>(null);
   const [filters, setFilters] = useState<Filters>({
     municipality: '',
     hours: 0,
@@ -70,7 +45,6 @@ export function LiveMonitor({
   const [tab, setTab] = useState<
     'detections' | 'forecast' | 'weather' | 'sources'
   >('detections');
-  const [feedback, setFeedback] = useState('');
   const [geography, setGeography] = useState<Pick<
     StudySnapshot,
     'municipalities'
@@ -91,7 +65,7 @@ export function LiveMonitor({
   }, []);
   useEffect(() => {
     const refresh = (event: StorageEvent) => {
-      if (event.key === storageKey) setReviews(savedReviews());
+      if (isJournalKey(event.key)) setJournal(readJournal());
     };
     window.addEventListener('storage', refresh);
     return () => window.removeEventListener('storage', refresh);
@@ -133,47 +107,49 @@ export function LiveMonitor({
     };
   }, [attempt, snapshotUrl]);
   const detections = snapshot
-    ? filterDetections(snapshot, filters, reviews)
+    ? filterDetections(snapshot, filters, journal.cases)
     : [];
-  const detection = detections.find((d) => d.id === selected);
-  const activeDetectionId = detection?.id;
-  useEffect(() => {
-    if (activeDetectionId)
-      context.current?.scrollIntoView?.({ block: 'start' });
-  }, [activeDetectionId]);
-  const pendingCount =
-    snapshot?.detections.filter(
-      (d) => !reviews.some((r) => r.detection_id === d.id),
-    ).length ?? 0;
+  const current = snapshot?.detections.find((d) => d.id === selected);
+  const item = selected ? journal.cases.get(selected) : undefined;
+  const evidence = item?.evidence ?? (current && snapshot
+    ? { ...current, municipality_name: snapshot.municipalities[current.municipality_code] } : null);
+  const currentIds = snapshot && !error ? new Set(snapshot.detections.map((d) => d.id)) : null;
+  const pendingIds = new Set(Array.from(journal.cases.values()).filter((c) => c.state !== 'Encerrada').map((c) => c.id));
+  for (const point of snapshot?.detections ?? [])
+    if (!journal.cases.has(point.id)) pendingIds.add(point.id);
+  function save(entry: CaseEvent) {
+    try {
+      setJournal(appendCaseEvent(entry));
+      setStorageError(false);
+      return true;
+    } catch {
+      setJournal(readJournal());
+      setStorageError(true);
+      return false;
+    }
+  }
   function select(id: string) {
     if (snapshot && id in snapshot.municipalities) {
       setFilters((current) => ({ ...current, municipality: id }));
     }
     setSelected(id);
     setTab('detections');
-    setFeedback('');
     onSelectDetection?.(id);
   }
   function changeFilters(next: Filters) {
     setFilters(next);
     setSelected(next.municipality || null);
-    setFeedback('');
   }
-  function exportReviews() {
-    downloadFile(
-      JSON.stringify(
-        {
-          exported_at: new Date().toISOString(),
-          scope: 'local-browser-operator-reports',
-          reviews,
-        },
-        null,
-        2,
-      ),
-      'foresttwin-revisoes-locais.json',
-      'application/json',
-    );
-  }
+  const detail = selected && (item || evidence) ? (
+    <CaseDetail key={selected} id={selected} item={item} evidence={evidence} save={save}
+      presence={!currentIds ? 'unknown' : currentIds.has(selected) ? 'current' : 'outside'}
+      close={() => setSelected(null)} />
+  ) : null;
+  const localCases = <>
+    {detail}
+    {storageError && <p role="alert">Não foi possível registrar a alteração no diário local. Confira o armazenamento e o estado do caso.</p>}
+    <CaseJournal journal={journal} currentIds={currentIds} select={(id) => { setSelected(id); setTab('detections'); }} />
+  </>;
   return (
     <section
       className="live-monitor"
@@ -202,6 +178,7 @@ export function LiveMonitor({
       )}
       {!snapshot && !error && <p role="status">Consultando lotes INPE…</p>}
       <WeatherSourceHealth />
+      {!snapshot && <div className="live-panel live-panel-content">{localCases}</div>}
       {!snapshot && error && <div className="weather-fallback">{children}</div>}
       {snapshot && (
         <>
@@ -216,7 +193,7 @@ export function LiveMonitor({
             <div>
               <span className="eyebrow">Revisão local</span>
               <strong>
-                {pendingCount}
+                {pendingIds.size}
                 <small> a verificar</small>
               </strong>
             </div>
@@ -316,7 +293,7 @@ export function LiveMonitor({
                             detectionsCsv(
                               detections,
                               snapshot.municipalities,
-                              reviews,
+                              journal.cases,
                             ),
                             'foresttwin-deteccoes.csv',
                             'text/csv;charset=utf-8',
@@ -379,7 +356,7 @@ export function LiveMonitor({
                           >
                             <option value="all">Todas</option>
                             <option value="pending">A verificar</option>
-                            <option value="reviewed">Com revisão</option>
+                            <option value="reviewed">Encerradas</option>
                           </select>
                         </label>
                       </div>
@@ -427,7 +404,7 @@ export function LiveMonitor({
                         )}
                       </div>
                     )}
-                    {!detection && (
+                    {!detail && (
                       <div className="live-detections">
                         {detections.map((d) => (
                           <button
@@ -446,169 +423,14 @@ export function LiveMonitor({
                               </small>
                             </span>
                             <span className="review-label">
-                              {reviews.some((r) => r.detection_id === d.id)
-                                ? 'Revisada'
-                                : 'A verificar'}
+                              {journal.cases.get(d.id)?.state ?? 'A verificar'}
                               <span aria-hidden="true"> ↗</span>
                             </span>
                           </button>
                         ))}
                       </div>
                     )}
-                    {detection && (
-                      <section
-                        ref={context}
-                        className="live-review"
-                        aria-label="Revisão local da detecção"
-                      >
-                        <div className="panel-heading">
-                          <h3>
-                            {
-                              snapshot.municipalities[
-                                detection.municipality_code
-                              ]
-                            }
-                          </h3>
-                          <button
-                            aria-label="Fechar detecção"
-                            onClick={() => setSelected(null)}
-                          >
-                            ×
-                          </button>
-                        </div>
-                        <p className="eyebrow">Detecção orbital a verificar</p>
-                        <p>
-                          {detection.latitude.toFixed(5)},{' '}
-                          {detection.longitude.toFixed(5)} · centro de pixel
-                        </p>
-                        <ol>
-                          <li>
-                            Passagem {displayTime(detection.observed_at)} ·
-                            Brasília
-                          </li>
-                          <li>
-                            Primeira obtenção{' '}
-                            {displayTime(detection.available_at)} · atraso{' '}
-                            {(
-                              Math.max(
-                                0,
-                                Date.parse(detection.available_at) -
-                                  Date.parse(detection.observed_at),
-                              ) / 60_000
-                            ).toFixed(0)}{' '}
-                            min
-                          </li>
-                          {reviews
-                            .filter((r) => r.detection_id === detection.id)
-                            .map((r, i) => (
-                              <li key={i}>
-                                {displayTime(r.at)} · {r.actor} · {r.status} ·{' '}
-                                {r.note}
-                              </li>
-                            ))}
-                        </ol>
-                        <DetectionWeather
-                          key={detection.id}
-                          detection={detection}
-                        />
-                        <details>
-                          <summary>Evidência e horários UTC</summary>
-                          <a
-                            href={detection.source_url}
-                            target="_blank"
-                            rel="noreferrer"
-                          >
-                            Lote original INPE
-                          </a>
-                          <p>
-                            Passagem {utc(detection.observed_at)}
-                            <br />
-                            Obtenção {utc(detection.available_at)}
-                          </p>
-                          <p className="live-hash">
-                            SHA-256 {detection.sha256}
-                          </p>
-                        </details>
-                        <form
-                          onSubmit={(event) => {
-                            event.preventDefault();
-                            const form = event.currentTarget;
-                            const values = new FormData(form);
-                            const parsed = reviewSchema.element.safeParse({
-                              detection_id: detection.id,
-                              at: new Date().toISOString(),
-                              actor: String(values.get('actor')).trim(),
-                              note: String(values.get('note')).trim(),
-                              status: values.get('status'),
-                            });
-                            if (!parsed.success) {
-                              setFeedback(
-                                'Preencha o responsável e uma observação para registrar a revisão.',
-                              );
-                              return;
-                            }
-                            const review = parsed.data;
-                            const next = [...savedReviews(), review];
-                            try {
-                              localStorage.setItem(
-                                storageKey,
-                                JSON.stringify(next),
-                              );
-                              setReviews(next);
-                              setStorageError(false);
-                              setFeedback('Revisão salva neste navegador.');
-                              form.reset();
-                            } catch {
-                              setStorageError(true);
-                            }
-                          }}
-                        >
-                          <label>
-                            Responsável pelo relato
-                            <input name="actor" required maxLength={80} />
-                          </label>
-                          <label>
-                            Situação relatada
-                            <select name="status">
-                              <option>Em verificação</option>
-                              <option>Ocorrência relatada</option>
-                              <option>Sem confirmação</option>
-                            </select>
-                          </label>
-                          <label>
-                            Observação de campo ou motivo
-                            <textarea name="note" required maxLength={1000} />
-                          </label>
-                          <button>Registrar revisão local</button>
-                        </form>
-                      </section>
-                    )}
-                    {feedback && (
-                      <p className="review-feedback" role="status">
-                        {feedback}
-                      </p>
-                    )}
-                    {storageError && (
-                      <p role="alert">
-                        O navegador recusou a gravação. A revisão precisa ser
-                        registrada novamente após liberar o armazenamento.
-                      </p>
-                    )}
-                    <details className="local-reviews">
-                      <summary>
-                        Diário local · {reviews.length} registros
-                      </summary>
-                      <p>
-                        Revisões ficam neste navegador, com identidade informada
-                        pelo usuário. Exporte para guardar uma cópia.
-                      </p>
-                      <button
-                        onClick={exportReviews}
-                        disabled={reviews.length === 0}
-                      >
-                        Exportar {reviews.length} revisões locais
-                      </button>
-                    </details>
+                    {localCases}
                   </>
                 )}
                 {tab === 'forecast' && (

@@ -1,13 +1,8 @@
 import type { LiveSnapshot } from './liveSchema';
 
+import { reportedOutcome, type CaseMap } from './localCases';
+
 export type Detection = LiveSnapshot['detections'][number];
-export type Review = {
-  detection_id: string;
-  at: string;
-  actor: string;
-  note: string;
-  status: string;
-};
 export type Filters = {
   municipality: string;
   hours: number;
@@ -17,9 +12,8 @@ export type Filters = {
 export function filterDetections(
   snapshot: LiveSnapshot,
   filters: Filters,
-  reviews: Review[],
+  cases: CaseMap,
 ) {
-  const reviewed = new Set(reviews.map((review) => review.detection_id));
   const cutoff = Date.parse(snapshot.as_of) - filters.hours * 3600_000;
   return snapshot.detections
     .filter(
@@ -28,7 +22,7 @@ export function filterDetections(
           detection.municipality_code === filters.municipality) &&
         (!filters.hours || Date.parse(detection.observed_at) >= cutoff) &&
         (filters.review === 'all' ||
-          reviewed.has(detection.id) === (filters.review === 'reviewed')),
+          (cases.get(detection.id)?.state === 'Encerrada') === (filters.review === 'reviewed')),
     )
     .sort(
       (a, b) =>
@@ -40,7 +34,7 @@ export function filterDetections(
 export function detectionsCsv(
   detections: Detection[],
   municipalities: Record<string, string>,
-  reviews: Review[],
+  cases: CaseMap,
 ) {
   function cell(value: string | number) {
     const text = String(value);
@@ -60,7 +54,8 @@ export function detectionsCsv(
       'latitude',
       'longitude',
       'satelite',
-      'revisao_local',
+      'estado_caso_local',
+      'desfecho_relatado',
       'fonte',
       'sha256',
     ],
@@ -73,8 +68,8 @@ export function detectionsCsv(
       d.latitude,
       d.longitude,
       d.satellite,
-      reviews.filter((r) => r.detection_id === d.id).at(-1)?.status ??
-        'A verificar',
+      cases.get(d.id)?.state ?? 'Sem caso local',
+      reportedOutcome(cases.get(d.id)),
       d.source_url,
       d.sha256,
     ]),

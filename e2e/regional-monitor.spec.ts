@@ -37,7 +37,7 @@ test('regional monitor loads public sources and history keeps silviculture contr
     page.getByText('Três Lagoas · Indisponível', { exact: true }),
   ).toBeVisible({ timeout: 15000 });
   await page.getByRole('button', { name: 'Detecções', exact: true }).click();
-  await page.getByText('Diário local · 0 registros', { exact: true }).click();
+  await page.getByText('Histórico local · 0 casos', { exact: true }).click();
   await expect(
     page.getByRole('button', { name: /Exportar.*revisões locais/ }),
   ).toBeDisabled();
