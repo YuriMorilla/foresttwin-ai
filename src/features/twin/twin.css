@@ -1,0 +1,73 @@
+.twin-workspace {
+  height: 100dvh;
+  overflow: auto;
+  background: #f2f5ef;
+  color: #183830;
+}
+.twin-workspace > .product-header { position: sticky; top: 0; z-index: 5; }
+#twin-inspections-title { scroll-margin-top: 118px; }
+.twin-telemetry .twin-replay { margin-bottom: 14px; }
+.twin-replay h3, .twin-point h4 { margin: 0 0 8px; }
+.twin-checkpoints { margin-top: 10px; }
+.twin-series.twin-primary-series { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.twin-rules .twin-chart, .twin-site-reference { max-width: 550px; }
+.twin-site-reference { margin-top: 28px; }
+.twin-site-reference .twin-map { min-height: 160px; }
+@media (max-width: 700px) {
+  #twin-inspections-title { scroll-margin-top: 138px; }
+  .twin-series.twin-primary-series { grid-template-columns: minmax(0, 1fr); }
+}
+.twin-body { max-width: 1400px; margin: auto; padding: clamp(16px, 3vw, 40px); }
+.twin-body h1 { margin: 0; font-size: clamp(25px, 3vw, 38px); }
+.twin-body h2 { font-size: 20px; margin: 0 0 12px; }
+.twin-body header { margin-bottom: 22px; }
+.twin-body p { margin: 8px 0; }
+.twin-top, .twin-series, .twin-points { display: grid; gap: 14px; margin-bottom: 20px; }
+.twin-top { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); }
+.twin-series, .twin-points { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.twin-card, .twin-chart {
+  margin: 0;
+  padding: 16px;
+  border: 1px solid #d5dfd3;
+  border-radius: 12px;
+  background: #fffef9;
+  min-width: 0;
+}
+.twin-reference { padding: 0; overflow: hidden; }
+.twin-reference details { padding: 12px 16px; }
+.twin-reference > p { padding: 12px 16px; }
+.twin-map { min-height: 240px; }
+.twin-map[hidden] { display: none; }
+.twin-pin {
+  width: 37px;
+  height: 37px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  background: #165a70;
+  color: #fff;
+  cursor: pointer;
+}
+.twin-body summary { cursor: pointer; font-weight: 650; }
+.twin-body a { color: #225a46; }
+.twin-range { display: grid; grid-template-columns: 1fr auto; gap: 5px; margin: 16px 0; }
+.twin-range input { grid-column: 1 / -1; width: 100%; accent-color: #256650; }
+.twin-controls, .twin-legend { display: flex; gap: 8px; flex-wrap: wrap; }
+.twin-controls button { border: 1px solid #cbd8cb; background: #f2f6f0; color: #173f32; border-radius: 7px; padding: 7px 10px; cursor: pointer; }
+.twin-controls button:disabled { opacity: .5; cursor: default; }
+.twin-event { font-weight: 650; }
+.twin-chart figcaption { font-weight: 650; }
+.twin-chart svg { display: block; width: 100%; height: auto; }
+.twin-chart text { fill: #36544c; font-size: 10px; }
+.twin-legend { font-size: 12px; }
+.twin-point h3 { margin: 0 0 8px; }
+.twin-state { display: inline-block; padding: 3px 7px; border-radius: 5px; background: #e8eeeb; }
+.twin-state-expected { background: #dcefe2; }
+.twin-state-inspect { background: #f5e7c8; color: #643900; }
+.twin-state-stale { background: #e6e5f2; color: #423878; }
+.twin-values { margin: 12px 0 0; display: grid; gap: 10px; }
+.twin-values dt { font-size: .85rem; }
+.twin-values dd { margin: 0; }
+.twin-values small { display: block; color: #496158; overflow-wrap: anywhere; }
+@media (max-width: 800px) {
+  .twin-top, .twin-series, .twin-points { grid-template-columns: 1fr; }
+}

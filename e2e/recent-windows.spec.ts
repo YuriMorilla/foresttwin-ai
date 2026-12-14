@@ -1,20 +1,23 @@
 import { expect, test } from '@playwright/test';
-import actual from '../public/live/inpe.json' with { type: 'json' };
 import history from '../public/study/ms-2025.json' with { type: 'json' };
 import { recentWindowFixture } from '../tests/fixtures/recentWindow';
 
 test('24h/7d/30d share map, list and CSV selection; empty state opens a historical example', async ({ page }) => {
   test.setTimeout(60_000);
   const recent = recentWindowFixture();
-  await page.route('**/live/inpe.json', (route) => route.fulfill({ json: actual }));
+  await page.route('**/live/inpe.json', (route) => route.fulfill({ status: 503 }));
   await page.route('**/live/inpe-30d.json', (route) => route.fulfill({ json: recent }));
-  await page.goto('/');
+  await page.goto('/?view=live');
   const map = page.getByLabel('Mapa regional do monitor INPE');
   const windowSelect = page.getByRole('combobox', { name: 'Passagem do satélite' });
   await expect(windowSelect).toHaveValue('168');
   await expect(map).toHaveAttribute('data-detection-count', '1');
   await expect(page.getByRole('button', { name: /AQUA_M-T/ })).toBeVisible();
   await expect(page.getByText(/1 detecção na seleção/)).toBeVisible();
+  await page.getByRole('button', { name: /AQUA_M-T/ }).click();
+  await page.getByRole('button', { name: 'Abrir caso' }).click();
+  await expect(page.getByRole('region', { name: 'Revisão local da detecção' })).toContainText('AQUA_M-T');
+  await page.getByRole('button', { name: 'Fechar detecção' }).click();
   const csvDownload = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Exportar CSV' }).click();
   const path = await (await csvDownload).path();

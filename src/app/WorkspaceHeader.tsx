@@ -21,11 +21,9 @@ export function WorkspaceHeader({
         </div>
       </div>
       <div className="product-location">
-        <span className="eyebrow">Workspace regional</span>
         <span>{title}</span>
       </div>
       <div className="product-navigation">
-        <span className="eyebrow">Área de trabalho</span>
         {selector}
       </div>
     </header>

@@ -22,8 +22,7 @@ test('regional monitor loads public sources and history keeps silviculture contr
     })),
   };
   await page.route('**/live/weather.json', (route) => route.fulfill({ json: weatherFixture }));
-  await page.goto('/');
-  await page.getByLabel('Modo de visualização').selectOption('live');
+  await page.goto('/?view=live');
   await expect(
     page.getByRole('heading', { name: 'Monitor regional', exact: true }),
   ).toBeVisible();
@@ -80,12 +79,10 @@ test('regional monitor loads public sources and history keeps silviculture contr
     fullPage: true,
   });
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.getByLabel('Modo de visualização').selectOption('study');
+  await page.getByRole('link', { name: 'Histórico', exact: true }).click();
   const silviculture = page.getByRole('checkbox', {
     name: /Silvicultura · MapBiomas/,
   });
-  await expect(silviculture).toBeEnabled({ timeout: 30000 });
-  await silviculture.uncheck();
   await expect(silviculture).not.toBeChecked();
   await silviculture.check();
   await expect(

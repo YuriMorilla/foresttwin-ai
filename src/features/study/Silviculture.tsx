@@ -39,15 +39,16 @@ async function load(): Promise<SilvicultureData> {
   }) };
   return { manifest, geometry: renderGeometry };
 }
-export function useSilviculture() {
+export function useSilviculture(enabled = true) {
   const [data, setData] = useState<SilvicultureData>();
   const [error, setError] = useState(false);
   useEffect(() => {
+    if (!enabled) return;
     let active = true;
     loading ??= load().catch((cause) => { loading = undefined; throw cause; });
     loading.then((value) => { if (active) setData(value); }).catch(() => { if (active) setError(true); });
     return () => { active = false; };
-  }, []);
+  }, [enabled]);
   return { data, error };
 }
 export function SilvicultureInfo({ detectionId }: { detectionId?: string }) {

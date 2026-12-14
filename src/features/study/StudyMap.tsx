@@ -19,6 +19,7 @@ type Props = {
   selected: string | null;
   onSelect: (id: string) => void;
   ariaLabel?: string;
+  eagerSilviculture?: boolean;
 };
 function polygons(
   snapshot: Geography,
@@ -48,6 +49,7 @@ export function StudyMap({
   selected,
   onSelect,
   ariaLabel = 'Mapa regional do estudo MS',
+  eagerSilviculture = true,
 }: Props) {
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<LibreMap | null>(null);
@@ -55,8 +57,9 @@ export function StudyMap({
   latest.current = { snapshot, detections, selected, onSelect };
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
-  const { data: silviculture, error: silvicultureError } = useSilviculture();
-  const [showSilviculture, setShowSilviculture] = useState(true);
+  const [showSilviculture, setShowSilviculture] = useState(eagerSilviculture);
+  const [requestedSilviculture, setRequestedSilviculture] = useState(eagerSilviculture);
+  const { data: silviculture, error: silvicultureError } = useSilviculture(requestedSilviculture);
   const [silvicultureReady, setSilvicultureReady] = useState(false);
   const regionBounds = useRef<maplibre.LngLatBounds | null>(null);
   useEffect(() => {
@@ -285,22 +288,20 @@ export function StudyMap({
           <input
             type="checkbox"
             checked={showSilviculture}
-            onChange={(event) => setShowSilviculture(event.target.checked)}
-            disabled={!silviculture}
+            onChange={(event) => {
+              if (event.target.checked) setRequestedSilviculture(true);
+              setShowSilviculture(event.target.checked);
+            }}
           />{' '}
           Silvicultura · MapBiomas 2025{' '}
           {silvicultureError
             ? '· indisponível'
-            : !silviculture
+            : requestedSilviculture && !silviculture
               ? '· carregando'
               : ''}
         </label>
         <small className="map-meaning">
-          Áreas verdes: florestas plantadas mapeadas.
-          <br />
-          Pontos laranja: calor detectado por satélite,
-          <br />
-          com confirmação de incêndio pendente.
+          Silvicultura é contexto de cobertura do solo.
         </small>
       </div>
       <div className="study-map-credit">

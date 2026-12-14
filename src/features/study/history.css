@@ -93,8 +93,43 @@
   margin-top: 5px;
 }
 
+.history-workspace { overflow: auto; }
+.history-workspace .study-body {
+  display: grid;
+  flex: none;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto;
+  gap: 14px;
+  width: min(100%, 1400px);
+  margin-inline: auto;
+  padding: clamp(12px, 2vw, 28px);
+}
+.history-workspace .study-panel {
+  min-width: 0;
+  overflow: visible;
+  border: 1px solid #d5dfd3;
+  border-radius: 10px;
+  padding: 14px;
+}
+.history-workspace .history-filters h1 { margin: 0 0 6px; }
+.history-filters .history-summary { font-size: 14px; }
+.history-evidence {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 14px;
+  align-items: stretch;
+}
+.history-evidence .study-geography { min-height: clamp(340px, 56vh, 560px); border-radius: 10px; overflow: hidden; }
+.history-workspace .history-list { max-height: 56vh; overflow: auto; }
+.history-list button[aria-pressed='true'] { border-color: #35664e; background: #e5eee5; }
+.history-context .study-selection { border-color: #b2c4b6; background: #f7faf4; scroll-margin-top: 12px; }
+.history-filters .study-period { max-width: 420px; }
+.history-filters .study-municipality-filter { max-width: 260px; }
+.history-workspace .study-map-credit { max-width: 60%; }
 @media (max-width: 700px) {
-  .history-workspace .study-body {
-    grid-template-rows: minmax(250px, 42%) minmax(0, 1fr);
-  }
+  .history-evidence { grid-template-columns: minmax(0, 1fr); }
+  .history-evidence .study-geography { min-height: 340px; }
+  .history-workspace .history-list { max-height: none; overflow: visible; }
+  .history-workspace .study-map-key { max-width: calc(100% - 62px); left: 8px; top: 8px; }
+  .history-workspace .study-map-caption { padding: 8px 12px; }
 }

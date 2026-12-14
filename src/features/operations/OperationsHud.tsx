@@ -43,7 +43,7 @@ export function OperationsHud({ data, selectedPlotId, onSelectPlot, visibleLayer
   return <Paper component="aside" className="operations-hud" elevation={7} aria-label="Controles operacionais">
     <Stack spacing={1.5}>
       <Box>
-        <Typography variant="overline">ForestTwin FireOps</Typography>
+        <Typography variant="overline">ForestTwin AI</Typography>
         <Typography variant="h6" component="h1">Mapa operacional</Typography>
         <Typography variant="body2">{data.farm.name}</Typography>
         <Typography variant="caption" sx={{ display: 'block' }}>Origem da fazenda: {recordOriginLabel(data.farm.data_origin)}</Typography>

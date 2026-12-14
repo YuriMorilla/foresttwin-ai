@@ -9,7 +9,11 @@ pnpm install --frozen-lockfile
 pnpm dev --host 127.0.0.1 --port 5173
 ```
 
-Abra http://127.0.0.1:5173/ para **Monitor regional** ou http://127.0.0.1:5173/?view=study para **Histórico de detecções**. A interface tem apenas essas duas áreas. FireOps, apresentação e métodos/resultados foram retirados a pedido do usuário; o código legado de domínio/gateway e os artefatos científicos permanecem no repositório. URLs antigas `?view=operations` abrem o monitor. `VITE_FIREOPS_API_URL` não seleciona mais uma interface operacional.
+Abra http://127.0.0.1:5173/ para o **Histórico** de dados públicos de 2025. Use **Laboratório** no cabeçalho para explorar a telemetria simulada e as vistorias de pegamento do talhão fictício. O endereço `/?view=twin#twin-inspections` abre diretamente as vistorias. Registros inseridos no Laboratório ficam no armazenamento do navegador, por endereço e porta.
+
+As áreas técnicas continuam em `/?view=live` (Monitor) e `/?view=forecast` (Previsão). A URL antiga `/?view=operations` abre o Monitor. Emissões com horizonte encerrado ficam disponíveis no JSON de pesquisa.
+
+Para abrir o ZIP de visualização no Windows, extraia todos os arquivos e execute `Abrir-Apresentacao.cmd` com o Node.js instalado. O lançador abre o Histórico em http://127.0.0.1:4183/. O ZIP contém o build estático e os dados já publicados na cópia usada para gerá-lo. A coleta exige a cópia com código-fonte e os processos descritos abaixo.
 
 ## Explorar os pontos
 
@@ -17,7 +21,7 @@ No histórico há 85 detecções INPE do satélite de referência em 2025, com l
 
 O contexto meteorológico usa NOAA GFS via Open-Meteo, solicitado nas coordenadas da detecção: temperatura, umidade relativa, vento/direção e precipitação. A validade é a hora UTC truncada para baixo da passagem, explicitamente identificada. A série cobre as 24 horas anteriores e a hora da passagem; a chuva24h usa 24 acumulados horários anteriores completos. Ausência permanece indisponível/null, nunca chuva zero inventada. Estimativas de grade não são medições de estação no pixel nem explicação causal do fogo. Fonte, coordenadas retornadas, primeira obtenção e SHA-256 estão nos detalhes; há exportação CSV do contexto.
 
-A máscara MapBiomas classe9/2025 é verde e tem amostragem aproximada de72m. Não identifica talhões, espécie, proprietário ou dano. Pontos laranja representam detecções orbitais, sempre não confirmadas. **Ver toda a região** restaura o enquadramento.
+A máscara MapBiomas classe9/2025 é verde e tem amostragem aproximada de72m. Ative a camada na legenda do mapa para carregá-la. A máscara representa cobertura do solo em escala regional. Pontos laranja representam detecções orbitais, sempre não confirmadas. **Ver toda a região** restaura o enquadramento.
 
 ## Atualizações reais
 

@@ -18,7 +18,7 @@ test('actual INPE/IBGE export renders and filters without removed workspaces', a
     path: testInfo.outputPath('study-desktop-observations.png'),
     fullPage: true,
   });
-  await page.getByText('Inspecionar 85 detecções não confirmadas').click();
+  await page.getByText('Lista de detecções').click();
   await page
     .getByRole('button', { name: /Selecionar detecção c2045644/ })
     .click();
@@ -59,7 +59,7 @@ test('map canvas selects a municipality and mobile retains visible geography', a
   ).toBeVisible();
   const mapBox = await map.boundingBox();
   const panelBox = await page
-    .getByRole('complementary', { name: 'Contexto regional' })
+    .getByRole('complementary', { name: 'Lista de observações' })
     .boundingBox();
   expect(mapBox && panelBox).toBeTruthy();
   expect(mapBox!.height).toBeGreaterThanOrEqual(220);

@@ -50,6 +50,7 @@ it('shows actual historical points, filters observation dates and opens provenan
   render(<StudyWorkspace />);
   expect(await screen.findByText('85 detecções no período')).toBeTruthy();
   expect(screen.getByText(snapshot.caveats.pixel_center)).toBeTruthy();
+  await user.click(screen.getByText('Distribuição mensal e recorte por município'));
   await user.click(
     screen.getByRole('button', { name: 'Selecionar município Três Lagoas' }),
   );
@@ -63,7 +64,7 @@ it('shows actual historical points, filters observation dates and opens provenan
     screen.getByRole('button', { name: 'Restaurar recorte completo' }),
   );
   await user.click(
-    screen.getByText('Inspecionar 85 detecções não confirmadas'),
+    screen.getByText('Lista de detecções'),
   );
   await user.click(
     screen.getByRole('button', { name: /Selecionar detecção c2045644/ }),

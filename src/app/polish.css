@@ -469,3 +469,21 @@ summary:focus-visible {
   padding: 20px;
   background: #fffef9;
 }
+.app-presentation-nav { display: flex; flex-wrap: wrap; gap: 6px; }
+.app-presentation-nav a {
+  padding: 6px 9px;
+  border-radius: 6px;
+  text-decoration: none;
+  color: #254b3c;
+  font-size: .82rem;
+  font-weight: 650;
+}
+.app-presentation-nav a[aria-current='page'] { background: #e4ede3; }
+.product-header :focus-visible, .history-workspace :focus-visible, .twin-workspace :focus-visible {
+  outline: 2px solid #2b7058;
+  outline-offset: 3px;
+}
+@media (max-width: 480px) {
+  .product-header { flex-wrap: wrap; }
+  .product-header .product-navigation { margin-inline-start: 0; }
+}

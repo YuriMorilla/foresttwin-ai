@@ -27,12 +27,14 @@ export function LiveMonitor({
   onOpenHistoricalExample,
   snapshotUrl = '/live/inpe.json',
   recentSnapshotUrl = '/live/inpe-30d.json',
+  initialTab = 'detections',
 }: {
   children?: ReactNode;
   onSelectDetection?: (id: string) => void;
   onOpenHistoricalExample?: (id: string) => void;
   snapshotUrl?: string;
   recentSnapshotUrl?: string;
+  initialTab?: 'detections' | 'forecast';
 }) {
   const [snapshot, setSnapshot] = useState<LiveSnapshot | null>(null);
   const [recentSnapshot, setRecentSnapshot] = useState<RecentSnapshot | null>(null);
@@ -51,7 +53,7 @@ export function LiveMonitor({
   });
   const [tab, setTab] = useState<
     'detections' | 'forecast' | 'weather' | 'sources'
-  >('detections');
+  >(initialTab);
   const [geography, setGeography] = useState<Pick<
     StudySnapshot,
     'municipalities'
@@ -147,9 +149,10 @@ export function LiveMonitor({
     : snapshot
       ? filterDetections(snapshot, { municipality: '', hours: 24, review: 'all' }, journal.cases)
       : [];
+  const coverage24h = recentSnapshot ? recentCoverage(recentSnapshot, 24, clock) : coverage;
   const current = activeDetections.find((d) => d.id === selected);
   const item = selected ? journal.cases.get(selected) : undefined;
-  const evidence = item?.evidence ?? (current && snapshot
+  const evidence = item?.evidence ?? (current
     ? { ...current, municipality_name: municipalities[current.municipality_code] } : null);
   const currentIds = (recentSnapshot || snapshot) && !error ? new Set(activeDetections.map((d) => d.id)) : null;
   const pendingIds = new Set(Array.from(journal.cases.values()).filter((c) => c.state !== 'Encerrada').map((c) => c.id));
@@ -187,7 +190,7 @@ export function LiveMonitor({
   const ageText = collectionAge === null ? 'indisponível' : collectionAge < 60_000 ? 'menos de 1 min' : collectionAge < 3_600_000 ? `${Math.floor(collectionAge / 60_000)} min` : `${Math.floor(collectionAge / 3_600_000)} h`;
   const statusLabel = coverage.state === 'complete' ? 'Cobertura completa'
     : coverage.state === 'partial' ? 'Cobertura parcial'
-      : 'Dados indisponíveis ou desatualizados';
+      : coverage.state === 'stale' ? 'Dados desatualizados' : 'Dados indisponíveis';
   const detail = selected && (item || evidence) ? (
     <CaseDetail key={selected} id={selected} item={item} evidence={evidence} save={save}
       presence={!currentIds ? 'unknown' : currentIds.has(selected) ? 'current' : 'outside'}
@@ -229,14 +232,17 @@ export function LiveMonitor({
       <WeatherSourceHealth />
       {!snapshot && !recentSnapshot && <div className="live-panel live-panel-content">{localCases}</div>}
       {!snapshot && !recentSnapshot && error && <div className="weather-fallback">{children}</div>}
+      {!snapshot && !recentSnapshot && initialTab === 'forecast' && <ForecastPanel />}
       {(snapshot || recentSnapshot) && (
         <>
           <div className="live-overview">
             <div>
-              <span className="eyebrow">{coverage.state === 'stale' || coverage.state === 'unavailable' ? '24h no último arquivo' : 'Detecções nas últimas 24h'}</span>
+              <span className="eyebrow">Detecções em 24h</span>
               <strong>
-                {detections24h.length}
-                <small> detecções</small>
+                {coverage24h.state === 'unavailable' ? 'Sem dados' : detections24h.length}
+                {coverage24h.state !== 'unavailable' && <small>
+                  {coverage24h.state === 'stale' ? ' no último arquivo' : coverage24h.state === 'partial' ? ' nos lotes obtidos' : ' observadas'}
+                </small>}
               </strong>
             </div>
             <div>
@@ -420,8 +426,8 @@ export function LiveMonitor({
                     <p className="live-coverage-note" role="status">
                       {coverage.state === 'complete' && `Cobertura completa: ${coverage.coveredBatches}/${coverage.expectedBatches} lotes esperados.`}
                       {coverage.state === 'partial' && `Nenhuma passagem fora dos lotes obtidos pode ser considerada observada. Cobertura parcial: ${coverage.coveredBatches}/${coverage.expectedBatches} lotes; evidência entre ${coverage.start ? displayTime(coverage.start) : 'indisponível'} e ${coverage.end ? displayTime(coverage.end) : 'indisponível'}.`}
-                      {coverage.state === 'stale' && 'Dados indisponíveis ou desatualizados. A coleta não avançou recentemente; uma contagem zero não é confiável.'}
-                      {coverage.state === 'unavailable' && 'Dados indisponíveis ou desatualizados. Não há lotes válidos suficientes para interpretar ausência de detecções.'}
+                      {coverage.state === 'stale' && 'Dados desatualizados. A contagem descreve apenas os lotes do último arquivo.'}
+                      {coverage.state === 'unavailable' && 'Dados indisponíveis. Este recorte não tem lotes válidos para interpretar ausência de detecções.'}
                     </p>
                     {detections.length === 0 && (
                       <div className="live-empty">
@@ -514,7 +520,7 @@ export function LiveMonitor({
                       A consulta do navegador ocorre a cada minuto. O coletor
                       precisa permanecer em execução para obter novos lotes.
                     </p>
-                    <p>Janela escolhida: últimas {activeHours === 24 ? '24 horas' : activeHours === 168 ? '7 dias' : '30 dias'} de passagem orbital.</p>
+                    <p>Janela escolhida: {activeHours === 24 ? 'últimas 24 horas' : activeHours === 168 ? 'últimos 7 dias' : 'últimos 30 dias'} de passagem orbital.</p>
                     <div
                       className="coverage-track"
                       aria-label={`Cobertura ${coverage.coveredBatches} de ${coverage.expectedBatches} lotes`}

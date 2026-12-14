@@ -34,8 +34,8 @@ test('filters, exports and reviews a detection, with navigation and mobile acces
     }),
   );
   await page.route('**/live/inpe-30d.json', (route) => route.fulfill({ status: 404 }));
-  await page.goto('/');
-  await expect(page.getByLabel('Modo de visualização')).toHaveValue('live');
+  await page.goto('/?view=live');
+  await expect(page.getByRole('heading', { name: 'Monitor regional', exact: true })).toBeVisible();
   await expect(
     page.getByRole('button', { name: /Água Clara.*TEST/ }),
   ).toBeVisible();
@@ -68,10 +68,10 @@ test('filters, exports and reviews a detection, with navigation and mobile acces
     .selectOption('pending');
   await expect(page.getByRole('button', { name: /Água Clara.*TEST.*Em verificação/ })).toBeVisible();
   await page.getByRole('combobox', { name: 'Município', exact: true }).selectOption('');
-  await page.getByLabel('Modo de visualização').selectOption('study');
+  await page.getByRole('link', { name: 'Histórico', exact: true }).click();
   await expect(page).toHaveURL(/view=study/);
   await page.goBack();
-  await expect(page.getByLabel('Modo de visualização')).toHaveValue('live');
+  await expect(page.getByRole('heading', { name: 'Monitor regional', exact: true })).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole('button', { name: /Três Lagoas.*TEST/ }).click();
   await expect(page.getByRole('button', { name: 'Abrir caso' })).toBeVisible();

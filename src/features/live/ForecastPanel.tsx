@@ -146,7 +146,7 @@ const reason = (value: string) =>
 export function ForecastPanel({
   onLocate,
 }: {
-  onLocate: (municipality: string) => void;
+  onLocate?: (municipality: string) => void;
 }) {
   const [data, setData] = useState<z.infer<typeof forecastSchema> | null>(null);
   const [error, setError] = useState(false);
@@ -176,22 +176,36 @@ export function ForecastPanel({
       }
     }
     void load();
-    const interval = setInterval(() => void load(), 60000);
+    const interval = setInterval(() => {
+      setClock(Date.now());
+      void load();
+    }, 60000);
     return () => {
       controller.abort();
       clearInterval(interval);
     };
   }, []);
+  useEffect(() => {
+    const nextEnd = Math.min(...(data?.forecasts.map((row) => Date.parse(row.horizon_end))
+      .filter((end) => end > clock) ?? []));
+    if (!Number.isFinite(nextEnd)) return;
+    const timer = window.setTimeout(() => setClock(Date.now()), Math.max(0, nextEnd - Date.now()));
+    return () => window.clearTimeout(timer);
+  }, [data, clock]);
   const percent = (value: number | null) =>
     value === null
       ? 'Sem estimativa'
       : `${(100 * value).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`;
   const metric = (value: number | null) =>
     value === null ? 'Ainda indefinido' : value.toFixed(4);
+  const current = data?.forecasts.filter((row) => Date.parse(row.as_of) <= clock
+    && clock < Date.parse(row.horizon_end)) ?? [];
+  const hasCurrent = current.some((row) => row.status === 'issued');
   return (
     <section aria-label="Previsões de detecção orbital em 72 horas">
       <span className="eyebrow">Modelo experimental · avaliação contínua</span>
-      <h2>Próximas 72 horas</h2>
+      <h2>Previsão experimental de 72 horas</h2>
+      {(data || error) && !hasCurrent && <p role="status">Nenhuma previsão vigente</p>}
       <p className="forecast-caution">
         Uso experimental. A confiabilidade prospectiva ainda está em avaliação.
         Consulte também a comparação com calendário no teste histórico.
@@ -218,16 +232,16 @@ export function ForecastPanel({
             Painel atualizado {displayTime(data.generated_at)} · Brasília.
             Emissões horárias condicionadas à qualidade das entradas.
           </p>
-          {data.forecasts.map((row) => (
+          {current.map((row) => (
             <article className="forecast-card" key={row.id}>
               <div className="panel-heading">
                 <h3>{row.municipality_name}</h3>
-                <button
+                {onLocate && <button
                   className="text-button"
                   onClick={() => onLocate(row.municipality_code)}
                 >
                   Localizar ↗
-                </button>
+                </button>}
               </div>
               <strong className="forecast-probability">
                 {percent(row.probability)}
@@ -342,7 +356,7 @@ export function ForecastPanel({
           </section>
           <p>
             <a href="/forecast/live.json" target="_blank" rel="noreferrer">
-              Baixar previsões e avaliação prospectiva
+              Baixar emissões registradas (inclui históricas) e avaliação
             </a>
           </p>
           <ForecastStudy modelSha={data.model?.sha256} />

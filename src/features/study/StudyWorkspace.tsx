@@ -19,6 +19,7 @@ export function StudyWorkspace({ modeSelector, initialDetectionId = null }: { mo
   const [end, setEnd] = useState('2025-12-31');
   const [municipalityFilter, setMunicipalityFilter] = useState('');
   const [selected, setSelected] = useState<string | null>(null);
+  const [forestOpen, setForestOpen] = useState(false);
   const context = useRef<HTMLElement>(null);
   useEffect(() => {
     let active = true;
@@ -88,6 +89,7 @@ export function StudyWorkspace({ modeSelector, initialDetectionId = null }: { mo
     setSelected(null);
   }
   function select(id: string) {
+    setForestOpen(false);
     setSelected(id);
     if (snapshot?.municipalities.some((m) => m.code === id))
       setMunicipalityFilter(id);
@@ -100,7 +102,7 @@ export function StudyWorkspace({ modeSelector, initialDetectionId = null }: { mo
   }
   return (
     <main className="study-workspace history-workspace">
-      <WorkspaceHeader title="Histórico de detecções" selector={modeSelector} />
+      <WorkspaceHeader title="Histórico · dados públicos de 2025" selector={modeSelector} />
       {initialDetectionId && <p className="historical-example" role="status">Exemplo histórico real · detecção orbital INPE de 2025 · não incluída no monitor recente.</p>}
       {!bundle && (
         <div className="study-state" role={error ? 'alert' : 'status'}>
@@ -124,31 +126,13 @@ export function StudyWorkspace({ modeSelector, initialDetectionId = null }: { mo
       )}
       {bundle && snapshot && (
         <div className="study-body">
-          <section className="study-geography" aria-label="Geografia regional">
-            <StudyMap
-              ariaLabel="Mapa histórico das detecções INPE"
-              snapshot={snapshot}
-              detections={detections}
-              selected={selected}
-              onSelect={select}
-            />
-            <div className="study-map-caption">
-              <strong>Histórico de 2025 · {detectionCount}</strong>
-              <span>{snapshot.caveats.pixel_center}</span>
-            </div>
-          </section>
-          <aside className="study-panel" aria-label="Contexto regional">
-            <div className="study-data-heading">
-              <span className="eyebrow">
-                Dados públicos reais · INPE / IBGE
-              </span>
-              <h1>Histórico de 2025</h1>
-              <p>
-                Cinco municípios e observações do satélite de referência. Clique
-                em um ponto laranja para consultar a meteorologia da passagem, a
-                silvicultura e a fonte do registro.
-              </p>
-            </div>
+          <header className="history-filters study-panel">
+            <h1>Histórico de 2025</h1>
+            <p>Dados públicos de 2025 · INPE / IBGE · satélite de referência AQUA_M-T</p>
+            {validPeriod && <p className="history-summary" role="status">
+              <strong>{detectionCount}</strong> · {start.split('-').reverse().join('/')} a {end.split('-').reverse().join('/')} (UTC) · {municipalityFilter ? snapshot.municipalities.find((m) => m.code === municipalityFilter)?.name : 'cinco municípios do leste de MS'}
+            </p>}
+            <p>Uma detecção não confirma incêndio. Ausência de registros não confirma ausência de fogo.</p>
             <div className="study-period">
               <label>
                 De (UTC)
@@ -193,7 +177,6 @@ export function StudyWorkspace({ modeSelector, initialDetectionId = null }: { mo
               <p role="alert">Escolha um intervalo válido dentro de 2025.</p>
             )}
             <div className="study-data-actions">
-              <strong>{detectionCount}</strong>
               <button
                 disabled={!detections.length}
                 onClick={() =>
@@ -214,6 +197,42 @@ export function StudyWorkspace({ modeSelector, initialDetectionId = null }: { mo
                 Restaurar recorte completo
               </button>
             )}
+          </header>
+          <div className="history-evidence">
+            <section className="study-geography" aria-label="Geografia regional">
+              <StudyMap ariaLabel="Mapa histórico das detecções INPE" snapshot={snapshot}
+                detections={detections} selected={selected} onSelect={select} eagerSilviculture={false} />
+              <div className="study-map-caption">{snapshot.caveats.pixel_center}</div>
+            </section>
+            <aside className="study-panel history-list" aria-label="Lista de observações">
+            <details className="study-detection-list">
+              <summary>
+                Lista de detecções
+              </summary>
+              {detections.map((d) => (
+                <button
+                  key={d.id}
+                  aria-label={'Selecionar detecção ' + d.id}
+                  onClick={() => select(d.id)}
+                  aria-pressed={selected === d.id}
+                >
+                  {d.observed_at.slice(0, 16).replace('T', ' ')} UTC ·{' '}
+                  {
+                    snapshot.municipalities.find(
+                      (m) => m.code === d.municipality_code,
+                    )?.name
+                  }
+                </button>
+              ))}
+            </details>
+            {detections.length === 0 && (
+              <p role="status">
+                Sem registros neste recorte.
+              </p>
+            )}
+            </aside>
+          </div>
+          <div className="study-panel history-context">
             {selected && (detection || municipality) && (
               <section
                 ref={context}
@@ -246,15 +265,14 @@ export function StudyWorkspace({ modeSelector, initialDetectionId = null }: { mo
                         UTC
                       </strong>
                     </p>
-                    <p>
-                      Centro do pixel {detection.latitude.toFixed(5)},{' '}
-                      {detection.longitude.toFixed(5)}.
-                    </p>
                     <DetectionWeather
                       key={detection.id}
                       detection={detection}
                     />
-                    <SilvicultureInfo detectionId={detection.id} />
+                    <details key={`forest-${detection.id}`} onToggle={(event) => setForestOpen(event.currentTarget.open)}>
+                      <summary>Contexto de silvicultura</summary>
+                      {forestOpen && <SilvicultureInfo detectionId={detection.id} />}
+                    </details>
                   </>
                 )}
                 {municipality && (
@@ -274,7 +292,7 @@ export function StudyWorkspace({ modeSelector, initialDetectionId = null }: { mo
                         </time>
                       </p>
                       <p>
-                        Arquivo obtido UTC{' '}
+                        Arquivo obtido para o estudo (UTC){' '}
                         <time dateTime={detection.available_at}>
                           {detection.available_at}
                         </time>
@@ -289,6 +307,7 @@ export function StudyWorkspace({ modeSelector, initialDetectionId = null }: { mo
                         malha: {detection.source_disagreement ? 'sim' : 'não'}.
                         Na borda: {detection.on_boundary ? 'sim' : 'não'}.
                       </p>
+                      <p>Centro do pixel {detection.latitude.toFixed(5)}, {detection.longitude.toFixed(5)}.</p>
                       <p className="study-hash">ID {detection.id}</p>
                     </>
                   )}
@@ -317,6 +336,8 @@ export function StudyWorkspace({ modeSelector, initialDetectionId = null }: { mo
                 </details>
               </section>
             )}
+            <details>
+              <summary>Distribuição mensal e recorte por município</summary>
             <section
               className="study-seasonality"
               aria-label="Distribuição mensal das detecções"
@@ -364,38 +385,9 @@ export function StudyWorkspace({ modeSelector, initialDetectionId = null }: { mo
                 </button>
               ))}
             </div>
-            <details className="study-detection-list">
-              <summary>
-                Inspecionar {detections.length} detecções não confirmadas
-              </summary>
-              {detections.map((d) => (
-                <button
-                  key={d.id}
-                  aria-label={'Selecionar detecção ' + d.id}
-                  onClick={() => select(d.id)}
-                >
-                  {d.observed_at.slice(0, 16).replace('T', ' ')} UTC ·{' '}
-                  {
-                    snapshot.municipalities.find(
-                      (m) => m.code === d.municipality_code,
-                    )?.name
-                  }
-                </button>
-              ))}
             </details>
-            {detections.length === 0 && (
-              <p role="status">
-                Sem detecções no período selecionado. Ausência de detecção não
-                garante ausência de fogo.
-              </p>
-            )}
             <details className="study-provenance">
               <summary>Fontes e rastreabilidade</summary>
-              <p>
-                Recorte histórico. Detecções orbitais não confirmam incêndio,
-                dano ou área queimada. A camada de silvicultura tem amostragem
-                visual aproximada.
-              </p>
               <p>Obtenção do estudo UTC {snapshot.as_of}</p>
               <p className="study-hash">Build {snapshot.build_id}</p>
               {snapshot.sources.map((source) => (
@@ -408,7 +400,7 @@ export function StudyWorkspace({ modeSelector, initialDetectionId = null }: { mo
                 </p>
               ))}
             </details>
-          </aside>
+          </div>
         </div>
       )}
     </main>

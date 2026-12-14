@@ -21,7 +21,7 @@ test('historical point opens its real GFS context from a marker and exports the 
     page.getByRole('heading', { name: 'Histórico de 2025' }),
   ).toBeVisible();
   await expect(
-    page.getByLabel('Modo de visualização').getByRole('option'),
+    page.getByRole('navigation', { name: 'Áreas da apresentação' }).getByRole('link'),
   ).toHaveCount(2);
   await expect(page.getByRole('button', { name: 'Apresentação' })).toHaveCount(
     0,
@@ -31,7 +31,7 @@ test('historical point opens its real GFS context from a marker and exports the 
   ).toHaveCount(0);
   const map = page.getByLabel('Mapa histórico das detecções INPE');
   await expect(map).toHaveAttribute('data-render-ready', 'true');
-  await page.getByText('Inspecionar 85 detecções não confirmadas').click();
+  await page.getByText('Lista de detecções').click();
   await page
     .getByRole('button', { name: `Selecionar detecção ${point.detection_id}` })
     .click();
@@ -98,13 +98,13 @@ test('weather failure leaves historical points usable and removed FireOps URLs r
   page,
 }) => {
   await page.goto('/?view=operations');
-  await expect(page.getByLabel('Modo de visualização')).toHaveValue('live');
+  await expect(page.getByRole('heading', { name: 'Monitor regional', exact: true })).toBeVisible();
   await expect(page).toHaveURL(/view=live/);
   await page.route('**/weather/detections.json', (route) =>
     route.fulfill({ status: 503, body: '{}' }),
   );
-  await page.getByLabel('Modo de visualização').selectOption('study');
-  await page.getByText('Inspecionar 85 detecções não confirmadas').click();
+  await page.getByRole('link', { name: 'Histórico', exact: true }).click();
+  await page.getByText('Lista de detecções').click();
   await page
     .getByRole('button', { name: `Selecionar detecção ${point.detection_id}` })
     .click();
@@ -163,7 +163,7 @@ test('regional monitor refuses historical weather for a different passage of the
       },
     }),
   );
-  await page.goto('/');
+  await page.goto('/?view=live');
   await page.getByRole('button', { name: /Água Clara.*TEST/ }).click();
   await expect(
     page.getByRole('region', { name: 'Meteorologia da detecção' }),

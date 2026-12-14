@@ -23,7 +23,7 @@ it('shows stale and failed fetching explicitly', async () => {
   vi.stubGlobal('fetch', async () => new Response(JSON.stringify(actual)));
   const user = userEvent.setup();
   render(<LiveMonitor />);
-  expect(await screen.findByText(/INPE · Dados indisponíveis ou desatualizados/)).toBeTruthy();
+  expect(await screen.findByText(/INPE · Dados desatualizados/)).toBeTruthy();
   expect(screen.getByRole('heading', { name: 'Dados indisponíveis ou desatualizados' })).toBeTruthy();
   await user.click(await screen.findByRole('button', { name: 'Coleta e fontes' }));
   expect(await screen.findByText(/Último lote válido obtido/)).toBeTruthy();

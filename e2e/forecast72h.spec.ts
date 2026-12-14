@@ -7,10 +7,10 @@ test('continuous72h view preserves real issuance, horizon and reliability states
   const response = await page.request.get('/forecast/live.json');
   expect(response.ok()).toBe(true);
   const snapshot = await response.json();
-  await page.goto('/?view=live');
-  await page.getByRole('button', { name: 'Previsão 72h', exact: true }).click();
+  await page.clock.setFixedTime(new Date(Date.parse(snapshot.generated_at) + 1000));
+  await page.goto('/?view=forecast');
   await expect(
-    page.getByRole('heading', { name: 'Próximas 72 horas' }),
+    page.getByRole('heading', { name: 'Previsão experimental de 72 horas' }),
   ).toBeVisible();
   await expect(page.locator('.forecast-card')).toHaveCount(5);
   await expect(
@@ -58,4 +58,10 @@ test('continuous72h view preserves real issuance, horizon and reliability states
     path: info.outputPath('forecast-mobile.png'),
     fullPage: true,
   });
+  const lastHorizon = Math.max(...snapshot.forecasts.map((row: { horizon_end: string }) => Date.parse(row.horizon_end)));
+  await page.clock.setFixedTime(new Date(lastHorizon));
+  await page.reload();
+  await expect(page.getByText('Nenhuma previsão vigente')).toBeVisible();
+  await expect(page.locator('.forecast-probability')).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Confiabilidade acompanhada' })).toBeVisible();
 });
