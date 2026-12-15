@@ -72,3 +72,10 @@ def test_unreadable_status_starts_over(tmp_path):
 def test_clean_message_removes_query_strings_and_secrets():
     assert clean_message('x\n\nGET https://host/a?token=1&b=2 -> 500') == 'GET https://host/a?… -> 500'
     assert clean_message('password=hunter2 rejected') == 'password=… rejected'
+
+
+def test_current_year_job_runs_daily_after_inpe_nightly_refresh():
+    year = JOBS['year']
+    assert year.module == 'foresttwin_study.map_years'
+    slot = year.slot(datetime(2026, 12, 15, 12, 0, tzinfo=UTC))  # 08:00 in Campo Grande
+    assert (slot.hour, slot.minute) == (6, 40)

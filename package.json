@@ -26,6 +26,8 @@
     "research:cells:train": "uv run --project research --locked python -m foresttwin_study.cells.training --repo-root .",
     "monitor:cells": "uv run --project research --locked python -m foresttwin_study.cells.live --repo-root .",
     "decision:plan": "uv run --project research --locked python -m foresttwin_study.decision.build --repo-root .",
+    "collect:year": "uv run --project research --locked python -m foresttwin_study.map_years --repo-root .",
+    "collect:years-archive": "uv run --project research --locked python -m foresttwin_study.map_years --archive --repo-root .",
     "collect:schedule": "uv run --project research --locked python -m foresttwin_study.schedule --repo-root . loop",
     "collect:status": "uv run --project research --locked python -m foresttwin_study.schedule --repo-root . status"
   },
