@@ -68,7 +68,7 @@ jobs:
       - name: Install Chromium
         run: pnpm exec playwright install --with-deps chromium
       - name: Playwright
-        run: pnpm exec playwright test
+        run: pnpm test:e2e
         env:
           CI: "true"
       - name: Upload Playwright report

@@ -14,6 +14,8 @@
     "research:weather": "uv run --project research --locked python -m foresttwin_study.weather --repo-root .",
     "research:silviculture": "uv run --project research --locked python -m foresttwin_study.silviculture --repo-root .",
     "test": "vitest run",
+    "test:e2e": "playwright test --grep-invert @visual",
+    "test:visual": "playwright test --grep @visual",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "build": "tsc --noEmit && vite build",

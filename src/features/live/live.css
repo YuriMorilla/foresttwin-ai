@@ -341,13 +341,6 @@
   background: var(--surface);
   margin: 14px 0;
 }
-.live-empty > span {
-  display: block;
-  color: var(--text-subtle);
-  font-size: var(--text-2xl);
-  font-weight: 300;
-  margin-bottom: 10px;
-}
 .live-empty h3 {
   font-size: var(--text-sm);
 }
@@ -429,15 +422,14 @@
     padding: var(--space-3) var(--space-3) 96px;
   }
   .live-heading {
-    align-items: flex-start;
-    margin-bottom: 18px;
+    flex-direction: column;
+    align-items: stretch;
   }
   .live-heading h1 {
     font-size: var(--text-xl);
   }
   .live-heading p {
     font-size: var(--text-xs);
-    max-width: 200px;
   }
   .live-monitor button.refresh-button {
     font-size: var(--text-xs);

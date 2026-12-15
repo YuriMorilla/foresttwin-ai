@@ -192,11 +192,18 @@ kbd,
   background: var(--status-ok);
 }
 .source-status [data-state='stale'] i {
-  background: var(--status-warn);
+  /* Hollow ring: stale is distinguishable without color. */
+  background: transparent;
+  box-shadow: inset 0 0 0 2px var(--status-warn);
 }
 .source-status [data-state='missing'] i,
 .source-status [data-state='error'] i {
+  /* Square: missing or unavailable. */
+  border-radius: 1px;
   background: var(--status-error);
+}
+.source-status-short {
+  display: none;
 }
 .source-status-label {
   color: var(--text);
@@ -204,6 +211,30 @@ kbd,
 }
 .theme-toggle.MuiIconButton-root {
   color: var(--text-muted);
+}
+
+/* Inline icons sit on the text baseline of the control they label. */
+button > svg.MuiSvgIcon-root,
+a > svg.MuiSvgIcon-root,
+.review-label > svg.MuiSvgIcon-root {
+  vertical-align: -0.2em;
+}
+.empty-illustration {
+  display: block;
+  margin: 0 auto var(--space-2);
+}
+.empty-grid {
+  fill: none;
+  stroke: var(--border-strong);
+  stroke-width: 1;
+}
+.empty-pin {
+  fill: var(--surface);
+  stroke: var(--text-subtle);
+  stroke-width: 1.5;
+}
+.empty-pin-dot {
+  fill: var(--text-subtle);
 }
 
 /* Skeletons */
@@ -561,6 +592,11 @@ kbd,
     display: none;
   }
 }
+@media (max-width: 420px) {
+  .app-brand strong {
+    display: none;
+  }
+}
 @media (max-width: 767px) {
   .app-header {
     flex-wrap: wrap;
@@ -586,6 +622,11 @@ kbd,
   }
   .source-status-label {
     display: none;
+  }
+  .source-status-short {
+    display: inline;
+    color: var(--text);
+    font-weight: 550;
   }
   .source-status {
     gap: var(--space-2);

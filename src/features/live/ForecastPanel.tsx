@@ -5,6 +5,7 @@ import { displayTime } from './monitorData';
 import { ForecastStudy } from './ForecastStudy';
 import { ForecastV2Study } from './ForecastV2Study';
 import { DataBadge } from '../../app/ui/DataBadge';
+import PlaceOutlined from '@mui/icons-material/PlaceOutlined';
 
 const timestamp = z.string().datetime({ offset: true });
 const score = z.number().min(0).max(1).nullable();
@@ -252,7 +253,7 @@ export function ForecastPanel({
                   className="text-button"
                   onClick={() => onLocate(row.municipality_code)}
                 >
-                  Localizar ↗
+                  <PlaceOutlined sx={{ fontSize: 16 }} aria-hidden="true" /> Localizar
                 </button>}
               </div>
               <strong className="forecast-probability">

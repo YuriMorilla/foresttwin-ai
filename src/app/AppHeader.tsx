@@ -40,6 +40,7 @@ function SourceStatus() {
             <span tabIndex={0} aria-label={source.detail}>
               <i aria-hidden="true" />
               <span className="source-status-label">{source.label}</span>
+              <span className="source-status-short" aria-hidden="true">{source.short}</span>
               <span className="source-status-text">{STATE_TEXT[source.state]}</span>
             </span>
           </Tooltip>

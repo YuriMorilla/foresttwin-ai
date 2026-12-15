@@ -13,6 +13,7 @@ import './panels.css';
 import { LimitationNotice } from '../../app/ui/LimitationNotice';
 import { SidePanel } from '../../app/ui/SidePanel';
 import { PanelSkeleton } from '../../app/Skeletons';
+import RefreshOutlined from '@mui/icons-material/RefreshOutlined';
 
 export function LiveMonitor({
   children,
@@ -76,7 +77,7 @@ export function LiveMonitor({
           title="Recarrega os arquivos publicados; a coleta depende do coletor INPE em execução."
         >
           {refreshing ? 'Recarregando…' : 'Recarregar dados publicados'}{' '}
-          <span aria-hidden="true">↻</span>
+          <RefreshOutlined sx={{ fontSize: 20 }} aria-hidden="true" />
         </button>
       </header>
       {error && (

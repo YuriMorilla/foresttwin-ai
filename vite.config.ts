@@ -15,10 +15,13 @@ export default defineConfig({
   plugins: [react()],
   // Pre-bundle the MUI subpaths the lazy screens reach, so the dev server does
   // not discover them on first navigation and reload the page mid-test.
+  // Keep the icon list in step with the @mui/icons-material imports in src/.
   optimizeDeps: {
     include: [
       '@mui/material',
       'maplibre-gl',
+      '@mui/icons-material/ChevronRight',
+      '@mui/icons-material/CloseOutlined',
       '@mui/icons-material/DarkModeOutlined',
       '@mui/icons-material/FileDownloadOutlined',
       '@mui/icons-material/FirstPage',
@@ -27,8 +30,11 @@ export default defineConfig({
       '@mui/icons-material/KeyboardArrowUp',
       '@mui/icons-material/LastPage',
       '@mui/icons-material/LightModeOutlined',
+      '@mui/icons-material/PlaceOutlined',
+      '@mui/icons-material/RefreshOutlined',
       '@mui/icons-material/SettingsBrightnessOutlined',
       '@mui/icons-material/TuneOutlined',
+      '@mui/icons-material/ZoomOutMapOutlined',
     ],
   },
   // Transform the lazy screens at startup so the first visit (and parallel e2e

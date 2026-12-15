@@ -8,6 +8,7 @@ import './map.css';
 import type { StudySnapshot } from '../../study/studySchema';
 import { useSilviculture } from './Silviculture';
 import { mapPalette, useMapPalette, type MapPalette } from '../../app/themeMode';
+import ZoomOutMapOutlined from '@mui/icons-material/ZoomOutMapOutlined';
 
 maplibre.setWorkerUrl(workerUrl);
 type Geography = Pick<StudySnapshot, 'municipalities'>;
@@ -295,7 +296,7 @@ export function StudyMapCanvas({
             });
         }}
       >
-        Ver toda a região <span aria-hidden="true">↗</span>
+        <ZoomOutMapOutlined sx={{ fontSize: 16 }} aria-hidden="true" /> Ver toda a região
       </button>
       <div className="study-map-key">
         <span>

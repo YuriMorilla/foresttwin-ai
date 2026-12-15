@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { DetectionWeather } from '../weather/DetectionWeather';
 import { exportJournal, type CaseEvent, type Evidence, type Journal, type LocalCase } from './localCases';
 import { displayTime, downloadFile } from './monitorData';
+import CloseOutlined from '@mui/icons-material/CloseOutlined';
 
 type Presence = 'current' | 'outside' | 'unknown';
 const presenceLabel: Record<Presence, string> = {
@@ -27,7 +28,7 @@ export function CaseDetail({ id, item, evidence, presence, save, close }: {
     <section ref={context} className="live-review" aria-label="Revisão local da detecção">
       <div className="panel-heading">
         <h3>{evidence?.municipality_name ?? 'Caso legado'}</h3>
-        <button aria-label="Fechar detecção" onClick={close}>×</button>
+        <button aria-label="Fechar detecção" onClick={close}><CloseOutlined sx={{ fontSize: 20 }} aria-hidden="true" /></button>
       </div>
       <p>{presenceLabel[presence]}{item && <> · Estado do caso: <strong>{item.state}</strong></>}</p>
       <h4>Observação orbital INPE</h4>

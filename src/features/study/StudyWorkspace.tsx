@@ -14,6 +14,7 @@ import { SidePanel } from '../../app/ui/SidePanel';
 import { FilterBar } from '../../app/ui/FilterBar';
 import { useToast } from '../../app/ui/Toast';
 import { DataBadge } from '../../app/ui/DataBadge';
+import CloseOutlined from '@mui/icons-material/CloseOutlined';
 
 type Bundle = Awaited<ReturnType<typeof loadStudy>>;
 export function StudyWorkspace({ initialDetectionId = null }: { initialDetectionId?: string | null }) {
@@ -237,7 +238,7 @@ export function StudyWorkspace({ initialDetectionId = null }: { initialDetection
                   aria-label="Fechar seleção"
                   onClick={() => setSelected(null)}
                 >
-                  ×
+                  <CloseOutlined sx={{ fontSize: 20 }} aria-hidden="true" />
                 </button>
                 <h2>
                   {municipality?.name ??

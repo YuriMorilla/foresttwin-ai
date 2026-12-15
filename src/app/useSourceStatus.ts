@@ -2,13 +2,13 @@ import { useEffect, useState } from 'react';
 import { fetchSnapshot, RUNTIME, SnapshotMissing } from './runtime';
 
 export type SourceState = 'ok' | 'stale' | 'missing' | 'error' | 'loading';
-export type SourceStatus = { id: string; label: string; state: SourceState; detail: string };
+export type SourceStatus = { id: string; label: string; short: string; state: SourceState; detail: string };
 
 const STALE_AFTER_MS = 3 * 3600_000;
 const SOURCES = [
-  { id: 'inpe', label: 'INPE', url: RUNTIME.inpe, stamp: 'as_of' },
-  { id: 'gfs', label: 'Meteorologia', url: RUNTIME.weather, stamp: 'checked_at' },
-  { id: 'forecast', label: 'Previsão', url: RUNTIME.forecast, stamp: 'generated_at' },
+  { id: 'inpe', label: 'INPE', short: 'INPE', url: RUNTIME.inpe, stamp: 'as_of' },
+  { id: 'gfs', label: 'Meteorologia', short: 'Meteo', url: RUNTIME.weather, stamp: 'checked_at' },
+  { id: 'forecast', label: 'Previsão', short: 'Prev.', url: RUNTIME.forecast, stamp: 'generated_at' },
 ] as const;
 
 export const STATE_TEXT: Record<SourceState, string> = {
@@ -53,6 +53,6 @@ export function useSourceStatus(): SourceStatus[] {
   }, []);
   return SOURCES.map((source) => {
     const state = states[source.id] ?? 'loading';
-    return { id: source.id, label: source.label, state, detail: `${source.label}: ${STATE_TEXT[state]}` };
+    return { id: source.id, label: source.label, short: source.short, state, detail: `${source.label}: ${STATE_TEXT[state]}` };
   });
 }
