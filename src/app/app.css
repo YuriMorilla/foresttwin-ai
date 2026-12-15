@@ -202,6 +202,20 @@ kbd,
   border-radius: 1px;
   background: var(--status-error);
 }
+.source-status [data-state='failed'] i {
+  /* Triangle-ish: a failed collection, distinct from stale and missing. */
+  width: 0;
+  height: 0;
+  border-radius: 0;
+  background: transparent;
+  border-left: 5px solid transparent;
+  border-right: 5px solid transparent;
+  border-bottom: 9px solid var(--status-error);
+}
+.source-status [data-state='failed'] .source-status-text {
+  color: var(--danger-text);
+  font-weight: 600;
+}
 .source-status-short {
   display: none;
 }

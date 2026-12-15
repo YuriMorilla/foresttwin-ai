@@ -5,6 +5,7 @@ import { useRegionalGeography } from '../live/useMonitor';
 import { DataBadge } from '../../app/ui/DataBadge';
 import { EmptyIllustration } from '../../app/ui/EmptyIllustration';
 import { RUNTIME } from '../../app/runtime';
+import type { JobStatus } from '../../app/useSourceStatus';
 import { MUNICIPALITY_NAMES as NAMES, useJson } from './useJson';
 import { ReplaySection } from './ReplaySection';
 import {
@@ -25,6 +26,8 @@ const LAYERS = { detections: false, weather: false, silviculture: false };
 const parseGrid = (raw: unknown) => gridSchema.parse(raw);
 const parseEvaluation = (raw: unknown) => cellEvaluationSchema.parse(raw);
 const parseRisk = (raw: unknown) => cellRiskSchema.parse(raw);
+type CollectionStatus = { jobs?: Record<string, JobStatus> };
+const parseCollection = (raw: unknown) => raw as CollectionStatus;
 const pct = (value: number, digits = 2) =>
   `${(value * 100).toLocaleString('pt-BR', { minimumFractionDigits: digits, maximumFractionDigits: digits })}%`;
 const range = (pair: [number | null, number | null]) => `${sci(pair[0])} a ${sci(pair[1])}`;
@@ -153,6 +156,9 @@ export function CellRiskSection() {
   const grid = useJson('/cells/grid.json', parseGrid);
   const evaluation = useJson('/cells/evaluation.json', parseEvaluation);
   const risk = useJson(RUNTIME.cellRisk, parseRisk);
+  const collection = useJson(RUNTIME.collectionStatus, parseCollection);
+  const cellsJob = collection.value?.jobs?.cells;
+  const cellsFailed = Boolean(cellsJob?.last_failure_at && !(Date.parse(cellsJob.last_success_at ?? '') > Date.parse(cellsJob.last_failure_at)));
   if (grid.status === 'loading' || evaluation.status === 'loading' || risk.status === 'loading') {
     return <Skeleton variant="rounded" height={320} aria-label="Carregando risco por célula" />;
   }
@@ -188,6 +194,12 @@ export function CellRiskSection() {
   }
   return (
     <>
+      {cellsFailed && (
+        <p role="alert" className="cell-warning">
+          A última emissão agendada falhou em {new Date(cellsJob!.last_failure_at!).toLocaleString('pt-BR', { timeZone: 'America/Campo_Grande' })}
+          {cellsJob?.message ? ` (${cellsJob.message})` : ''}. O mapa abaixo é da última emissão que deu certo.
+        </p>
+      )}
       {today}
       {evaluation.value && <Results evaluation={evaluation.value} />}
       {grid.value && <ReplaySection grid={grid.value} />}
