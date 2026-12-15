@@ -48,6 +48,13 @@ def parse_firms(payload: bytes, source: str) -> list[dict]:
 
 
 def fetch_firms(bbox_wsen, date: str, *, days: int = 1, source: str = 'VIIRS_SNPP_NRT', fetch=fetch_bytes):
+    return parse_firms(fetch_firms_payload(bbox_wsen, date, days=days, source=source, fetch=fetch), source)
+
+
+def fetch_firms_payload(
+    bbox_wsen, date: str, *, days: int = 1, source: str = 'VIIRS_SNPP_NRT', fetch=fetch_bytes
+) -> bytes:
+    """The raw CSV, so callers can hash exactly what FIRMS sent."""
     key = os.environ.get('FIRMS_MAP_KEY', '').strip()
     if not key:
         raise FirmsUnavailable('FIRMS_MAP_KEY não definida: fonte VIIRS indisponível')
@@ -65,4 +72,4 @@ def fetch_firms(bbox_wsen, date: str, *, days: int = 1, source: str = 'VIIRS_SNP
         raise FirmsUnavailable(f'FIRMS request failed ({type(exc).__name__})') from None
     if payload.lstrip().lower().startswith(b'invalid'):
         raise FirmsUnavailable('FIRMS rejected the key or the request')
-    return parse_firms(payload, source)
+    return payload
