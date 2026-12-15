@@ -6,13 +6,15 @@ const LAYERS: { id: keyof MapLayers; label: string }[] = [
   { id: 'detections', label: 'Detecções' },
   { id: 'weather', label: 'Clima' },
   { id: 'silviculture', label: 'Plantios' },
+  { id: 'viirs', label: 'VIIRS (NASA)' },
 ];
 
 /** Time selector and layer switches above the map; the period also lives in the URL. */
-export function MapToolbar({ period, layers, weatherNote, unavailable = [], onPeriod, onLayers }: {
+export function MapToolbar({ period, layers, notes = {}, unavailable = [], onPeriod, onLayers }: {
   period: Period;
   layers: MapLayers;
-  weatherNote: string | null;
+  /** A short sentence per layer when the period or the collector limits it. */
+  notes?: Partial<Record<keyof MapLayers, string | null>>;
   /** Layers that the chosen period cannot show; their switch is disabled and explained. */
   unavailable?: (keyof MapLayers)[];
   onPeriod: (period: Period) => void;
@@ -55,15 +57,17 @@ export function MapToolbar({ period, layers, weatherNote, unavailable = [], onPe
               <input
                 type="checkbox"
                 disabled={unavailable.includes(id)}
-                aria-describedby={id === 'weather' && weatherNote ? 'map-weather-note' : undefined}
-                checked={layers[id] && !unavailable.includes(id)}
+                aria-describedby={notes[id] ? `map-${id}-note` : undefined}
+                checked={Boolean(layers[id]) && !unavailable.includes(id)}
                 onChange={(event) => onLayers({ ...layers, [id]: event.target.checked })}
               />
               {label}
             </label>
           ))}
         </div>
-        {weatherNote && <small className="map-toolbar-note" id="map-weather-note">{weatherNote}</small>}
+        {LAYERS.map(({ id }) => notes[id] && (
+          <small key={id} className="map-toolbar-note" id={`map-${id}-note`}>{notes[id]}</small>
+        ))}
       </div>
     </div>
   );

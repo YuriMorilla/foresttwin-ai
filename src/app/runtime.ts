@@ -11,6 +11,7 @@ export const RUNTIME = {
   detectionWeather: '/runtime/detection-weather.json',
   cellRisk: '/runtime/cell-risk.json',
   collectionStatus: '/runtime/collection-status.json',
+  firmsViirs: '/runtime/firms-viirs.json',
 } as const;
 
 /** The current year so far (ADR0014); the closed years are versioned in /study/years/. */

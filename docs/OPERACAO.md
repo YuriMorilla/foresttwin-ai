@@ -79,6 +79,14 @@ pnpm collect:year
 
 Baixa os arquivos mensais do INPE de 2026 e os diários depois do último dia do mensal, filtra o satélite de referência AQUA_M-T nos cinco municípios e grava `public/runtime/inpe-2026.json` (fora do Git). Na primeira vez são algumas centenas de MB; depois só o mês corrente e os meses ainda não assentados (menos de 45 dias após o fim). O agendador roda isso todo dia às 06:40 (job `year`). Os anos fechados 2021–2024 estão versionados em `public/study/years/`; para refazê-los, `pnpm collect:years-archive`.
 
+### Focos VIIRS (NASA FIRMS) no Mapa
+
+```powershell
+pnpm collect:viirs
+```
+
+Precisa da variável de ambiente `FIRMS_MAP_KEY` (chave gratuita em https://firms.modaps.eosdis.nasa.gov/api/map_key/). Baixa os focos VIIRS 375 m dos satélites Suomi NPP e NOAA-20 dos últimos 5 dias (máximo da API), guarda só os que caem nos cinco municípios e grava `public/runtime/firms-viirs.json` (fora do Git). O agendador roda isso a cada 30 minutos (job `viirs`). Sem chave, ou se a NASA falhar, o arquivo marca a fonte como indisponível e a barra do Mapa diz o que falta. A camada é só contexto: não entra no modelo nem na contagem do INPE (ADR 0015).
+
 ### Valor exposto e ações sob orçamento
 
 ```powershell
