@@ -63,6 +63,18 @@ pnpm monitor:cells
 
 Emite uma vez a estimativa do dia por célula de 1 km e grava `public/runtime/cell-risk.json`. Precisa do snapshot INPE de 30 dias cobrindo as últimas 72 h (`pnpm monitor:inpe`); sem ele todas as células se abstêm e a área Decisão diz qual fonte faltou. Chuva ERA5 e cenas Sentinel-2 são buscadas a cada emissão, com cache em `research/data/cells/live/`. O VIIRS do FIRMS só é consultado se a variável de ambiente `FIRMS_MAP_KEY` existir e não entra no modelo.
 
+### Coleta em horários fixos
+
+```powershell
+pnpm collect:schedule
+```
+
+Roda os coletores em horários fixos de Campo Grande (INPE, meteorologia/previsão e contexto das detecções a cada 10 min; células às 00:20) e grava o resultado de cada execução em `public/runtime/collection-status.json`. `pnpm collect:status` mostra esse arquivo. Uma execução avulsa: `uv run --project research --locked python -m foresttwin_study.schedule --repo-root . run inpe`. Para não depender de um terminal aberto, rode você mesmo `powershell -ExecutionPolicy Bypass -File scripts/register-collection-tasks.ps1` (registra tarefas no Agendador do Windows; `-Remove` as apaga). Uma falha não apaga snapshots; o cabeçalho mostra "coleta falhou" com hora e mensagem.
+
+### Ocorrências de campo e relatório
+
+Na área Decisão, **Registro de ocorrências de campo** guarda relatos no navegador e exporta/importa CSV (`data,latitude,longitude,municipio,causa,area_ha,fonte,observacao,id_deteccao`). Relatos não entram no treino. **Relatório em PDF** abre `/?view=report&area=<código|all>&from=AAAA-MM-DD&to=AAAA-MM-DD`; use "Salvar como PDF" na janela de impressão.
+
 ## Pesquisa e limitações
 
 Na aba **Previsão72h** do monitor, as probabilidades são experimentais para detecção orbital municipal, não ignição ou incêndio confirmado. O completo GFS/INPE não superou calendário/município em AP/Brier no teste exploratório2025; 86,19% das janelas selecionadas no limiar foram falsamente positivas. Janelas sobrepostas não são alertas/incidentes independentes. A validação prospectiva permanece pendente.

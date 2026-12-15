@@ -135,6 +135,15 @@
   .report * {
     color: var(--neutral-900) !important;
   }
+  .report .data-badge,
+  .report .data-badge * {
+    /* Keep the badge's shape and color: they carry the data type. */
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .report footer {
+    break-before: avoid;
+  }
   .report-limit {
     border-left-color: var(--neutral-900);
     background: var(--neutral-0);

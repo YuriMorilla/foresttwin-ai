@@ -142,9 +142,9 @@ export function ReportView() {
             ) : (
               <>
                 <p>
-                  {report.detections.length} {report.detections.length === 1 ? 'detecção' : 'detecções'} no período
-                  ({report.orbitalSources.join(' e ')}).{' '}
-                  {report.byMunicipality.map((m) => `${m.name}: ${m.count}`).join(' · ')}.
+                  {report.detections.length} {report.detections.length === 1 ? 'detecção' : 'detecções'} no período.{' '}
+                  {report.byMunicipality.map((m) => `${m.name}: ${m.count}`).join(' · ')}. Fonte:{' '}
+                  {report.orbitalSources.join(' e ')}.
                 </p>
                 {report.detections.length > 0 && (
                   <table>
@@ -171,7 +171,7 @@ export function ReportView() {
                   {report.replay.detectedCells === 1 ? 'célula teve' : 'células tiveram'} detecção nas 72 h seguintes;
                   {' '}{report.replay.inTop} {report.replay.inTop === 1 ? 'estava' : 'estavam'} entre as {report.replay.topN} maiores
                   chances da véspera.
-                  {report.replay.medianPercentile !== null && ` Posição mediana dessas células: ${report.replay.medianPercentile}% do ranking (50% seria o acaso).`}
+                  {report.replay.medianPercentile !== null && ` Posição mediana dessas células no ranking da véspera: ${report.replay.medianPercentile}% (quanto menor, melhor; 50% seria o acaso).`}
                 </p>
                 {report.replay.frequentTop.length > 0 && (
                   <table>
