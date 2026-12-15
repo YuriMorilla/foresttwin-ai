@@ -88,11 +88,14 @@ it('never displays the previous point while a new point loads, even if the old r
   let count = 0;
   vi.stubGlobal(
     'fetch',
-    () =>
-      new Promise<Response>((resolve) => {
-        if (++count === 1) releaseOld = resolve;
-        else releaseNew = resolve;
-      }),
+    (url: string) =>
+      // Live (runtime) contexts are not published here; the race is on the historical file.
+      url === '/runtime/detection-weather.json'
+        ? Promise.resolve(new Response('', { status: 404 }))
+        : new Promise<Response>((resolve) => {
+            if (++count === 1) releaseOld = resolve;
+            else releaseNew = resolve;
+          }),
   );
   const { rerender } = render(
     <DetectionWeather detection={detectionFixture} />,

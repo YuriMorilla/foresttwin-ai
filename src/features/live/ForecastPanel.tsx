@@ -1,3 +1,4 @@
+import { fetchSnapshot, RUNTIME, SnapshotMissing } from '../../app/runtime';
 import { useEffect, useState } from 'react';
 import { z } from 'zod';
 import { displayTime } from './monitorData';
@@ -150,6 +151,7 @@ export function ForecastPanel({
 }) {
   const [data, setData] = useState<z.infer<typeof forecastSchema> | null>(null);
   const [error, setError] = useState(false);
+  const [missing, setMissing] = useState(false);
   const [clock, setClock] = useState(Date.now());
   useEffect(() => {
     const controller = new AbortController();
@@ -158,18 +160,18 @@ export function ForecastPanel({
       if (pending) return;
       pending = true;
       try {
-        const response = await fetch('/forecast/live.json', {
-          cache: 'no-store',
-          signal: controller.signal,
-        });
-        if (!response.ok) throw new Error('Previsão indisponível');
-        const value = forecastSchema.parse(await response.json());
+        const value = forecastSchema.parse(await fetchSnapshot(RUNTIME.forecast, controller.signal));
         if (!controller.signal.aborted) {
           setData(value);
           setError(false);
+          setMissing(false);
         }
-      } catch {
-        if (!controller.signal.aborted) setError(true);
+      } catch (cause) {
+        if (!controller.signal.aborted) {
+          const notPublished = cause instanceof SnapshotMissing;
+          setMissing(notPublished);
+          setError(!notPublished);
+        }
       } finally {
         pending = false;
         if (!controller.signal.aborted) setClock(Date.now());
@@ -220,7 +222,14 @@ export function ForecastPanel({
           abaixo, quando disponíveis.
         </p>
       )}
-      {!data && !error && <p role="status">Consultando previsões…</p>}
+      {missing && (
+        <p role="status">
+          Nenhuma previsão publicada ainda. O worker{' '}
+          <code>pnpm monitor:forecast</code> publica as previsões em
+          public/runtime/, fora do Git.
+        </p>
+      )}
+      {!data && !error && !missing && <p role="status">Consultando previsões…</p>}
       {data && (
         <>
           {clock - Date.parse(data.generated_at) > 90 * 60000 && (
@@ -355,7 +364,7 @@ export function ForecastPanel({
             ))}
           </section>
           <p>
-            <a href="/forecast/live.json" target="_blank" rel="noreferrer">
+            <a href={RUNTIME.forecast} target="_blank" rel="noreferrer">
               Baixar emissões registradas (inclui históricas) e avaliação
             </a>
           </p>

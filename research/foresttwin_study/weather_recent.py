@@ -17,6 +17,7 @@ import threading
 from urllib.parse import urlencode
 
 from .http import fetch_bytes
+from .runtime_paths import LIVE_WEATHER
 
 BASE = 'https://apitempo.inmet.gov.br/'
 STATIONS = {'A704': 'Três Lagoas', 'A756': 'Água Clara', 'A710': 'Paranaíba'}
@@ -157,7 +158,7 @@ def collect(root, *, now=None):
         return fixed_now or datetime.now(UTC)
     checked = now.isoformat()
     raw = root / 'research/data/inmet-recent'
-    output = root / 'public/live/weather.json'
+    output = root / LIVE_WEATHER
     try:
         previous = json.loads(output.read_text(encoding='utf8'))
     except (OSError, ValueError):

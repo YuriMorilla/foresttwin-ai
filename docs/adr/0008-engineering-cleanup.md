@@ -52,3 +52,20 @@ Nenhuma tela ativa muda. `@tanstack/react-query` e `msw` ficam sem uso no códig
 ### Rollback
 
 Reverter o commit restaura `mask.geojson` e o loader anterior. Nenhuma distância, contagem ou hash de fonte muda.
+
+## 3. Snapshots dos coletores fora do Git
+
+### Contexto
+
+`public/live/inpe.json`, `public/live/inpe-30d.json`, `public/live/weather.json`, `public/forecast/live.json` e `public/weather/detections.json` eram regravados a cada coleta e entravam no histórico como ruído. O último também guarda os 85 contextos GFS históricos usados na tela Histórico, que precisam existir num clone limpo.
+
+### Decisão
+
+- Os coletores publicam em `public/runtime/` (ignorado pelo Git): `inpe.json`, `inpe-30d.json`, `weather.json`, `forecast-live.json` e `detection-weather.json`. Os caminhos ficam em `research/foresttwin_study/runtime_paths.py` e `src/app/runtime.ts`.
+- `public/weather/detections.json` continua versionado só com o recorte histórico. O worker só o regrava quando esse recorte muda; os pontos do snapshot ao vivo vão para `public/runtime/detection-weather.json`. O navegador une os dois, mantendo o histórico primeiro.
+- O navegador distingue snapshot não publicado (404 ou fallback HTML do servidor de desenvolvimento) de falha ou contrato inválido. Não publicado aparece como estado vazio, com o comando do coletor e a frase de que ausência de arquivo não significa ausência de fogo.
+- Os últimos snapshots reais viram fixtures em `tests/fixtures/runtime/`. Os testes de unidade e o Playwright (`e2e/test.ts`) servem essas fixtures no lugar de `public/runtime/`. `pnpm runtime:fixtures` copia as fixtures para `public/runtime/` sem sobrescrever, para demonstração local; são dados reais antigos e a interface mostra a idade deles.
+
+### Rollback
+
+Reverter o commit devolve os caminhos antigos; nenhum contrato de snapshot muda.

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './test';
 
 test('actual INPE/IBGE export renders and filters without removed workspaces', async ({
   page,

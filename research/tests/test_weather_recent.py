@@ -189,7 +189,7 @@ def test_failed_refresh_does_not_trust_an_unverifiable_previous_value(tmp_path, 
     monkeypatch.setattr(weather_recent, 'get_url', lambda url: raw)
     initial = weather_recent.collect(tmp_path, now=NOW)
     initial['model_locations'][-1]['temperature_c'] = 99
-    output = tmp_path / 'public/live/weather.json'
+    output = tmp_path / 'public/runtime/weather.json'
     output.write_text(json.dumps(initial), encoding='utf8')
     def failed(url):
         raise OSError('source unavailable')
@@ -201,7 +201,7 @@ def test_failed_refresh_does_not_trust_an_unverifiable_previous_value(tmp_path, 
 
 @pytest.mark.parametrize('prior', [[], {'model_locations': None}])
 def test_invalid_previous_snapshot_cannot_prevent_explicit_failure(tmp_path, monkeypatch, prior):
-    output = tmp_path / 'public/live/weather.json'
+    output = tmp_path / 'public/runtime/weather.json'
     output.parent.mkdir(parents=True)
     output.write_text(json.dumps(prior), encoding='utf8')
     monkeypatch.setattr(weather_recent, 'get', lambda path: b'[]')

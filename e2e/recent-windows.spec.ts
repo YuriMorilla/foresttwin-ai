@@ -1,12 +1,12 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './test';
 import history from '../public/study/ms-2025.json' with { type: 'json' };
 import { recentWindowFixture } from '../tests/fixtures/recentWindow';
 
 test('24h/7d/30d share map, list and CSV selection; empty state opens a historical example', async ({ page }) => {
   test.setTimeout(60_000);
   const recent = recentWindowFixture();
-  await page.route('**/live/inpe.json', (route) => route.fulfill({ status: 503 }));
-  await page.route('**/live/inpe-30d.json', (route) => route.fulfill({ json: recent }));
+  await page.route('**/runtime/inpe.json', (route) => route.fulfill({ status: 503 }));
+  await page.route('**/runtime/inpe-30d.json', (route) => route.fulfill({ json: recent }));
   await page.goto('/?view=live');
   const map = page.getByLabel('Mapa regional do monitor INPE');
   const windowSelect = page.getByRole('combobox', { name: 'Passagem do satélite' });

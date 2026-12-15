@@ -31,7 +31,7 @@ Instale as dependências científicas:
 uv sync --project research --locked --python 3.13
 ```
 
-O monitor combina `public/live/inpe.json` (contrato atual de até 24h) com `public/live/inpe-30d.json` (janela recente independente, com cobertura por lote). O seletor usa a **hora de passagem**; a cobertura informa separadamente quantos arquivos de dez minutos foram obtidos. Janelas incompletas são parciais, nunca preenchidas com zeros.
+O monitor combina `public/runtime/inpe.json` (contrato atual de até 24h) com `public/runtime/inpe-30d.json` (janela recente independente, com cobertura por lote). O seletor usa a **hora de passagem**; a cobertura informa separadamente quantos arquivos de dez minutos foram obtidos. Janelas incompletas são parciais, nunca preenchidas com zeros.
 
 Em terminais separados, mantenha frontend e estes processos:
 

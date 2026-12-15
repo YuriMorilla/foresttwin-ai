@@ -18,6 +18,7 @@ from uuid import uuid4
 from pyproj import Geod
 
 from .http import HTTPStatusError, fetch_bytes
+from .runtime_paths import DETECTION_WEATHER_HISTORICAL, DETECTION_WEATHER_LIVE, LIVE_INPE
 
 
 SCHEMA = 'foresttwin.detection-weather.v1'
@@ -218,11 +219,16 @@ def collect(root, *, now=None, fetch=None, retry_after=timedelta(hours=6)):
         return fixed_now or datetime.now(UTC)
     fetch = fetch or get_url
     directory = root / 'research/data/detection-weather'
-    output = root / 'public/weather/detections.json'
-    previous = json.loads(output.read_text(encoding='utf8')) if output.exists() else {}
-    if previous and previous.get('schema_version') != SCHEMA:
-        raise ValueError('Snapshot meteorológico anterior incompatível')
-    records = {row['detection_id']: row for row in previous.get('records', [])}
+    historical_output = root / DETECTION_WEATHER_HISTORICAL
+    runtime_output = root / DETECTION_WEATHER_LIVE
+    records = {}
+    published = {}
+    for output in (historical_output, runtime_output):
+        previous = json.loads(output.read_text(encoding='utf8')) if output.exists() else {}
+        if previous and previous.get('schema_version') != SCHEMA:
+            raise ValueError('Snapshot meteorológico anterior incompatível')
+        published[output] = previous
+        records.update({row['detection_id']: row for row in previous.get('records', [])})
     last_attempt = {}
     attempts = directory / 'attempts.jsonl'
     if attempts.exists():
@@ -231,10 +237,13 @@ def collect(root, *, now=None, fetch=None, retry_after=timedelta(hours=6)):
                 entry = json.loads(line)
                 last_attempt[entry['detection_id']] = utc(entry['retrieved_at'])
     detections = {}
-    for path in (root / 'public/study/ms-2025.json', root / 'public/live/inpe.json'):
+    historical_ids = set()
+    for path in (root / 'public/study/ms-2025.json', root / LIVE_INPE):
         if not path.exists():
             continue
         for detection in json.loads(path.read_text(encoding='utf8'))['detections']:
+            if path.name == 'ms-2025.json':
+                historical_ids.add(detection['id'])
             item = identity(detection)
             if detection['id'] in detections and identity(detections[detection['id']]) != item:
                 raise ValueError('Identidade orbital duplicada divergente')
@@ -269,6 +278,16 @@ def collect(root, *, now=None, fetch=None, retry_after=timedelta(hours=6)):
                 'model': MODEL, 'generated_at': iso(clock()),
                 'records': sorted((record for key, record in records.items() if key in detections),
                                   key=lambda row: row['detection_id'])}
+    historical = [row for row in snapshot['records'] if row['detection_id'] in historical_ids]
+    live = [row for row in snapshot['records'] if row['detection_id'] not in historical_ids]
+    # The versioned historical file changes only when a record changes, never for a new generated_at.
+    if published[historical_output].get('records') != historical:
+        publish_snapshot(historical_output, {**snapshot, 'records': historical})
+    publish_snapshot(runtime_output, {**snapshot, 'records': live})
+    return snapshot
+
+
+def publish_snapshot(output, snapshot):
     output.parent.mkdir(parents=True, exist_ok=True)
     temporary = output.with_name(output.name + '.' + uuid4().hex + '.tmp')
     try:
@@ -276,7 +295,6 @@ def collect(root, *, now=None, fetch=None, retry_after=timedelta(hours=6)):
         temporary.replace(output)
     finally:
         temporary.unlink(missing_ok=True)
-    return snapshot
 
 
 def main():

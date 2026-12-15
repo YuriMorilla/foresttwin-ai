@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './test';
 
 test('explica a queda simulada e mantém a telemetria separada', async ({ page }) => {
   test.setTimeout(60_000);

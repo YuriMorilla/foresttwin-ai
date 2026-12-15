@@ -1,5 +1,5 @@
-import { expect, test } from '@playwright/test';
-import weather from '../public/live/weather.json' with { type: 'json' };
+import { expect, test } from './test';
+import weather from '../tests/fixtures/runtime/weather.json' with { type: 'json' };
 
 test('regional monitor loads public sources and history keeps silviculture controls', async ({
   page,
@@ -21,7 +21,7 @@ test('regional monitor loads public sources and history keeps silviculture contr
       observations: [],
     })),
   };
-  await page.route('**/live/weather.json', (route) => route.fulfill({ json: weatherFixture }));
+  await page.route('**/runtime/weather.json', (route) => route.fulfill({ json: weatherFixture }));
   await page.goto('/?view=live');
   await expect(
     page.getByRole('heading', { name: 'Monitor regional', exact: true }),

@@ -648,9 +648,9 @@ O objetivo da próxima IA deve ser evoluir o ForestTwin por pequenas fatias vert
 
 ADR 0003 acrescenta Monitor regional INPE, consulta recente INMET, camada pública MapBiomas e experimento meteorológico exploratório. O bundle original Estudo MS é preservado. Consulte código/artefatos e relatórios atuais antes de citar números novos.
 
-`foresttwin_study.live` coleta lotes oficiais de dez minutos para os cinco municípios, preserva bytes e tentativas em SQLite local, publica `public/live/inpe.json` atomicamente e recupera lacunas nas últimas 24h. A UI mostra idade/cobertura/erros e oferece diário de revisão local exportável com identidade autodeclarada. A execução contínua depende do processo worker e computador ligados. Isso não fornece autenticação, entrega externa de alertas, operação multi-tenant ou validação de campo.
+`foresttwin_study.live` coleta lotes oficiais de dez minutos para os cinco municípios, preserva bytes e tentativas em SQLite local, publica `public/runtime/inpe.json` atomicamente (fora do Git desde ADR0008 §3) e recupera lacunas nas últimas 24h. A UI mostra idade/cobertura/erros e oferece diário de revisão local exportável com identidade autodeclarada. A execução contínua depende do processo worker e computador ligados. Isso não fornece autenticação, entrega externa de alertas, operação multi-tenant ou validação de campo.
 
-`weather_recent` consulta estações INMET reais e publica `public/live/weather.json`. Respostas vazias são indisponibilidade, nunca chuva zero. Na implementação, a API recente retornou HTTP204 para as três estações consultadas. Não apresentar essa consulta como leitura meteorológica disponível.
+`weather_recent` consulta estações INMET reais e publica `public/runtime/weather.json`. Respostas vazias são indisponibilidade, nunca chuva zero. Na implementação, a API recente retornou HTTP204 para as três estações consultadas. Não apresentar essa consulta como leitura meteorológica disponível.
 
 `silviculture` obtém tiles oficiais da plataforma MapBiomas classe9/2025. A máscara local é uma amostragem visual de aproximadamente72m; distâncias projetadas se referem a essa máscara e centros de pixels. Limites originais de talhão, espécie, proprietário e dano continuam desconhecidos.
 

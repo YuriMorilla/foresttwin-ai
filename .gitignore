@@ -3,6 +3,8 @@ dist/
 coverage/
 test-results/
 playwright-report/
+# Collector snapshots that change on every run (ADR0008); fixtures live in tests/fixtures/runtime/.
+public/runtime/
 .superpowers/sdd/
 
 research/data/raw/

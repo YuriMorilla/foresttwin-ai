@@ -11,7 +11,7 @@ O modelo foi realmente ajustado e o experimento foi executado com fontes externa
 - Avaliação, fontes, hashes, cobertura, calibração e grupos de erro: `public/forecast/evaluation.json`.
 - Protocolo: `public/forecast/protocol.json`.
 - Hashes dos bytes publicados: `public/forecast/manifest.json`.
-- Snapshot contínuo: `public/forecast/live.json`.
+- Snapshot contínuo: `public/runtime/forecast-live.json` (fora do Git; ver ADR 0008 §3). Fixture de teste: `tests/fixtures/runtime/forecast-live.json`.
 
 A versão ajustada é `gfs-reference-72h-v1`. Seu hash de conteúdo canônico é `9e0127840943fd3250e0bd28d63f72c07c1afb7db2905ecbe312c28e47eadb5c`. Calcula-se SHA-256 do JSON sem o próprio campo `sha256`, com chaves ordenadas, UTF-8, `ensure_ascii=False`, separadores compactos e proibição de NaN. O manifesto também fornece SHA-256 dos bytes dos três artefatos. Nenhum pickle é carregado.
 

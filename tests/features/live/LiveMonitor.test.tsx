@@ -4,7 +4,7 @@ import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { LiveMonitor } from '../../../src/features/live/LiveMonitor';
 import { liveSchema, liveStatus } from '../../../src/features/live/liveSchema';
-import actual from '../../../public/live/inpe.json';
+import actual from '../../fixtures/runtime/inpe.json';
 import { recentWindowFixture } from '../../fixtures/recentWindow';
 vi.mock('../../../src/features/study/StudyMap', () => ({ StudyMap: () => null }));
 
@@ -47,7 +47,7 @@ it('keeps a case pending across refresh, reload and INPE outage, and closes it e
   let available = true;
   let rows = [fixtureDetection];
   vi.stubGlobal('fetch', async (url: string) =>
-    url === '/live/inpe.json' && available
+    url === '/runtime/inpe.json' && available
       ? Response.json({ ...actual, detections: rows })
       : new Response(null, { status: 503 }),
   );
@@ -107,7 +107,7 @@ it('defaults to seven days and falls back to the intact 24h snapshot when the lo
   const user = userEvent.setup();
   const fixture = recentWindowFixture();
   vi.stubGlobal('fetch', async (url: string) =>
-    url === '/live/inpe-30d.json' ? Response.json(fixture) : Response.json(actual),
+    url === '/runtime/inpe-30d.json' ? Response.json(fixture) : Response.json(actual),
   );
   render(<LiveMonitor />);
   const passage = await screen.findByRole('combobox', { name: 'Passagem do satélite' });
@@ -119,10 +119,30 @@ it('defaults to seven days and falls back to the intact 24h snapshot when the lo
   expect(screen.getByRole('heading', { name: 'Nenhuma detecção nos lotes obtidos, cobertura parcial' })).toBeTruthy();
 
   vi.stubGlobal('fetch', async (url: string) =>
-    url === '/live/inpe-30d.json' ? Response.json({ invalid: true }) : Response.json(actual),
+    url === '/runtime/inpe-30d.json' ? Response.json({ invalid: true }) : Response.json(actual),
   );
   await user.click(screen.getByRole('button', { name: 'Recarregar dados publicados' }));
   await screen.findByText(/Recorte recente de 7\/30 dias indisponível/);
   expect((passage as HTMLSelectElement).value).toBe('24');
   expect(screen.getByText(/Exibindo somente o snapshot de até 24h/)).toBeTruthy();
+});
+
+it('explains a snapshot that was never published instead of reporting a failure', async () => {
+  // Dev servers and SPA hosts answer a missing JSON file with the HTML shell.
+  vi.stubGlobal('fetch', async (url: string) =>
+    url.startsWith('/runtime/')
+      ? new Response('<!doctype html>', { headers: { 'content-type': 'text/html' } })
+      : new Response(null, { status: 404 }),
+  );
+  render(<LiveMonitor />);
+  expect(await screen.findByRole('heading', { name: 'Nenhum snapshot do monitor publicado' })).toBeTruthy();
+  expect(screen.getByText(/ausência de arquivo não significa ausência de fogo/)).toBeTruthy();
+  expect(screen.queryByText(/Falha ao consultar ou validar o monitor/)).toBeNull();
+});
+
+it('keeps an invalid published snapshot as an explicit failure', async () => {
+  vi.stubGlobal('fetch', async () => Response.json({ invalid: true }));
+  render(<LiveMonitor />);
+  expect((await screen.findByRole('alert')).textContent).toContain('Falha ao consultar');
+  expect(screen.queryByText('Nenhum snapshot do monitor publicado')).toBeNull();
 });

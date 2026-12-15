@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { RUNTIME } from '../../app/runtime';
 import { StudyMap } from '../study/StudyMap';
 import { WeatherSourceHealth } from './RecentWeather';
 import { ForecastPanel } from './ForecastPanel';
@@ -13,8 +14,8 @@ export function LiveMonitor({
   children,
   onSelectDetection,
   onOpenHistoricalExample,
-  snapshotUrl = '/live/inpe.json',
-  recentSnapshotUrl = '/live/inpe-30d.json',
+  snapshotUrl = RUNTIME.inpe,
+  recentSnapshotUrl = RUNTIME.inpeRecent,
   initialTab = 'detections',
 }: {
   children?: ReactNode;
@@ -25,7 +26,7 @@ export function LiveMonitor({
   initialTab?: 'detections' | 'forecast';
 }) {
   const clock = useClock();
-  const { snapshot, recentSnapshot, error, refreshing, reload } = useLiveSnapshots(snapshotUrl, recentSnapshotUrl, clock.touch);
+  const { snapshot, recentSnapshot, error, missing, refreshing, reload } = useLiveSnapshots(snapshotUrl, recentSnapshotUrl, clock.touch);
   const { geography, geographyError } = useRegionalGeography();
   const { journal, storageError, save } = useJournal();
   const monitor = useMonitorFilters(initialTab);
@@ -80,10 +81,24 @@ export function LiveMonitor({
           interpretar a cobertura.
         </p>
       )}
-      {!hasData && !error && <p role="status">Consultando dados publicados do INPE…</p>}
+      {!hasData && !error && !missing && <p role="status">Consultando dados publicados do INPE…</p>}
+      {!hasData && missing && (
+        <div className="live-empty runtime-empty" role="status">
+          <h2>Nenhum snapshot do monitor publicado</h2>
+          <p>
+            O monitor lê os arquivos que o coletor INPE publica em
+            public/runtime/, que não ficam no Git. Inicie o coletor com{' '}
+            <code>pnpm monitor:inpe</code> e recarregue os dados publicados.
+          </p>
+          <p>
+            Sem snapshot não é possível afirmar nada sobre detecções recentes:
+            ausência de arquivo não significa ausência de fogo.
+          </p>
+        </div>
+      )}
       <WeatherSourceHealth />
       {!hasData && <div className="live-panel live-panel-content">{localCases}</div>}
-      {!hasData && error && <div className="weather-fallback">{children}</div>}
+      {!hasData && (error || missing) && <div className="weather-fallback">{children}</div>}
       {!hasData && initialTab === 'forecast' && <ForecastPanel />}
       {hasData && (
         <>

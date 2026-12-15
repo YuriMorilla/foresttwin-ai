@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './test';
 
 test('replays received readings and resets without showing future results', async ({ page }) => {
   test.setTimeout(60_000);

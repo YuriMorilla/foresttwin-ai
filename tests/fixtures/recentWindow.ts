@@ -1,4 +1,4 @@
-import actual from '../../public/live/inpe.json' with { type: 'json' };
+import actual from './runtime/inpe.json' with { type: 'json' };
 
 // Synthetic observation used only to test the monitor's window filtering.
 export function recentWindowFixture() {

@@ -3,7 +3,7 @@ import { useWeather, modelIsCurrent, hasMeasurement } from './weatherState';
 import { useSilviculture } from '../study/Silviculture';
 
 export function WeatherSourceHealth() {
-  const { data, error, clock } = useWeather();
+  const { data, error, missing, clock } = useWeather();
   const forest = useSilviculture();
   const current =
     data?.model_locations.filter((row) => modelIsCurrent(row, clock)).length ??
@@ -23,9 +23,11 @@ export function WeatherSourceHealth() {
         Meteorologia ·{' '}
         {error
           ? 'falha de consulta'
-          : !data
-            ? 'consultando…'
-            : `${current}/5 pontos atualizados`}
+          : missing
+            ? 'não publicada (coletor parado)'
+            : !data
+              ? 'consultando…'
+              : `${current}/5 pontos atualizados`}
         <small>Open-Meteo / GFS · estimativas</small>
       </span>
       <span className={stations && !error ? 'source-ok' : 'source-warn'}>
@@ -33,7 +35,9 @@ export function WeatherSourceHealth() {
         INMET ·{' '}
         {data
           ? `${stations}/3 estações com medições recentes`
-          : 'consulta pendente'}
+          : missing
+            ? 'não publicada (coletor parado)'
+            : 'consulta pendente'}
         <small>Medições de estações</small>
       </span>
       <span className={forest.data ? 'source-ok' : 'source-warn'}>
@@ -51,7 +55,7 @@ export function WeatherSourceHealth() {
 }
 
 export function RecentWeather() {
-  const { data, error, clock } = useWeather();
+  const { data, error, missing, clock } = useWeather();
   const format = (value: number | null, unit: string) =>
     value === null
       ? 'Indisponível'
@@ -70,7 +74,14 @@ export function RecentWeather() {
           disponíveis.
         </p>
       )}
-      {!data && !error && <p role="status">Consultando meteorologia…</p>}
+      {missing && (
+        <p role="status">
+          Meteorologia ainda não publicada. Os snapshots ficam em
+          public/runtime/, fora do Git; inicie o coletor com{' '}
+          <code>pnpm monitor:inmet</code> e recarregue.
+        </p>
+      )}
+      {!data && !error && !missing && <p role="status">Consultando meteorologia…</p>}
       {data && (
         <>
           <p className="weather-time">

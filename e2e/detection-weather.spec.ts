@@ -1,7 +1,7 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './test';
 import { readFile } from 'node:fs/promises';
 import context from '../public/weather/detections.json' with { type: 'json' };
-import live from '../public/live/inpe.json' with { type: 'json' };
+import live from '../tests/fixtures/runtime/inpe.json' with { type: 'json' };
 
 const point = context.records.find((record) =>
   record.detection_id.startsWith('c2045644'),
@@ -126,7 +126,7 @@ test('regional monitor refuses historical weather for a different passage of the
 }) => {
   const batch = live.batches[0];
   const liveId = 'a'.repeat(64);
-  await page.route('**/live/inpe.json', (route) =>
+  await page.route('**/runtime/inpe.json', (route) =>
     route.fulfill({
       json: {
         ...live,
@@ -149,7 +149,7 @@ test('regional monitor refuses historical weather for a different passage of the
       },
     }),
   );
-  await page.route('**/live/inpe-30d.json', (route) => route.fulfill({ status: 404 }));
+  await page.route('**/runtime/inpe-30d.json', (route) => route.fulfill({ status: 404 }));
   // Only test data is adapted to the monitor's recent slot; source weather remains the real historical point.
   await page.route('**/weather/detections.json', (route) =>
     route.fulfill({

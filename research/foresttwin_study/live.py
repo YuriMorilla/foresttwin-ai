@@ -20,6 +20,7 @@ from shapely.geometry import Point
 from .cli import SOURCE_SPECS
 from .contracts import RawAsset
 from .geography import load_ms_municipalities
+from .runtime_paths import LIVE_INPE, LIVE_INPE_RECENT
 from .sources import _OfficialRedirect, fetch_source
 
 BASE = "https://dataserver-coids.inpe.br/queimadas/queimadas/focos/csv/10min/"
@@ -269,10 +270,10 @@ def _collect_locked(repo, count, root, backfill_days=None):
                 ingest(db, *item, region)
         db.execute("BEGIN IMMEDIATE")
         doc = snapshot(db, window, region, datetime.now(UTC))
-        dest = repo / "public/live/inpe.json"
+        dest = repo / LIVE_INPE
         if not dest.exists() or json.loads(dest.read_text(encoding="utf8"))["window_end"] <= doc["window_end"]:
             publish(dest, doc)
-        publish(repo / "public/live/inpe-30d.json", recent_snapshot(db, region, datetime.now(UTC)))
+        publish(repo / LIVE_INPE_RECENT, recent_snapshot(db, region, datetime.now(UTC)))
     return doc
 
 

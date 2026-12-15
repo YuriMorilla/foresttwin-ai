@@ -1,3 +1,4 @@
+import { fetchSnapshot, SnapshotMissing } from '../../app/runtime';
 import { useCallback, useEffect, useState } from 'react';
 import { liveSchema, type LiveSnapshot } from './liveSchema';
 import { parseRecentSnapshot, type RecentSnapshot, type WindowHours } from './recentWindow';
@@ -21,6 +22,7 @@ export function useLiveSnapshots(snapshotUrl: string, recentSnapshotUrl: string,
   const [snapshot, setSnapshot] = useState<LiveSnapshot | null>(null);
   const [recentSnapshot, setRecentSnapshot] = useState<RecentSnapshot | null>(null);
   const [error, setError] = useState(false);
+  const [missing, setMissing] = useState(false);
   const [refreshing, setRefreshing] = useState(true);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
@@ -32,21 +34,20 @@ export function useLiveSnapshots(snapshotUrl: string, recentSnapshotUrl: string,
       setRefreshing(true);
       try {
         const [legacyResult, recentResult] = await Promise.allSettled([
-          fetch(snapshotUrl, { cache: 'no-store', signal: controller.signal }).then(async (response) => {
-            if (!response.ok) throw new Error('HTTP');
-            return liveSchema.parse(await response.json());
-          }),
-          fetch(recentSnapshotUrl, { cache: 'no-store', signal: controller.signal }).then(async (response) => {
-            if (!response.ok) throw new Error('HTTP');
-            return parseRecentSnapshot(await response.json());
-          }),
+          fetchSnapshot(snapshotUrl, controller.signal).then((value) => liveSchema.parse(value)),
+          fetchSnapshot(recentSnapshotUrl, controller.signal).then((value) => parseRecentSnapshot(value)),
         ]);
         if (controller.signal.aborted) return;
         const legacyValue = legacyResult.status === 'fulfilled' ? legacyResult.value : null;
         const recentValue = recentResult.status === 'fulfilled' ? recentResult.value : null;
+        // Neither snapshot was ever published: an empty state, not a failure.
+        const notPublished = [legacyResult, recentResult].every(
+          (result) => result.status === 'rejected' && result.reason instanceof SnapshotMissing,
+        );
         setSnapshot(legacyValue);
         setRecentSnapshot(recentValue);
-        setError(!legacyValue && !recentValue);
+        setMissing(notPublished);
+        setError(!legacyValue && !recentValue && !notPublished);
         touchClock();
       } catch {
         if (!controller.signal.aborted) setError(true);
@@ -66,7 +67,7 @@ export function useLiveSnapshots(snapshotUrl: string, recentSnapshotUrl: string,
     };
   }, [attempt, snapshotUrl, recentSnapshotUrl, touchClock]);
   const reload = useCallback(() => setAttempt((value) => value + 1), []);
-  return { snapshot, recentSnapshot, error, refreshing, reload };
+  return { snapshot, recentSnapshot, error, missing, refreshing, reload };
 }
 
 export type RegionalGeography = Pick<StudySnapshot, 'municipalities'> & { historicalExampleId: string | null };

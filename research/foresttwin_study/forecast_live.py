@@ -19,6 +19,7 @@ import time
 from shapely.geometry import Point
 
 from . import live, weather_recent
+from .runtime_paths import FORECAST_LIVE, LIVE_WEATHER
 from .contracts import RawAsset
 from .geography import load_ms_municipalities
 
@@ -454,7 +455,7 @@ def collect(repo, *, refresh_sources=True):
         model=None
         model_error='MODEL_UNAVAILABLE:'+type(exc).__name__
     try:
-        weather_doc=json.loads((repo/'public/live/weather.json').read_text(encoding='utf8'))
+        weather_doc=json.loads((repo/LIVE_WEATHER).read_text(encoding='utf8'))
     except (OSError,ValueError):
         weather_doc={}
     rawroot=repo/'research/data/raw'
@@ -567,7 +568,7 @@ def collect(repo, *, refresh_sources=True):
                  'reference_satellite':REFERENCE,
                  'training_availability_assumption':'3h_assumed_delay_not_live_actual_publication'} if model else None),
         'forecasts':forecasts,'reliability':reliability,'source_errors':source_errors}
-    live.publish(repo/'public/forecast/live.json',result)
+    live.publish(repo/FORECAST_LIVE,result)
     return result
 
 

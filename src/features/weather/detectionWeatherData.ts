@@ -1,3 +1,4 @@
+import { fetchSnapshot, RUNTIME, SnapshotMissing } from '../../app/runtime';
 import proj4 from 'proj4';
 import { z } from 'zod';
 
@@ -221,6 +222,7 @@ export function findDetectionWeather(
   );
 }
 
+/** Versioned historical contexts plus the optional runtime file for live IDs. */
 export async function loadDetectionWeather(
   signal?: AbortSignal,
 ): Promise<DetectionWeatherSnapshot> {
@@ -229,7 +231,21 @@ export async function loadDetectionWeather(
     cache: 'no-store',
   });
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  return parseDetectionWeather(await response.json());
+  const historical = parseDetectionWeather(await response.json());
+  let live: DetectionWeatherSnapshot;
+  try {
+    live = parseDetectionWeather(await fetchSnapshot(RUNTIME.detectionWeather, signal));
+  } catch (cause) {
+    // Not published yet: live points stay pending; an invalid file is still an error.
+    if (cause instanceof SnapshotMissing) return historical;
+    throw cause;
+  }
+  const known = new Set(historical.records.map((record) => record.detection_id));
+  return {
+    ...historical,
+    generated_at: live.generated_at > historical.generated_at ? live.generated_at : historical.generated_at,
+    records: [...historical.records, ...live.records.filter((record) => !known.has(record.detection_id))],
+  };
 }
 
 /** Hourly precipitation covers the previous hour: the first of 25 values is excluded. */

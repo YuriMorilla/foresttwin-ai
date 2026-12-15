@@ -1,8 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   detectionWeatherCsv,
   detectionWeatherSchema,
   findDetectionWeather,
+  loadDetectionWeather,
   parseDetectionWeather,
   precipitation24h,
 } from '../../../src/features/weather/detectionWeatherData';
@@ -178,5 +179,33 @@ describe('detection weather evidence', () => {
     const record = parseDetectionWeather(fixture).records[0];
     expect(precipitation24h(record)).toBeNull();
     expect(detectionWeatherCsv(record)).toContain('Provider returned no data');
+  });
+});
+
+
+describe('loadDetectionWeather', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const historical = weatherFixture();
+  const liveRecord = { ...historical.records[0], detection_id: 'live-point' };
+  function serve(runtime: Response) {
+    vi.stubGlobal('fetch', async (url: string) =>
+      url === '/weather/detections.json' ? Response.json(historical) : runtime);
+  }
+
+  it('adds live contexts from the runtime file to the versioned historical ones', async () => {
+    serve(Response.json({ ...historical, generated_at: '2026-12-03T00:00:00Z', records: [liveRecord, historical.records[0]] }));
+    const snapshot = await loadDetectionWeather();
+    expect(snapshot.records.map((record) => record.detection_id)).toEqual(['test-point', 'live-point']);
+    expect(snapshot.generated_at).toBe('2026-12-03T00:00:00Z');
+  });
+
+  it('keeps historical contexts when the runtime file was never published', async () => {
+    serve(new Response('', { status: 404 }));
+    expect((await loadDetectionWeather()).records.map((record) => record.detection_id)).toEqual(['test-point']);
+  });
+
+  it('fails explicitly when a published runtime file is invalid', async () => {
+    serve(Response.json({ invalid: true }));
+    await expect(loadDetectionWeather()).rejects.toThrow();
   });
 });

@@ -144,11 +144,15 @@ def test_failures_are_visible_and_not_retried_every_watch_iteration(tmp_path):
 def test_watch_adds_live_identity_and_prunes_expired_live_only(tmp_path):
     prepare(tmp_path)
     weather.collect(tmp_path, now=NOW, fetch=lambda url: json.dumps(payload()).encode())
-    path = tmp_path / 'public/live/inpe.json'
-    path.parent.mkdir(parents=True)
+    path = tmp_path / 'public/runtime/inpe.json'
+    path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps({'detections': [dict(DETECTION, id='live-b')]}), encoding='utf8')
     second = weather.collect(tmp_path, now=NOW + timedelta(minutes=2), fetch=lambda url: json.dumps(payload()).encode())
     assert [r['detection_id'] for r in second['records']] == ['live-b', 'point-a']
+    historical = json.loads((tmp_path / 'public/weather/detections.json').read_text(encoding='utf8'))
+    runtime = json.loads((tmp_path / 'public/runtime/detection-weather.json').read_text(encoding='utf8'))
+    assert [r['detection_id'] for r in historical['records']] == ['point-a']
+    assert [r['detection_id'] for r in runtime['records']] == ['live-b']
     path.write_text('{"detections": []}', encoding='utf8')
     third = weather.collect(tmp_path, now=NOW + timedelta(minutes=4), fetch=lambda url: json.dumps(payload()).encode())
     assert [r['detection_id'] for r in third['records']] == ['point-a']
@@ -218,3 +222,34 @@ def test_invalid_payload_carries_complete_retrieval_time_and_hash(tmp_path):
 def test_transport_refuses_unapproved_urls_before_network(url):
     with pytest.raises(ValueError):
         weather.get_url(url)
+
+
+def test_versioned_historical_snapshot_is_not_rewritten_when_records_are_unchanged(tmp_path):
+    prepare(tmp_path)
+    weather.collect(tmp_path, now=NOW, fetch=lambda url: json.dumps(payload()).encode())
+    historical = tmp_path / 'public/weather/detections.json'
+    before = historical.read_bytes()
+    weather.collect(tmp_path, now=NOW + timedelta(minutes=2),
+                    fetch=lambda url: pytest.fail('available records are cached'))
+    assert historical.read_bytes() == before
+    runtime = json.loads((tmp_path / 'public/runtime/detection-weather.json').read_text(encoding='utf8'))
+    assert runtime['records'] == []
+    assert runtime['generated_at'] == '2026-12-02T02:02:00Z'
+
+
+def test_live_records_left_in_an_old_combined_snapshot_move_to_runtime(tmp_path):
+    prepare(tmp_path)
+    first = weather.collect(tmp_path, now=NOW, fetch=lambda url: json.dumps(payload()).encode())
+    old_live = dict(first['records'][0], detection_id='live-b')
+    historical = tmp_path / 'public/weather/detections.json'
+    combined = json.loads(historical.read_text(encoding='utf8'))
+    combined['records'].append(old_live)
+    historical.write_text(json.dumps(combined), encoding='utf8')
+    live = tmp_path / 'public/runtime/inpe.json'
+    live.parent.mkdir(parents=True, exist_ok=True)
+    live.write_text(json.dumps({'detections': [dict(DETECTION, id='live-b')]}), encoding='utf8')
+    weather.collect(tmp_path, now=NOW + timedelta(minutes=2),
+                    fetch=lambda url: pytest.fail('the migrated live record is reused, not refetched'))
+    assert [r['detection_id'] for r in json.loads(historical.read_text(encoding='utf8'))['records']] == ['point-a']
+    runtime = json.loads((tmp_path / 'public/runtime/detection-weather.json').read_text(encoding='utf8'))
+    assert [r['detection_id'] for r in runtime['records']] == ['live-b']

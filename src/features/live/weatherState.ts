@@ -1,3 +1,4 @@
+import { fetchSnapshot, RUNTIME, SnapshotMissing } from '../../app/runtime';
 import { useEffect, useState } from 'react';
 import { z } from 'zod';
 
@@ -126,6 +127,7 @@ export function modelIsCurrent(
 export function useWeather() {
   const [data, setData] = useState<WeatherSnapshot | null>(null);
   const [error, setError] = useState(false);
+  const [missing, setMissing] = useState(false);
   const [clock, setClock] = useState(Date.now());
   useEffect(() => {
     const controller = new AbortController();
@@ -134,18 +136,18 @@ export function useWeather() {
       if (pending) return;
       pending = true;
       try {
-        const response = await fetch('/live/weather.json', {
-          cache: 'no-store',
-          signal: controller.signal,
-        });
-        if (!response.ok) throw new Error('Meteorologia indisponível');
-        const parsed = weatherSchema.parse(await response.json());
+        const parsed = weatherSchema.parse(await fetchSnapshot(RUNTIME.weather, controller.signal));
         if (!controller.signal.aborted) {
           setData(parsed);
           setError(false);
+          setMissing(false);
         }
-      } catch {
-        if (!controller.signal.aborted) setError(true);
+      } catch (cause) {
+        if (!controller.signal.aborted) {
+          const notPublished = cause instanceof SnapshotMissing;
+          setMissing(notPublished);
+          setError(!notPublished);
+        }
       } finally {
         pending = false;
         if (!controller.signal.aborted) setClock(Date.now());
@@ -158,5 +160,5 @@ export function useWeather() {
       clearInterval(timer);
     };
   }, []);
-  return { data, error, clock };
+  return { data, error, missing, clock };
 }
