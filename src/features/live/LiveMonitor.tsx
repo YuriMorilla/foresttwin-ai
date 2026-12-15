@@ -147,7 +147,7 @@ export function LiveMonitor({
                 registro não garante ausência de fogo.
               </LimitationNotice>
             </section>
-            <SidePanel className="live-panel" label="Contexto do monitor" title="Contexto regional" revealKey={selected}>
+            <SidePanel className="live-panel" label="Contexto do monitor" title="Contexto regional" revealKey={selected} openOnPhone={initialTab === 'forecast'}>
               <nav className="live-tabs" aria-label="Contexto regional">
                 {([
                   ['forecast', 'Previsão 72h'],

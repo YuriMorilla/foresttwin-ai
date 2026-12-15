@@ -114,13 +114,10 @@
   position: absolute;
   inset: 0;
   z-index: 2;
-  background: linear-gradient(100deg, var(--map-bg) 30%, var(--surface-sunken) 50%, var(--map-bg) 70%) 0 0 / 300% 100%;
-  animation: map-shimmer 1.4s linear infinite;
-}
-@keyframes map-shimmer {
-  to {
-    background-position: -150% 0;
-  }
+  /* Static placeholder: an animated full-map gradient competes with WebGL for the CPU. */
+  background:
+    radial-gradient(circle at 50% 50%, var(--surface-sunken) 0 18%, transparent 60%),
+    var(--map-bg);
 }
 /* MapLibre controls follow the theme. */
 .maplibregl-ctrl-group {

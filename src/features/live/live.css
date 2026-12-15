@@ -182,8 +182,10 @@
   border-width: 1px 0 0;
   border-radius: 0;
 }
-.live-panel.side-panel {
-  max-height: none;
+@media (min-width: 768px) {
+  .live-panel.side-panel {
+    max-height: none;
+  }
 }
 .live-panel .side-panel-body {
   padding: 0;

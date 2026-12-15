@@ -13,16 +13,18 @@ import FirstPage from '@mui/icons-material/FirstPage';
 const SHEET_QUERY = '(max-width: 767px)';
 const isSheet = () => typeof window.matchMedia === 'function' && window.matchMedia(SHEET_QUERY).matches;
 
-export function SidePanel({ label, title, children, className = '', revealKey = null }: {
+export function SidePanel({ label, title, children, className = '', revealKey = null, openOnPhone = false }: {
   label: string;
   title: string;
   children: ReactNode;
   className?: string;
   /** When this changes to a non-null value (a new selection), the panel opens. */
   revealKey?: string | null;
+  /** Start raised as a sheet on phones when the panel is the page's main content. */
+  openOnPhone?: boolean;
 }) {
   // Open beside the map on wide screens; start lowered as a sheet on phones so the map stays visible.
-  const [open, setOpen] = useState(() => !isSheet());
+  const [open, setOpen] = useState(() => openOnPhone || !isSheet());
   useEffect(() => {
     if (revealKey) setOpen(true);
   }, [revealKey]);

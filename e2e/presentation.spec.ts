@@ -1,4 +1,4 @@
-import { expect, test } from './test';
+import { closePanel, expect, openFilters, openPanel, test } from './test';
 import { readFile } from 'node:fs/promises';
 
 for (const width of [320, 390, 1440]) {
@@ -14,11 +14,13 @@ for (const width of [320, 390, 1440]) {
     await expect(page).toHaveTitle('ForestTwin AI');
     await expect(page.getByRole('heading', { name: 'Histórico de 2025' })).toBeVisible();
     await expect(page.getByText('85 detecções no período', { exact: true })).toBeVisible();
-    await expect(page.getByRole('navigation', { name: 'Áreas da apresentação' }).getByRole('link')).toHaveText(['Histórico', 'Laboratório']);
+    await expect(page.getByRole('navigation', { name: 'Áreas da apresentação' }).getByRole('link')).toHaveText(['Histórico', 'Monitor', 'Previsão', 'Laboratório']);
+    await openFilters(page);
     await page.getByLabel('Até (UTC)').fill('2025-01-05');
     const map = page.getByLabel('Mapa histórico das detecções INPE');
     await expect(map).toHaveAttribute('data-detection-count', '1');
     await expect(page.getByText('1 detecção no período', { exact: true })).toBeVisible();
+    await openPanel(page, 'Detalhes do recorte');
     await page.getByText('Lista de detecções', { exact: true }).click();
     await page.getByRole('button', { name: /Selecionar detecção/ }).click();
     const detail = page.getByRole('region', { name: 'Seleção do estudo' });
@@ -27,6 +29,7 @@ for (const width of [320, 390, 1440]) {
     await detail.getByText('Origem e detalhes do registro').click();
     await expect(detail.getByText(/Arquivo obtido para o estudo/)).toBeVisible();
     expect(requestedMask).toBe(false);
+    await closePanel(page, 'Detalhes do recorte');
     await page.getByRole('checkbox', { name: /Silvicultura/ }).check();
     await expect(page.getByText(/MapBiomas 2025 · indisponível/)).toBeVisible();
     await expect(map).toHaveAttribute('data-detection-count', '1');

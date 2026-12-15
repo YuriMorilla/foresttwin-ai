@@ -1,4 +1,4 @@
-import { expect, test } from './test';
+import { closePanel, expect, test } from './test';
 import { readFile } from 'node:fs/promises';
 import context from '../public/weather/detections.json' with { type: 'json' };
 import live from '../tests/fixtures/runtime/inpe.json' with { type: 'json' };
@@ -22,7 +22,7 @@ test('historical point opens its real GFS context from a marker and exports the 
   ).toBeVisible();
   await expect(
     page.getByRole('navigation', { name: 'Áreas da apresentação' }).getByRole('link'),
-  ).toHaveCount(2);
+  ).toHaveCount(4);
   await expect(page.getByRole('button', { name: 'Apresentação' })).toHaveCount(
     0,
   );
@@ -78,6 +78,7 @@ test('historical point opens its real GFS context from a marker and exports the 
   await page.screenshot({ path: info.outputPath('point-weather-desktop.png') });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole('button', { name: 'Fechar seleção' }).click();
+  await closePanel(page, 'Detalhes do recorte');
   const mobileBox = await canvas.boundingBox();
   await canvas.click({
     position: { x: mobileBox!.width / 2, y: mobileBox!.height / 2 },
