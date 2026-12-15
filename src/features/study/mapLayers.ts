@@ -17,4 +17,4 @@ export type Choropleth = { levels: Record<string, number>; legend: string[]; tit
  * 0 means the model abstained (an input was missing) and is drawn hatched-grey.
  */
 export type CellFeature = { id: string; ring: [number, number][]; level: number };
-export type CellLayer = { cells: CellFeature[]; legend: string[]; title: string; abstainLabel: string };
+export type CellLayer = { cells: CellFeature[]; legend: string[]; title: string; abstainLabel: string; note?: string };

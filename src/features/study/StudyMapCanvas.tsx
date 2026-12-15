@@ -431,10 +431,13 @@ export function StudyMapCanvas({
                 {text}
               </span>
             ))}
-            <span>
-              <i className="risk-key" data-level="0" aria-hidden="true" />
-              {cells.abstainLabel}
-            </span>
+            {cells.abstainLabel && (
+              <span>
+                <i className="risk-key" data-level="0" aria-hidden="true" />
+                {cells.abstainLabel}
+              </span>
+            )}
+            {cells.note && <span className="map-key-note">{cells.note}</span>}
           </>
         ) : choropleth ? (
           <>

@@ -47,6 +47,8 @@ from .features import (
     local_day,
 )
 from .grid import DEFAULT_MIN_FRACTION, DEFAULT_SIZE_M, lookup
+from .replay import TOP_N as REPLAY_TOP_N
+from .replay import replay_days
 
 MODEL_VERSION = 'cell-orbital-72h-v1'
 SPLITS = {2021: 'train', 2022: 'train', 2023: 'validation', 2025: 'test'}
@@ -419,6 +421,32 @@ def build(root: Path, size_m: int = DEFAULT_SIZE_M) -> dict:
     for name, value in (('evaluation.json', evaluation), ('model.json', model)):
         atomic_json(value, archive / name)
         atomic_json(value, out / name)
+    eligible_2025 = next(c['eligible_cells'] for c in coverage if c['year'] == 2025)
+    replay = {
+        'schema_version': '1.0',
+        'model_version': MODEL_VERSION,
+        'feature_set': exported,
+        'year': 2025,
+        'split': 'test',
+        'issue': 'meia-noite local (04:00 UTC); horizonte de 72 h',
+        'top_n': REPLAY_TOP_N,
+        'note': (
+            'Leitura retrospectiva das linhas de teste: o que o modelo exportado teria emitido na véspera e as '
+            'detecções do satélite de referência nas 72 h seguintes. Posições empatadas ficam com a melhor '
+            'posição. Detecção orbital não é incêndio confirmado.'
+        ),
+        'days': replay_days(
+            day[test],
+            cell[test],
+            y[test],
+            predictions[exported][test],
+            predictions['calendar'][test],
+            detections[detections.year.eq(2025)],
+            eligible_2025,
+        ),
+    }
+    atomic_json(replay, archive / 'replay-2025.json')
+    atomic_json(replay, out / 'replay-2025.json')
     grid_sha = hashlib.sha256((workdir(root, size_m) / 'grid.csv').read_bytes()).hexdigest()
     atomic_json(grid_document(grid, size_m, grid_sha), out / 'grid.json')
     log(f'exported {exported}; winners: {winners or "none"}')
