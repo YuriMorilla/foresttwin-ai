@@ -20,6 +20,7 @@ O estudo por célula de plantio (ADR 0011) usa o mesmo transporte, com uma lista
 - Erros HTTP, de contrato ou de versão mantêm o estado de erro explícito, sem fallback silencioso a dados simulados.
 - O Laboratório usa somente dados locais `data_origin=simulated`, separados das telas de dados reais.
 - Ocorrências de campo ficam só no `localStorage` do navegador; a importação CSV limita tamanho (2 MB, 5000 linhas), valida cada linha com Zod e a exportação neutraliza fórmulas de planilha. O relatório em PDF é gerado pelo próprio navegador, sem envio de dados.
+- `public/decision/plan.json` é validado com Zod (tamanhos da grade, custo dentro do orçamento, índices de célula); premissas editadas ficam só na memória da página e são exportadas como arquivo local, sem envio.
 - O agendador local grava em `collection-status.json` só a última linha de erro de cada coletor, sem query strings nem valores de `key`, `token`, `secret` ou `password`.
 - O código legado do FireOps (gateway HTTP, cenário e contrato `OperationalMap`) foi removido do branch ativo pela ADR0008 e está preservado no branch `legacy/fireops`.
 
