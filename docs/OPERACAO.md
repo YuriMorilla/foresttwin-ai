@@ -4,11 +4,11 @@ Detalhes que saíram do README. As regras semânticas não mudaram: detecção o
 
 ## Abrir a aplicação
 
-Abra http://127.0.0.1:5173/ para o **Histórico** de dados públicos de 2025. Use **Laboratório** no cabeçalho para explorar a telemetria simulada e as vistorias de pegamento do talhão fictício. O endereço `/?view=twin#twin-inspections` abre diretamente as vistorias. Registros inseridos no Laboratório ficam no armazenamento do navegador, por endereço e porta.
+Abra http://127.0.0.1:5173/ para o **Mapa** com os dados públicos de 2025; a barra acima do mapa troca o período (24 h, 7 dias, 30 dias) e liga camadas. Use **Decisão** no cabeçalho para a demonstração com telemetria simulada e as vistorias de pegamento do talhão fictício. O endereço `/?view=decision#twin-inspections` (ou o antigo `/?view=twin#twin-inspections`) abre diretamente as vistorias. Registros inseridos na demonstração ficam no armazenamento do navegador, por endereço e porta.
 
 As áreas técnicas continuam em `/?view=live` (Monitor) e `/?view=forecast` (Previsão). A URL antiga `/?view=operations` abre o Monitor. Emissões com horizonte encerrado ficam disponíveis no JSON de pesquisa.
 
-Para abrir o ZIP de visualização no Windows, extraia todos os arquivos e execute `Abrir-Apresentacao.cmd` com o Node.js instalado. O lançador abre o Histórico em http://127.0.0.1:4183/. O ZIP contém o build estático e os dados já publicados na cópia usada para gerá-lo. A coleta exige a cópia com código-fonte e os processos descritos abaixo.
+Para abrir o ZIP de visualização no Windows, extraia todos os arquivos e execute `Abrir-Apresentacao.cmd` com o Node.js instalado. O lançador abre o Mapa em http://127.0.0.1:4183/. O ZIP contém o build estático e os dados já publicados na cópia usada para gerá-lo. A coleta exige a cópia com código-fonte e os processos descritos abaixo.
 
 ## Snapshots dos coletores
 
