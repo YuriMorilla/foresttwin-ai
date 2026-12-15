@@ -192,9 +192,7 @@ def cell_features(as_of: pd.Timestamp, sources: Sources) -> pd.DataFrame:
     )
     out['rain_7d_log1p'], out['rain_30d_log1p'], out['dry_days'] = _rain(as_of, sources, n)
     if sources.vegetation is not None:
-        grid_index = (
-            cells['grid_index'].to_numpy(np.int64) if 'grid_index' in cells else np.arange(n, dtype=np.int64)
-        )
+        grid_index = cells['grid_index'].to_numpy(np.int64) if 'grid_index' in cells else np.arange(n, dtype=np.int64)
         size = int(max(grid_index.max(initial=-1), sources.vegetation.cell_index.max(initial=-1))) + 1
         ndvi, ndmi, age = sources.vegetation.latest(as_of - VEGETATION_LAG, size)
         out['ndvi'], out['ndmi'], age = ndvi[grid_index], ndmi[grid_index], age[grid_index]

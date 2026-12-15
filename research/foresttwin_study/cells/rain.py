@@ -106,7 +106,12 @@ def fetch_rain(
             raw = fetch(url, allowed_hosts=frozenset({HOST}), max_bytes=50_000_000, timeout=(15.0, 180.0), retries=3)
             digest = hashlib.sha256(raw).hexdigest()
             (cache / f'{digest}.raw.json').write_bytes(raw)
-            meta = {'url': url, 'sha256': digest, 'retrieved_at': datetime.now(UTC).isoformat(), 'source': 'ERA5 (Open-Meteo archive)'}
+            meta = {
+                'url': url,
+                'sha256': digest,
+                'retrieved_at': datetime.now(UTC).isoformat(),
+                'source': 'ERA5 (Open-Meteo archive)',
+            }
             meta_path.write_text(json.dumps(meta), encoding='utf8')
         body = json.loads(raw)
         frames.append(normalize(body if isinstance(body, list) else [body], part.node_id.tolist()))
