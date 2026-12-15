@@ -82,8 +82,14 @@ def calibration_quantiles(y: np.ndarray, p: np.ndarray, bins: int = 10) -> list[
     rows = []
     for part in np.array_split(order, bins):
         if len(part):
-            rows.append({'samples': int(len(part)), 'mean_probability': float(p[part].mean()),
-                         'observed_rate': float(y[part].mean()), 'positives': int(y[part].sum())})
+            rows.append(
+                {
+                    'samples': int(len(part)),
+                    'mean_probability': float(p[part].mean()),
+                    'observed_rate': float(y[part].mean()),
+                    'positives': int(y[part].sum()),
+                }
+            )
     return rows
 
 

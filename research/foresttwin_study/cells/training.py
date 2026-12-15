@@ -36,7 +36,6 @@ from .features import (
     DRY_DAY_MM,
     FEATURE_NAMES,
     FEATURE_SETS,
-    HORIZON,
     RAIN_LAG_DAYS,
     VEGETATION_LAG,
     VEGETATION_MAX_AGE,
@@ -169,11 +168,16 @@ def build_rows(grid, rain, veg, detections, log):
                     }
                 )
         coverage.append(
-            {'year': year, 'split': split, 'eligible_cells': len(eligible), 'cell_days': n_rows,
-             'complete_cell_days': n_complete, 'missing_by_feature': missing}
+            {
+                'year': year,
+                'split': split,
+                'eligible_cells': len(eligible),
+                'cell_days': n_rows,
+                'complete_cell_days': n_complete,
+                'missing_by_feature': missing,
+            }
         )
-        log(f'{year}: {len(eligible)} cells, {n_rows} cell-days, {n_complete} complete '
-            f'({time.time() - started:.0f}s)')
+        log(f'{year}: {len(eligible)} cells, {n_rows} cell-days, {n_complete} complete ({time.time() - started:.0f}s)')
     x = np.concatenate([p['x'] for p in parts])
     y = np.concatenate([p['y'] for p in parts]).astype(np.int8)
     cell = np.concatenate([p['cell'] for p in parts])
@@ -195,9 +199,13 @@ def fit(x, y, weights, train, val, names):
         ap = Ranked(y[val], estimator.predict_proba(scaled_val)[:, 1]).ap()
         candidates.append((ap if ap is not None else -1.0, c, estimator))
     ap, c, estimator = max(candidates, key=lambda item: (item[0], -item[1]))
-    selection = {'C': c, 'validation_ap': ap, 'grid': list(C_GRID),
-                 'winner_on_grid_edge': c in (C_GRID[0], C_GRID[-1]),
-                 'candidates': [{'C': v[1], 'validation_ap': v[0]} for v in candidates]}
+    selection = {
+        'C': c,
+        'validation_ap': ap,
+        'grid': list(C_GRID),
+        'winner_on_grid_edge': c in (C_GRID[0], C_GRID[-1]),
+        'candidates': [{'C': v[1], 'validation_ap': v[0]} for v in candidates],
+    }
     return columns, scaler, estimator, selection
 
 
@@ -242,9 +250,15 @@ def top_k(y, p, day, k):
     chosen = frame.sort_values('p', ascending=False, kind='stable').groupby('day').head(k)
     days = frame.day.nunique()
     tp = int(chosen.y.sum())
-    return {'k_cells_per_day': k, 'days': int(days), 'selected': int(len(chosen)), 'true_positives': tp,
-            'precision': tp / len(chosen) if len(chosen) else None, 'recall': tp / int(y.sum()) if y.sum() else None,
-            'false_positives_per_day': (len(chosen) - tp) / days if days else None}
+    return {
+        'k_cells_per_day': k,
+        'days': int(days),
+        'selected': int(len(chosen)),
+        'true_positives': tp,
+        'precision': tp / len(chosen) if len(chosen) else None,
+        'recall': tp / int(y.sum()) if y.sum() else None,
+        'false_positives_per_day': (len(chosen) - tp) / days if days else None,
+    }
 
 
 def burned_eval(p_by_set, cell, day, mask, burned):
@@ -275,7 +289,9 @@ def build(root: Path, size_m: int = DEFAULT_SIZE_M) -> dict:
     x, y, cell, day, split, coverage = build_rows(grid, rain, veg, detections, log)
     train, val, test = (split == s for s in ('train', 'validation', 'test'))
     weights = np.where(train & (y == 0), 1 / NEGATIVE_SAMPLE, 1.0)
-    dataset_digest = hashlib.sha256(x.tobytes() + y.tobytes() + cell.tobytes() + day.astype('int64').tobytes()).hexdigest()
+    dataset_digest = hashlib.sha256(
+        x.tobytes() + y.tobytes() + cell.tobytes() + day.astype('int64').tobytes()
+    ).hexdigest()
 
     models, predictions, selection = {}, {}, {}
     for name, names in FEATURE_SETS.items():
@@ -289,8 +305,10 @@ def build(root: Path, size_m: int = DEFAULT_SIZE_M) -> dict:
             'intercept': float(estimator.intercept_[0]),
             'C': selection[name]['C'],
             'training_ranges': {
-                n: {'min': float(x[train, FEATURE_NAMES.index(n)].min()),
-                    'max': float(x[train, FEATURE_NAMES.index(n)].max())}
+                n: {
+                    'min': float(x[train, FEATURE_NAMES.index(n)].min()),
+                    'max': float(x[train, FEATURE_NAMES.index(n)].max()),
+                }
                 for n in names
             },
         }
@@ -322,8 +340,10 @@ def build(root: Path, size_m: int = DEFAULT_SIZE_M) -> dict:
             'calendário + município no teste 2025 por célula com IC 95% excluindo zero em AP e em Brier. '
             'As variáveis novas não acrescentaram informação demonstrável a este alvo. Não há validação de campo.'
         )
-    burned_rows = {s: burned_eval(predictions, cell, day, m, burned[burned.year.eq(year)])
-                   for s, m, year in (('validation', val, 2023), ('test', test, 2025))}
+    burned_rows = {
+        s: burned_eval(predictions, cell, day, m, burned[burned.year.eq(year)])
+        for s, m, year in (('validation', val, 2023), ('test', test, 2025))
+    }
 
     out = root / 'public/cells'
     out.mkdir(parents=True, exist_ok=True)

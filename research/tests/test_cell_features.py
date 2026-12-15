@@ -96,15 +96,19 @@ def veg(rows):
 
 
 def test_vegetation_takes_the_latest_scene_older_than_one_day():
-    log = veg([
-        (0, '2025-08-10T13:30Z', 0.70, 0.30),
-        (0, '2025-08-15T13:30Z', 0.60, 0.20),
-        (0, '2025-08-19T13:30Z', 0.10, 0.00),  # under 24 h before issue: not yet usable
-        (1, '2025-06-01T13:30Z', 0.80, 0.40),  # older than 60 days
-    ])
+    log = veg(
+        [
+            (0, '2025-08-10T13:30Z', 0.70, 0.30),
+            (0, '2025-08-15T13:30Z', 0.60, 0.20),
+            (0, '2025-08-19T13:30Z', 0.10, 0.00),  # under 24 h before issue: not yet usable
+            (1, '2025-06-01T13:30Z', 0.80, 0.40),  # older than 60 days
+        ]
+    )
     f = cell_features(AS_OF, sources(vegetation=log))
     assert f['ndvi'][0] == pytest.approx(0.60) and f['ndmi'][0] == pytest.approx(0.20)
-    assert f['vegetation_age_days'][0] == pytest.approx((AS_OF - pd.Timestamp('2025-08-15T13:30Z')).days + 14.5 / 24, abs=1e-6)
+    assert f['vegetation_age_days'][0] == pytest.approx(
+        (AS_OF - pd.Timestamp('2025-08-15T13:30Z')).days + 14.5 / 24, abs=1e-6
+    )
     assert math.isnan(f['ndvi'][1]) and math.isnan(f['vegetation_age_days'][1])
 
 
@@ -115,8 +119,11 @@ def test_vegetation_overlapping_tiles_on_one_day_are_averaged():
 
 def detections(rows):
     return pd.DataFrame(
-        {'observed_at': pd.to_datetime([r[0] for r in rows], utc=True), 'x': [r[1] for r in rows],
-         'y': [r[2] for r in rows]}
+        {
+            'observed_at': pd.to_datetime([r[0] for r in rows], utc=True),
+            'x': [r[1] for r in rows],
+            'y': [r[2] for r in rows],
+        }
     )
 
 
@@ -124,12 +131,14 @@ COVERAGE = (pd.Timestamp('2025-01-01T00:00Z'), pd.Timestamp('2025-12-31T23:59Z')
 
 
 def test_neighbor_detections_respect_radius_window_and_lag():
-    d = detections([
-        ('2025-08-19T17:00Z', 3_000, 0),  # 24 h window, 3 km from cell 0
-        ('2025-08-18T17:00Z', 8_000, 0),  # 72 h window only
-        ('2025-08-20T02:00Z', 0, 0),  # inside the 3 h publication lag: unseen
-        ('2025-08-10T17:00Z', 0, 0),  # too old
-    ])
+    d = detections(
+        [
+            ('2025-08-19T17:00Z', 3_000, 0),  # 24 h window, 3 km from cell 0
+            ('2025-08-18T17:00Z', 8_000, 0),  # 72 h window only
+            ('2025-08-20T02:00Z', 0, 0),  # inside the 3 h publication lag: unseen
+            ('2025-08-10T17:00Z', 0, 0),  # too old
+        ]
+    )
     f = cell_features(AS_OF, sources(detections=d, detection_coverage=COVERAGE))
     assert f['detections_5km_24h_log1p'][0] == pytest.approx(math.log1p(1))
     assert f['detections_10km_72h_log1p'][0] == pytest.approx(math.log1p(2))
@@ -144,8 +153,11 @@ def test_no_detection_is_zero_but_no_coverage_is_nan():
     assert f['detections_10km_72h_log1p'].tolist() == [0.0, 0.0]
     assert f['nearest_detection_72h_km'].tolist() == [50.0, 50.0]
     late = (COVERAGE[0], pd.Timestamp('2025-08-19T00:00Z'))  # collector stopped before the issue
-    assert cell_features(AS_OF, sources(detections=empty, detection_coverage=late))[
-        'detections_10km_72h_log1p'].isna().all()
+    assert (
+        cell_features(AS_OF, sources(detections=empty, detection_coverage=late))['detections_10km_72h_log1p']
+        .isna()
+        .all()
+    )
     assert cell_features(AS_OF, sources())['nearest_detection_72h_km'].isna().all()
 
 
@@ -163,8 +175,9 @@ def test_training_and_live_sources_give_identical_features():
         (0, '2025-08-22T13:30Z', 0.2, 0.0),
     ]
     full_det = [('2025-08-18T17:00Z', 1_000, 0), ('2025-08-21T17:00Z', 1_000, 0)]
-    training = sources(rain=full_rain, vegetation=veg(full_veg), detections=detections(full_det),
-                       detection_coverage=COVERAGE)
+    training = sources(
+        rain=full_rain, vegetation=veg(full_veg), detections=detections(full_det), detection_coverage=COVERAGE
+    )
     live = sources(
         rain=full_rain.loc[:'2025-08-14'],
         vegetation=veg([r for r in full_veg if pd.Timestamp(r[1]) < AS_OF - pd.Timedelta(hours=24)]),
@@ -176,8 +189,9 @@ def test_training_and_live_sources_give_identical_features():
 
 def test_labels_count_detections_in_the_next_72_hours_only():
     cells = np.array([0, 1, 1, -1])
-    observed = pd.Series(pd.to_datetime(
-        ['2025-08-20T04:00Z', '2025-08-21T17:00Z', '2025-08-23T05:00Z', '2025-08-21T17:00Z'], utc=True))
+    observed = pd.Series(
+        pd.to_datetime(['2025-08-20T04:00Z', '2025-08-21T17:00Z', '2025-08-23T05:00Z', '2025-08-21T17:00Z'], utc=True)
+    )
     assert cell_labels(AS_OF, cells, observed, 3).tolist() == [0, 1, 0]
 
 

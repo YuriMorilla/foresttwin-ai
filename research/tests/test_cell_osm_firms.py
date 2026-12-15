@@ -6,7 +6,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from foresttwin_study.cells.firms import FIRMS_HOST, FirmsUnavailable, firms_url, parse_firms, fetch_firms
+from foresttwin_study.cells.firms import FIRMS_HOST, FirmsUnavailable, fetch_firms, firms_url, parse_firms
 from foresttwin_study.cells.osm import OVERPASS_HOST, distances_km, overpass_url, parse_overpass
 
 

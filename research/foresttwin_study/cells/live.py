@@ -75,8 +75,11 @@ def detections_from_snapshot(snapshot: dict, as_of: pd.Timestamp):
     )
     frame['x'], frame['y'] = _TO_UTM.transform(frame.lon.to_numpy(), frame.lat.to_numpy())
     coverage = (start, stop) if covered else None
-    return frame[['observed_at', 'x', 'y']], coverage, {'needed_batches': len(needed),
-                                                         'missing_batches': sum(s not in slots for s in needed)}
+    return (
+        frame[['observed_at', 'x', 'y']],
+        coverage,
+        {'needed_batches': len(needed), 'missing_batches': sum(s not in slots for s in needed)},
+    )
 
 
 def issue(root: Path, as_of: pd.Timestamp, size_m: int = DEFAULT_SIZE_M) -> dict:
@@ -93,11 +96,15 @@ def issue(root: Path, as_of: pd.Timestamp, size_m: int = DEFAULT_SIZE_M) -> dict
     end = local_day(as_of) - pd.Timedelta(days=RAIN_LAG_DAYS)
     start = end - pd.Timedelta(days=DRY_DAYS_CAP + 30)
     try:
-        rain_frame, _ = rain.fetch_rain(root / 'research/data/cells/live/era5', nodes, f'{start:%Y-%m-%d}',
-                                        f'{end:%Y-%m-%d}')
+        rain_frame, _ = rain.fetch_rain(
+            root / 'research/data/cells/live/era5', nodes, f'{start:%Y-%m-%d}', f'{end:%Y-%m-%d}'
+        )
         rain_frame.columns = range(len(nodes))
-        status['rain'] = {'status': 'ok', 'last_day': f'{end:%Y-%m-%d}',
-                          'missing_values': int(rain_frame.isna().sum().sum())}
+        status['rain'] = {
+            'status': 'ok',
+            'last_day': f'{end:%Y-%m-%d}',
+            'missing_values': int(rain_frame.isna().sum().sum()),
+        }
     except Exception as exc:  # recorded, then the rain features abstain
         rain_frame = None
         status['rain'] = {'status': 'failed', 'error': type(exc).__name__}
@@ -105,9 +112,12 @@ def issue(root: Path, as_of: pd.Timestamp, size_m: int = DEFAULT_SIZE_M) -> dict
     bbox = (grid.lon.min() - 0.05, grid.lat.min() - 0.05, grid.lon.max() + 0.05, grid.lat.max() + 0.05)
     window_start = as_of - VEGETATION_LAG - VEGETATION_MAX_AGE
     try:
-        items = sentinel2.search(root / 'research/data/cells/live/stac', bbox,
-                                 f'{window_start:%Y-%m-%dT%H:%M:%SZ}',
-                                 f'{as_of - VEGETATION_LAG:%Y-%m-%dT%H:%M:%SZ}')
+        items = sentinel2.search(
+            root / 'research/data/cells/live/stac',
+            bbox,
+            f'{window_start:%Y-%m-%dT%H:%M:%SZ}',
+            f'{as_of - VEGETATION_LAG:%Y-%m-%dT%H:%M:%SZ}',
+        )
         observations = []
         for item in items:
             out = sentinel2.process_item(root / 'research/data/cells/s2' / f'{size_m}m', item, grid, size_m)
@@ -122,7 +132,8 @@ def issue(root: Path, as_of: pd.Timestamp, size_m: int = DEFAULT_SIZE_M) -> dict
     snapshot_path = root / LIVE_INPE_RECENT
     if snapshot_path.exists():
         detections, coverage, detail = detections_from_snapshot(
-            json.loads(snapshot_path.read_text(encoding='utf8')), as_of)
+            json.loads(snapshot_path.read_text(encoding='utf8')), as_of
+        )
         status['detections'] = {'status': 'ok' if coverage else 'incomplete_window', **detail}
     else:
         detections, coverage = None, None

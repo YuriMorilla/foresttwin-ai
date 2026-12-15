@@ -71,11 +71,22 @@ def fetch_layer(cache: Path, kind: str, bbox_swne, *, fetch=fetch_bytes) -> tupl
         if hashlib.sha256(payload).hexdigest() != meta['sha256']:
             raise ValueError('Cached OSM payload hash mismatch')
     else:
-        payload = fetch(url, allowed_hosts=frozenset({OVERPASS_HOST}), max_bytes=400_000_000,
-                        timeout=(20.0, 600.0), retries=2, backoff_seconds=30.0)
+        payload = fetch(
+            url,
+            allowed_hosts=frozenset({OVERPASS_HOST}),
+            max_bytes=400_000_000,
+            timeout=(20.0, 600.0),
+            retries=2,
+            backoff_seconds=30.0,
+        )
         digest = hashlib.sha256(payload).hexdigest()
         (cache / f'{digest}.osm.json').write_bytes(payload)
-        meta = {'kind': kind, 'url': url, 'sha256': digest, 'retrieved_at': datetime.now(UTC).isoformat(),
-                'license': 'ODbL 1.0 © OpenStreetMap contributors'}
+        meta = {
+            'kind': kind,
+            'url': url,
+            'sha256': digest,
+            'retrieved_at': datetime.now(UTC).isoformat(),
+            'license': 'ODbL 1.0 © OpenStreetMap contributors',
+        }
         meta_path.write_text(json.dumps(meta), encoding='utf8')
     return parse_overpass(payload), meta

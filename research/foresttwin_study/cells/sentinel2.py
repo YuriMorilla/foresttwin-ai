@@ -65,8 +65,16 @@ def search(cache: Path, bbox, start: str, end: str, max_cloud: int = DEFAULT_MAX
         )
         features.extend(page['features'])
         url = next((link['href'] for link in page.get('links', []) if link.get('rel') == 'next'), None)
-    path.write_text(json.dumps({'url': search_url(bbox, start, end, max_cloud), 'features': features,
-                                'retrieved_at': datetime.now(UTC).isoformat()}), encoding='utf8')
+    path.write_text(
+        json.dumps(
+            {
+                'url': search_url(bbox, start, end, max_cloud),
+                'features': features,
+                'retrieved_at': datetime.now(UTC).isoformat(),
+            }
+        ),
+        encoding='utf8',
+    )
     return features
 
 
@@ -121,9 +129,7 @@ def read_overview(href: str, band: str):
         'CPL_VSIL_CURL_USE_HEAD': 'NO',
     }
     with rasterio.Env(**env), rasterio.open(href) as source:
-        out = source.read(
-            1, out_shape=(source.height // factor, source.width // factor), resampling=Resampling.nearest
-        )
+        out = source.read(1, out_shape=(source.height // factor, source.width // factor), resampling=Resampling.nearest)
         affine = source.transform * source.transform.scale(source.width / out.shape[1], source.height / out.shape[0])
         return out, affine, source.crs.to_epsg()
 
@@ -164,7 +170,8 @@ def process_item(
     shape = arrays['scl'].shape
     if any(a.shape != shape for a in arrays.values()):
         raise ValueError('Band shapes differ after decimation')
-    out = cell_indices(arrays['red'], arrays['nir'], arrays['swir16'], arrays['scl'], affine, grid, size_m, meta,
-                       project_from(epsg))
+    out = cell_indices(
+        arrays['red'], arrays['nir'], arrays['swir16'], arrays['scl'], affine, grid, size_m, meta, project_from(epsg)
+    )
     out.to_csv(path, index=False, float_format='%.5f')
     return pd.read_csv(path, dtype={'cell_index': np.int64, 'ndvi': 'float32', 'ndmi': 'float32'})

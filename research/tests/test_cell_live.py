@@ -11,8 +11,12 @@ AS_OF = pd.Timestamp('2025-08-20T04:00Z')
 
 
 def test_probability_is_logistic_and_abstains_on_missing_features():
-    model = {'feature_names': ['a', 'b'], 'scaler': {'mean': [0, 0], 'scale': [1, 1]},
-             'coefficients': [1.0, 0.0], 'intercept': 0.0}
+    model = {
+        'feature_names': ['a', 'b'],
+        'scaler': {'mean': [0, 0], 'scale': [1, 1]},
+        'coefficients': [1.0, 0.0],
+        'intercept': 0.0,
+    }
     features = pd.DataFrame({'a': [0.0, np.nan], 'b': [5.0, 1.0]})
     p = probability(model, features)
     assert p[0] == 0.5 and math.isnan(p[1])

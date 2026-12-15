@@ -103,8 +103,13 @@ def class_mask(
     index = json.loads(index_path.read_text(encoding='utf8')) if index_path.exists() else None
     template = None
     if index is None:
-        reply = fetch(layer_url(layer, year, pixel_value), allowed_hosts=frozenset({API_HOST}),
-                      max_bytes=200_000, timeout=(15.0, 90.0), retries=2)
+        reply = fetch(
+            layer_url(layer, year, pixel_value),
+            allowed_hosts=frozenset({API_HOST}),
+            max_bytes=200_000,
+            timeout=(15.0, 90.0),
+            retries=2,
+        )
         template = json.loads(reply)['url']
         if not template.startswith(f'https://{TILE_HOST}/'):
             raise ValueError('Unexpected tile provider')
@@ -116,8 +121,13 @@ def class_mask(
             digest = index['tiles'][f'{x}-{y}']
             data = (blobs / f'{digest}.png').read_bytes()
         else:
-            data = fetch(template.format(z=zoom, x=x, y=y), allowed_hosts=frozenset({TILE_HOST}),
-                         max_bytes=2_000_000, timeout=(15.0, 90.0), retries=3)
+            data = fetch(
+                template.format(z=zoom, x=x, y=y),
+                allowed_hosts=frozenset({TILE_HOST}),
+                max_bytes=2_000_000,
+                timeout=(15.0, 90.0),
+                retries=3,
+            )
             digest = hashlib.sha256(data).hexdigest()
             path = blobs / f'{digest}.png'
             if not path.exists():

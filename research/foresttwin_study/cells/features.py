@@ -185,8 +185,8 @@ def cell_features(as_of: pd.Timestamp, sources: Sources) -> pd.DataFrame:
     code = cells['municipality_code'].astype(str).to_numpy()
     for c in CODES:
         out['municipality_' + c] = (code == c).astype(float)
-    out['detections_5km_24h_log1p'], out['detections_10km_72h_log1p'], out['nearest_detection_72h_km'] = (
-        _neighbors(as_of, sources, n)
+    out['detections_5km_24h_log1p'], out['detections_10km_72h_log1p'], out['nearest_detection_72h_km'] = _neighbors(
+        as_of, sources, n
     )
     out['rain_7d_log1p'], out['rain_30d_log1p'], out['dry_days'] = _rain(as_of, sources, n)
     if sources.vegetation is not None:

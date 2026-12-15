@@ -40,8 +40,17 @@ def test_search_follows_next_pages_on_the_same_host_only(tmp_path):
 
     items = search(tmp_path, (-53, -21, -52, -20), '2025-08-01T00:00:00Z', '2025-08-31T23:59:59Z', 10, fetch=fetch)
     assert [i['id'] for i in items] == ['a', 'b'] and len(calls) == 2
-    assert [i['id'] for i in search(tmp_path, (-53, -21, -52, -20), '2025-08-01T00:00:00Z',
-                                     '2025-08-31T23:59:59Z', 10, fetch=lambda *a, **k: 1 / 0)] == ['a', 'b']
+    assert [
+        i['id']
+        for i in search(
+            tmp_path,
+            (-53, -21, -52, -20),
+            '2025-08-01T00:00:00Z',
+            '2025-08-31T23:59:59Z',
+            10,
+            fetch=lambda *a, **k: 1 / 0,
+        )
+    ] == ['a', 'b']
 
 
 def reflectance(value):
@@ -61,8 +70,17 @@ def bands(scl_left=4, scl_right=4):
 
 def test_indices_apply_scale_offset_and_average_valid_pixels():
     red, nir, swir, scl = bands()
-    out = cell_indices(red, nir, swir, scl, from_origin(0, 1000, 250, 250), GRID, 1000,
-                       {'red': BANDS, 'nir': BANDS, 'swir16': BANDS}, project=lambda x, y: (x, y))
+    out = cell_indices(
+        red,
+        nir,
+        swir,
+        scl,
+        from_origin(0, 1000, 250, 250),
+        GRID,
+        1000,
+        {'red': BANDS, 'nir': BANDS, 'swir16': BANDS},
+        project=lambda x, y: (x, y),
+    )
     assert out.cell_index.tolist() == [0, 1]
     assert out.ndvi.tolist() == pytest.approx([0.75, 0.75], abs=1e-3)
     assert out.ndmi.tolist() == pytest.approx([0.4, 0.4], abs=1e-3)
@@ -72,8 +90,17 @@ def test_indices_apply_scale_offset_and_average_valid_pixels():
 def test_clouds_and_nodata_leave_a_cell_without_value():
     red, nir, swir, scl = bands(scl_right=9)  # high-probability cloud on the right cell
     red[0, 0] = 0  # nodata pixel in the left cell: 15 of 16 still valid
-    out = cell_indices(red, nir, swir, scl, from_origin(0, 1000, 250, 250), GRID, 1000,
-                       {'red': BANDS, 'nir': BANDS, 'swir16': BANDS}, project=lambda x, y: (x, y))
+    out = cell_indices(
+        red,
+        nir,
+        swir,
+        scl,
+        from_origin(0, 1000, 250, 250),
+        GRID,
+        1000,
+        {'red': BANDS, 'nir': BANDS, 'swir16': BANDS},
+        project=lambda x, y: (x, y),
+    )
     assert out.cell_index.tolist() == [0]
     assert out.valid_fraction.tolist() == pytest.approx([15 / 16])
 
@@ -98,8 +125,9 @@ def test_process_item_reads_only_the_public_cog_bucket_and_caches(tmp_path):
 
     out = process_item(tmp_path, item(), GRID, 1000, reader=reader, project_from=lambda epsg: (lambda x, y: (x, y)))
     assert sorted(reads) == ['nir', 'red', 'scl', 'swir16'] and len(out) == 2
-    again = process_item(tmp_path, item(), GRID, 1000, reader=lambda *a: 1 / 0,
-                         project_from=lambda epsg: (lambda x, y: (x, y)))
+    again = process_item(
+        tmp_path, item(), GRID, 1000, reader=lambda *a: 1 / 0, project_from=lambda epsg: (lambda x, y: (x, y))
+    )
     assert again.equals(out)
     with pytest.raises(ValueError, match='host'):
         process_item(tmp_path, item('https://evil.example/B04.tif') | {'id': 'other'}, GRID, 1000, reader=reader)

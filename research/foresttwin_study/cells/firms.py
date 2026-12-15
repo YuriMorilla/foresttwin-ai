@@ -54,8 +54,13 @@ def fetch_firms(bbox_wsen, date: str, *, days: int = 1, source: str = 'VIIRS_SNP
     if not 1 <= days <= 10:
         raise ValueError('FIRMS area API accepts 1 to 10 days')
     try:
-        payload = fetch(firms_url(key, source, bbox_wsen, days, date), allowed_hosts=frozenset({FIRMS_HOST}),
-                        max_bytes=50_000_000, timeout=(15.0, 120.0), retries=2)
+        payload = fetch(
+            firms_url(key, source, bbox_wsen, days, date),
+            allowed_hosts=frozenset({FIRMS_HOST}),
+            max_bytes=50_000_000,
+            timeout=(15.0, 120.0),
+            retries=2,
+        )
     except Exception as exc:  # never echo the URL: it carries the key
         raise FirmsUnavailable(f'FIRMS request failed ({type(exc).__name__})') from None
     if payload.lstrip().lower().startswith(b'invalid'):

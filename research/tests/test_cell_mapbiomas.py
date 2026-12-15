@@ -16,7 +16,7 @@ from foresttwin_study.cells.mapbiomas import (
 )
 
 
-def png(color=None, pixels=()):
+def png(color=(0, 0, 0), pixels=()):
     image = np.zeros((256, 256, 4), dtype='uint8')
     for r, c in pixels:
         image[r, c] = [*color, 255]
@@ -54,7 +54,10 @@ def test_class_mask_mosaics_tiles_and_caches_by_hash(tmp_path):
     assert mask.shape == (512, 512)
     assert mask[0, 0] == 1 and mask[5, 256 + 7] == 1 and mask.sum() == 2
     assert affine.a > 0 and affine.e < 0
-    assert {c[1] for c in calls} == {frozenset({'prd.plataforma.mapbiomas.org'}), frozenset({'earthengine.googleapis.com'})}
+    assert {c[1] for c in calls} == {
+        frozenset({'prd.plataforma.mapbiomas.org'}),
+        frozenset({'earthengine.googleapis.com'}),
+    }
     assert manifest['tiles'] == 4 and manifest['layer'] == BURNED_MONTHLY.subtheme
     # Second run reads the cache only.
     fetch2, calls2 = make_fetch({})

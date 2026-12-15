@@ -75,10 +75,21 @@ def collect(root: Path, size_m: int, min_fraction: float, s2_workers: int = 8) -
     log = lambda message: print(f'[{datetime.now():%H:%M:%S}] {message}', flush=True)  # noqa: E731
     grid = load_grid(root, size_m, min_fraction)
     log(f'grid: {len(grid)} cells of {size_m} m')
-    west, south, east, north = grid.lon.min() - 0.05, grid.lat.min() - 0.05, grid.lon.max() + 0.05, grid.lat.max() + 0.05
+    west, south, east, north = (
+        grid.lon.min() - 0.05,
+        grid.lat.min() - 0.05,
+        grid.lon.max() + 0.05,
+        grid.lat.max() + 0.05,
+    )
     tiles = mapbiomas.tile_range((west, south, east, north), mapbiomas.DEFAULT_ZOOM)
-    sources = {'grid': {'cells': len(grid), 'size_m': size_m, 'min_fraction': min_fraction,
-                        'mask_sha256': grid.attrs['mask_sha256']}}
+    sources = {
+        'grid': {
+            'cells': len(grid),
+            'size_m': size_m,
+            'min_fraction': min_fraction,
+            'mask_sha256': grid.attrs['mask_sha256'],
+        }
+    }
 
     tile_cache = root / 'research/data/cells/mapbiomas'
     sources['plantation'] = []
@@ -128,8 +139,9 @@ def collect(root: Path, size_m: int, min_fraction: float, s2_workers: int = 8) -
     for start, end in PERIODS:
         for month in pd.date_range(start, end, freq='MS'):
             last = month + pd.offsets.MonthEnd(0)
-            for item in sentinel2.search(stac_cache, (west, south, east, north), f'{month:%Y-%m-%d}T00:00:00Z',
-                                         f'{last:%Y-%m-%d}T23:59:59Z'):
+            for item in sentinel2.search(
+                stac_cache, (west, south, east, north), f'{month:%Y-%m-%d}T00:00:00Z', f'{last:%Y-%m-%d}T23:59:59Z'
+            ):
                 items[item['id']] = item
     log(f'sentinel-2: {len(items)} items under {sentinel2.DEFAULT_MAX_CLOUD}% cloud')
     by_tile = {}
@@ -161,10 +173,14 @@ def collect(root: Path, size_m: int, min_fraction: float, s2_workers: int = 8) -
             if count % 100 == 0:
                 log(f'sentinel-2: {count}/{len(selected)} read, {len(failures)} failed')
     veg = pd.concat(observations, ignore_index=True)
-    veg[['cell_index', 'acquired_at', 'ndvi', 'ndmi']].to_csv(work / 'vegetation.csv', index=False,
-                                                              float_format='%.4f')
-    sources['sentinel2'] = {'items': len(selected), 'tiles': sorted(useful), 'failed': failures,
-                            'observations': len(veg), 'max_cloud': sentinel2.DEFAULT_MAX_CLOUD}
+    veg[['cell_index', 'acquired_at', 'ndvi', 'ndmi']].to_csv(work / 'vegetation.csv', index=False, float_format='%.4f')
+    sources['sentinel2'] = {
+        'items': len(selected),
+        'tiles': sorted(useful),
+        'failed': failures,
+        'observations': len(veg),
+        'max_cloud': sentinel2.DEFAULT_MAX_CLOUD,
+    }
     log(f'sentinel-2: {len(veg)} cell observations, {len(failures)} failed scenes')
     sources['collected_at'] = datetime.now(UTC).isoformat()
     (work / 'sources.json').write_text(json.dumps(sources, ensure_ascii=False, indent=1), encoding='utf8')
