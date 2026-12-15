@@ -78,3 +78,14 @@ def test_parse_firms_keeps_a_separate_source_and_unconfirmed_kind():
             'frp_mw': 3.2,
         }
     ]
+
+
+def test_firms_rejects_more_than_five_days_before_calling(monkeypatch):
+    # The area API answers "Invalid day range. Expects [1..5]." for 6 or more days.
+    monkeypatch.setenv('FIRMS_MAP_KEY', 'k')
+
+    def fetch(url, **kwargs):
+        raise AssertionError('must not call FIRMS with an invalid range')
+
+    with pytest.raises(ValueError, match='1 to 5'):
+        fetch_firms((-53, -21, -52, -20), '2025-08-01', days=6, fetch=fetch)
