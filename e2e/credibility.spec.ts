@@ -59,7 +59,8 @@ test('relatório por área e período sai em PDF com a limitação escrita', asy
   await expect(report.getByRole('heading', { name: 'Três Lagoas', level: 1 })).toBeVisible();
   await expect(report.getByLabel('Limitação do modelo')).toContainText('não incêndio confirmado');
   await expect(report).toContainText('detecção no período');
-  await expect(report).toContainText('Ainda não disponível nesta versão');
+  await expect(report).toContainText('Valor estimado em pé');
+  await expect(report).toContainText('Valores e efetividade são estimativa/hipótese, não dado.');
 
   await page.emulateMedia({ media: 'print' });
   await expect(page.getByRole('button', { name: 'Salvar como PDF' })).toBeHidden();

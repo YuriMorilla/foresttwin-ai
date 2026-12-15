@@ -90,3 +90,25 @@ describe('report content', () => {
     expect(report.occurrences).toHaveLength(1);
   });
 });
+
+describe('report value section', () => {
+  it('sums value, exposure and the base-budget actions inside the area', async () => {
+    const { planSummary } = await import('../../../src/features/report/report');
+    const plan = {
+      value_brl: [1000, 2000, 3000],
+      exposure_brl: { model: [10, null, 30], calendar: [5, 5, 5] },
+      assumptions: { actions: [
+        { id: 'aceiro', label: 'Aceiro', effectiveness: 0.5, cost_brl: 100, kind: 'per_cell' },
+        { id: 'torre', label: 'Torre', effectiveness: 0.1, cost_brl: 1000, kind: 'tower' },
+      ] },
+      scenarios: [
+        { source: 'model', budget_factor: 1, cell_actions: [[0, 'aceiro'], [2, 'torre']], towers: [2] },
+        { source: 'model', budget_factor: 0.8, cell_actions: [], towers: [] },
+      ],
+    };
+    const summary = planSummary(plan as never, GRID, '5008305');
+    expect(summary).toMatchObject({ value: 5000, exposure: 30, unknownCells: 1, reduction: 3, cost: 1000 });
+    expect(summary.actions).toEqual([{ cell: 'c1000-3-1', action: 'Torre', reduction: 3 }]);
+    expect(planSummary(plan as never, GRID, 'all')).toMatchObject({ value: 6000, exposure: 40, reduction: 8, cost: 1100 });
+  });
+});

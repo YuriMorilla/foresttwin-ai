@@ -389,3 +389,106 @@
   font: inherit;
   font-weight: 400;
 }
+
+/* Value exposed and budgeted actions */
+.value-section {
+  display: grid;
+  gap: var(--space-4);
+}
+.value-intro,
+.value-note {
+  margin: 0;
+  max-width: 90ch;
+  line-height: 1.5;
+}
+.value-note {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+.value-source {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+}
+.value-source legend {
+  padding: 0 var(--space-1);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+.value-source label {
+  display: inline-flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+.value-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: start;
+}
+.value-browser-flag {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-left: 4px solid var(--data-hypothesis);
+  background: var(--surface-muted);
+}
+.value-assumptions {
+  display: grid;
+  gap: var(--space-3);
+}
+.value-assumptions input {
+  width: 9ch;
+  min-height: 32px;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+.value-inline {
+  display: inline-grid;
+  gap: 2px;
+  margin-right: var(--space-2);
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+.value-unit {
+  display: block;
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+.value-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.value-limits {
+  margin: 0;
+  padding-left: var(--space-4);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+@media (max-width: 960px) {
+  .value-body {
+    grid-template-columns: 1fr;
+  }
+}
+.value-kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+}
+.value-kpis dd {
+  margin: 0;
+}
+.value-kpis .kpi-value {
+  font-size: var(--text-xl);
+  overflow-wrap: anywhere;
+}

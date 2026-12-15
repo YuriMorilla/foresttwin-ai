@@ -1,6 +1,7 @@
 import type { CellGrid } from '../decision/cellRisk';
 import type { Occurrence } from '../decision/occurrences';
 import type { Replay } from '../decision/replay';
+import type { Plan } from '../decision/plan';
 import { MUNICIPALITY_NAMES } from '../decision/useJson';
 
 /** Report by area (one municipality or the whole region) and period, printed to PDF by the browser. */
@@ -113,3 +114,43 @@ export function buildReport({ params, detections, coverage, grid, replay, occurr
   };
 }
 export type Report = ReturnType<typeof buildReport>;
+
+/** Value, exposure and the base-budget actions of the published plan inside the area (model chance). */
+export function planSummary(plan: Plan, grid: CellGrid, area: string) {
+  const inArea = (cell: number) => area === 'all' || grid.codes[grid.municipality[cell]] === area;
+  const exposure = plan.exposure_brl.model;
+  let value = 0;
+  let total = 0;
+  let unknownCells = 0;
+  plan.value_brl.forEach((v, cell) => {
+    if (!inArea(cell)) return;
+    value += v;
+    const e = exposure[cell];
+    if (e === null) unknownCells += 1;
+    else total += e;
+  });
+  const base = plan.scenarios.find((s) => s.source === 'model' && s.budget_factor === 1);
+  const byId = new Map(plan.assumptions.actions.map((a) => [a.id, a]));
+  const actions = (base?.cell_actions ?? [])
+    .filter(([cell]) => inArea(cell))
+    .map(([cell, id]) => ({
+      cell: grid.cell_id[cell],
+      action: byId.get(id)?.label ?? id,
+      reduction: (exposure[cell] ?? 0) * (byId.get(id)?.effectiveness ?? 0),
+      perCellCost: byId.get(id)?.kind === 'per_cell' ? byId.get(id)!.cost_brl : 0,
+    }));
+  const towerCost = byId.get('torre')?.cost_brl ?? plan.assumptions.actions.find((a) => a.kind === 'tower')?.cost_brl ?? 0;
+  const cost = actions.reduce((s, a) => s + a.perCellCost, 0)
+    + (base?.towers ?? []).filter((t) => inArea(t)).length * towerCost;
+  return {
+    value,
+    exposure: total,
+    unknownCells,
+    reduction: actions.reduce((s, a) => s + a.reduction, 0),
+    cost,
+    actions: actions
+      .sort((a, b) => b.reduction - a.reduction)
+      .slice(0, 10)
+      .map(({ cell, action, reduction }) => ({ cell, action, reduction })),
+  };
+}
