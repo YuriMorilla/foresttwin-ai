@@ -1,0 +1,148 @@
+/* Map shell and overlays shared by Histórico and Monitor. */
+.study-map-shell {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+/* Specific enough to win over maplibregl-map (position: relative), whose CSS loads lazily. */
+.study-map-shell > .study-map {
+  position: absolute;
+  inset: 0;
+}
+.study-map-shell .maplibregl-canvas:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+.study-map-key {
+  position: absolute;
+  top: var(--space-3);
+  left: var(--space-3);
+  z-index: 2;
+  display: grid;
+  gap: 6px;
+  max-width: calc(100% - 64px);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--overlay-bg);
+  box-shadow: var(--shadow-1);
+  color: var(--text);
+  font-size: var(--text-xs);
+  pointer-events: none;
+}
+.study-map-key span {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.study-map-key label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  pointer-events: auto;
+  cursor: pointer;
+}
+.study-map-key input {
+  min-height: 0;
+  accent-color: var(--primary);
+}
+.study-municipality-key {
+  width: 12px;
+  height: 10px;
+  border: 1px solid var(--map-line);
+  background: var(--map-land);
+}
+.study-point-key {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--map-point);
+  box-shadow: 0 0 0 1px var(--map-point-ring);
+}
+.map-meaning {
+  display: block;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+  color: var(--text-muted);
+}
+.study-map-credit {
+  position: absolute;
+  bottom: var(--space-2);
+  left: var(--space-2);
+  z-index: 2;
+  max-width: 60%;
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-control);
+  background: var(--overlay-bg);
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  pointer-events: none;
+}
+.study-map-error {
+  position: absolute;
+  top: 96px;
+  left: var(--space-3);
+  z-index: 2;
+  max-width: 280px;
+  padding: var(--space-3);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  box-shadow: var(--shadow-2);
+}
+.map-reset {
+  position: absolute;
+  right: var(--space-3);
+  bottom: var(--space-6);
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 36px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--overlay-bg);
+  box-shadow: var(--shadow-1);
+  color: var(--text);
+  font-size: var(--text-xs);
+  font-weight: 550;
+}
+.map-reset:hover {
+  background: var(--surface-sunken);
+}
+.map-loading {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background: linear-gradient(100deg, var(--map-bg) 30%, var(--surface-sunken) 50%, var(--map-bg) 70%) 0 0 / 300% 100%;
+  animation: map-shimmer 1.4s linear infinite;
+}
+@keyframes map-shimmer {
+  to {
+    background-position: -150% 0;
+  }
+}
+/* MapLibre controls follow the theme. */
+.maplibregl-ctrl-group {
+  border-radius: var(--radius-control) !important;
+  overflow: hidden;
+  background: var(--surface) !important;
+  box-shadow: var(--shadow-1) !important;
+}
+.maplibregl-ctrl-group button + button {
+  border-top-color: var(--border) !important;
+}
+:root[data-theme='dark'] .maplibregl-ctrl-group button .maplibregl-ctrl-icon {
+  filter: invert(1);
+}
+@media (max-width: 767px) {
+  .study-map-key {
+    top: var(--space-2);
+    left: var(--space-2);
+    padding: 6px var(--space-2);
+  }
+  .map-reset {
+    right: var(--space-2);
+    bottom: var(--space-6);
+  }
+}

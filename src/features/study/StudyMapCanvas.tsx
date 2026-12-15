@@ -4,8 +4,10 @@ import type { FeatureCollection, MultiPolygon, Polygon } from 'geojson';
 import type { GeoJSONSource, Map as LibreMap } from 'maplibre-gl';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import 'maplibre-gl/dist/maplibre-gl.css';
+import './map.css';
 import type { StudySnapshot } from '../../study/studySchema';
 import { useSilviculture } from './Silviculture';
+import { mapPalette, useMapPalette, type MapPalette } from '../../app/themeMode';
 
 maplibre.setWorkerUrl(workerUrl);
 type Geography = Pick<StudySnapshot, 'municipalities'>;
@@ -43,6 +45,21 @@ function points(detections: MapDetection[]): FeatureCollection {
     })),
   };
 }
+
+/** Repaint the map layers when the light/dark theme changes. */
+function paintMap(instance: LibreMap, palette: MapPalette) {
+  const set = (layer: string, property: Parameters<LibreMap['setPaintProperty']>[1], value: string) => {
+    if (instance.getLayer(layer)) instance.setPaintProperty(layer, property, value);
+  };
+  set('background', 'background-color', palette['--map-bg']);
+  set('study-fill', 'fill-color', palette['--map-land']);
+  set('study-lines', 'line-color', palette['--map-line']);
+  set('study-selection', 'line-color', palette['--map-line-selected']);
+  set('study-points', 'circle-color', palette['--map-point']);
+  set('study-points', 'circle-stroke-color', palette['--map-point-ring']);
+  set('study-point-selection', 'circle-stroke-color', palette['--map-line-selected']);
+  set('study-silviculture', 'fill-color', palette['--map-forest']);
+}
 export function StudyMapCanvas({
   snapshot,
   detections,
@@ -61,9 +78,11 @@ export function StudyMapCanvas({
   const [requestedSilviculture, setRequestedSilviculture] = useState(eagerSilviculture);
   const { data: silviculture, error: silvicultureError } = useSilviculture(requestedSilviculture);
   const [silvicultureReady, setSilvicultureReady] = useState(false);
+  const palette = useMapPalette();
   const regionBounds = useRef<maplibre.LngLatBounds | null>(null);
   useEffect(() => {
     if (!container.current) return;
+    const initialPalette = mapPalette();
     let instance: LibreMap;
     try {
       instance = new maplibre.Map({
@@ -75,7 +94,7 @@ export function StudyMapCanvas({
             {
               id: 'background',
               type: 'background',
-              paint: { 'background-color': '#142f32' },
+              paint: { 'background-color': initialPalette['--map-bg'] },
             },
           ],
         },
@@ -115,29 +134,29 @@ export function StudyMapCanvas({
         id: 'study-fill',
         type: 'fill',
         source: 'study-municipalities',
-        paint: { 'fill-color': '#578d7b', 'fill-opacity': 0.42 },
+        paint: { 'fill-color': initialPalette['--map-land'], 'fill-opacity': 0.9 },
       });
       instance.addLayer({
         id: 'study-lines',
         type: 'line',
         source: 'study-municipalities',
-        paint: { 'line-color': '#b1d4bc', 'line-width': 1.4 },
+        paint: { 'line-color': initialPalette['--map-line'], 'line-width': 1.2 },
       });
       instance.addLayer({
         id: 'study-selection',
         type: 'line',
         source: 'study-municipalities',
         filter: ['==', ['get', 'id'], latest.current.selected ?? ''],
-        paint: { 'line-color': '#fff4ba', 'line-width': 4 },
+        paint: { 'line-color': initialPalette['--map-line-selected'], 'line-width': 3 },
       });
       instance.addLayer({
         id: 'study-points',
         type: 'circle',
         source: 'study-detections',
         paint: {
-          'circle-color': '#ff704c',
+          'circle-color': initialPalette['--map-point'],
           'circle-radius': 6,
-          'circle-stroke-color': '#fff3d6',
+          'circle-stroke-color': initialPalette['--map-point-ring'],
           'circle-stroke-width': 1.4,
         },
       });
@@ -149,7 +168,7 @@ export function StudyMapCanvas({
         paint: {
           'circle-radius': 9,
           'circle-color': 'transparent',
-          'circle-stroke-color': '#fff4ba',
+          'circle-stroke-color': initialPalette['--map-line-selected'],
           'circle-stroke-width': 3,
         },
       });
@@ -236,7 +255,7 @@ export function StudyMapCanvas({
           id: 'study-silviculture',
           type: 'fill',
           source: 'study-silviculture',
-          paint: { 'fill-color': '#83b875', 'fill-opacity': 0.65 },
+          paint: { 'fill-color': palette['--map-forest'], 'fill-opacity': 0.55 },
         },
         'study-lines',
       );
@@ -247,12 +266,15 @@ export function StudyMapCanvas({
       showSilviculture ? 'visible' : 'none',
     );
   }, [ready, silviculture, showSilviculture]);
+  useEffect(() => {
+    if (ready && map.current) paintMap(map.current, palette);
+  }, [ready, palette]);
   return (
     <div className="study-map-shell">
       {!ready && !failed && (
-        <div className="map-loading" role="status">
-          Carregando mapa regional…
-        </div>
+        <div className="map-loading" role="status" aria-label="Carregando mapa regional…">
+            <span className="visually-hidden">Carregando mapa regional…</span>
+          </div>
       )}
       <div
         className="study-map"

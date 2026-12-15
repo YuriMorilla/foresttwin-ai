@@ -1,11 +1,11 @@
-import { useEffect, useState, type ReactNode } from 'react';
-import { WorkspaceHeader } from '../../app/WorkspaceHeader';
+import { useEffect, useState } from 'react';
 import { ReferenceMap } from './ReferenceMap';
 import { DURATION, HOUR, START, generateScenario, type Reading } from './scenario';
 import { RULES, STATE_LABELS, evaluateTwin } from './waterState';
 import { TwinChart } from './TwinChart';
 import { InspectionPanel } from './InspectionPanel';
 import './twin.css';
+import { DataBadge } from '../../app/ui/DataBadge';
 
 const title = 'Laboratório do Twin · Simulação';
 const scenario = generateScenario();
@@ -32,7 +32,7 @@ function ReadingValue({ label, reading }: { label: string; reading: Reading | nu
   </div>;
 }
 
-export function TwinWorkspace({ modeSelector }: { modeSelector: ReactNode }) {
+export function TwinWorkspace() {
   const [hour, setHour] = useState(0);
   const [playing, setPlaying] = useState(false);
   const asOf = START + hour * HOUR;
@@ -65,9 +65,9 @@ export function TwinWorkspace({ modeSelector }: { modeSelector: ReactNode }) {
     setHour(value);
   }
   return <main className="twin-workspace">
-    <WorkspaceHeader title="Laboratório · simulação" selector={modeSelector} />
     <div className="twin-body">
       <header>
+        <DataBadge kind="simulated" />
         <h1>{title}</h1>
         <p>Cenário didático de 72 horas com leituras simuladas e vistorias de um talhão fictício.</p>
         <a href="#twin-inspections" onClick={() => {

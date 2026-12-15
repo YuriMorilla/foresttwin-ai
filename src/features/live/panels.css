@@ -1,0 +1,122 @@
+.forecast-caution {
+  padding: 12px;
+  border: 1px solid var(--accent-border);
+  background: var(--surface-muted);
+  border-radius: var(--radius-control);
+  font-size: var(--text-xs);
+  color: var(--accent-text);
+}
+.forecast-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  padding: 15px;
+  margin: 15px 0;
+  background: var(--surface);
+}
+.forecast-probability {
+  display: block;
+  font-size: var(--text-2xl);
+  font-weight: 550;
+  letter-spacing: -1px;
+  color: var(--primary-text);
+  margin-top: 15px;
+}
+.forecast-card p {
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+.forecast-reliability {
+  padding: 15px;
+  background: var(--surface-muted);
+  border: 1px solid var(--accent-border);
+  border-radius: var(--radius-card);
+  margin-top: 22px;
+}
+.forecast-reliability table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-xs);
+}
+.forecast-reliability th,
+.forecast-reliability td {
+  text-align: left;
+  padding: 8px 3px;
+  border-bottom: 1px solid var(--border);
+}
+@media (max-width: 400px) {
+  .live-tabs button {
+    font-size: var(--text-xs);
+    padding-inline: 2px;
+  }
+}
+.source-health {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0 0 14px;
+  font-size: var(--text-xs);
+}
+.source-health > span {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  padding: 7px 11px;
+  background: var(--surface);
+}
+.source-health small {
+  display: block;
+  color: var(--text-muted);
+  padding-left: 12px;
+  font-size: var(--text-xs);
+  margin-top: 3px;
+}
+.source-ok {
+  color: var(--primary-text);
+}
+.source-warn {
+  color: var(--accent-text);
+}
+.source-health i {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.weather-card {
+  border: 1px solid var(--border);
+  padding: 13px;
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  margin: 14px 0;
+}
+.weather-card .panel-heading > span {
+  font-size: var(--text-xs);
+}
+.weather-card > p,
+.weather-time {
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+.weather-readings {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  margin: 16px 0 5px;
+}
+.weather-readings dt {
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+.weather-readings dd {
+  margin: 4px 0 0;
+  font-size: var(--text-lg);
+  font-weight: 550;
+  color: var(--text);
+}
+.weather-fallback {
+  overflow: auto;
+  padding: 20px;
+  background: var(--surface);
+}
+

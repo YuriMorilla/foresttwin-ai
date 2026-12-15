@@ -7,8 +7,12 @@ import { CaseDetail, CaseJournal } from './LocalCasePanel';
 import { DetectionsTab, MonitorOverview, SourcesTab } from './MonitorPanels';
 import { deriveMonitorView, windowLabel } from './monitorView';
 import { useClock, useJournal, useLiveSnapshots, useMonitorFilters, useRegionalGeography } from './useMonitor';
-import '../study/study.css';
+import '../study/map.css';
 import './live.css';
+import './panels.css';
+import { LimitationNotice } from '../../app/ui/LimitationNotice';
+import { SidePanel } from '../../app/ui/SidePanel';
+import { PanelSkeleton } from '../../app/Skeletons';
 
 export function LiveMonitor({
   children,
@@ -81,7 +85,7 @@ export function LiveMonitor({
           interpretar a cobertura.
         </p>
       )}
-      {!hasData && !error && !missing && <p role="status">Consultando dados publicados do INPE…</p>}
+      {!hasData && !error && !missing && <PanelSkeleton label="Consultando dados publicados do INPE…" rows={3} />}
       {!hasData && missing && (
         <div className="live-empty runtime-empty" role="status">
           <h2>Nenhum snapshot do monitor publicado</h2>
@@ -131,19 +135,19 @@ export function LiveMonitor({
                 </p>
               )}
               {!geography && !geographyError && (
-                <p className="live-map-loading" role="status">
-                  Preparando mapa regional…
-                </p>
+                <div className="live-map study-map-shell">
+                  <div className="map-loading" role="status" aria-label="Preparando mapa regional…">
+                    <span className="visually-hidden">Preparando mapa regional…</span>
+                  </div>
+                </div>
               )}
-              <div className="live-map-footer">
-                <strong>Detecção orbital requer verificação em campo.</strong>
-                <span>
-                  Centros de pixels · silvicultura MapBiomas 2025 · ausência de
-                  registro não garante ausência de fogo.
-                </span>
-              </div>
+              <LimitationNotice className="live-map-footer">
+                <strong>Detecção orbital requer verificação em campo.</strong>{' '}
+                Centros de pixels · silvicultura MapBiomas 2025 · ausência de
+                registro não garante ausência de fogo.
+              </LimitationNotice>
             </section>
-            <aside className="live-panel" aria-label="Contexto do monitor">
+            <SidePanel className="live-panel" label="Contexto do monitor" title="Contexto regional" revealKey={selected}>
               <nav className="live-tabs" aria-label="Contexto regional">
                 {([
                   ['forecast', 'Previsão 72h'],
@@ -177,7 +181,7 @@ export function LiveMonitor({
                 {tab === 'weather' && children}
                 {tab === 'sources' && <SourcesTab view={view} snapshot={snapshot} recentSnapshot={recentSnapshot} />}
               </div>
-            </aside>
+            </SidePanel>
           </div>
         </>
       )}
