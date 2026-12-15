@@ -124,3 +124,12 @@ O protocolo formal proposto para 2027 exige congelamento auditável de modelo/po
 O treinamento real foi concluído e o modelo JSON foi reaberto para verificar seu hash canônico. Os bytes do modelo, protocolo e avaliação conferem com o manifesto; a avaliação aponta para o mesmo hash do modelo. A inferência portátil com scaler/coefs exportados foi executada com sucesso.
 
 Os sete testes novos de treinamento cobrem limites de janelas, purga, normalização explícita de unidade temporal pandas, ordem de features, UTC, `log1p`, inferência/scaler JSON, unidade meteorológica, ausência de dados e métricas indefinidas. A suíte de pesquisa executada passou com 141 testes naquele ponto da implementação; novos testes do worker devem ser conferidos no gate final da entrega. Downloads oficiais e ajuste completo não são executados dentro dos testes CI.
+
+## v2 com variáveis de seca (sombra, ADR 0007)
+
+`gfs-reference-72h-v2` acrescenta chuva acumulada (24 h, 72 h, 7 d, 30 d), dias sem chuva (< 1 mm/dia), Índice de Monte Alegre, VPD e extremos de 24 h, calculados por `research/foresttwin_study/drought.py` com horas GFS encerradas antes de `t`. O modelo exportado continua logístico em JSON. Resultado no teste 2025 (já examinado): **nenhum conjunto supera calendário + município**; tabela completa e critério na ADR 0007.
+
+- Treino: `pnpm research:forecast-v2` (`foresttwin_study.forecast_v2`). Brutos em `research/data/forecast-gfs-v2/`.
+- Artefatos: `public/forecast/v2/{model,evaluation,protocol,manifest}.json`; bundle imutável em `research/data/builds/forecast/<sha>/`.
+- Avaliação extra em `evaluation.json`: `budget_top_k_per_day` (k = 1, 2), `daily_municipality` (máxima do dia contra detecção em (fim do dia, +72 h]), `prevalence_by_split` (prevalência e ECE), `comparison_models.hist_gradient_boosting`. Rótulos horários se sobrepõem em até 71 h e os diários em 2 dias; o N efetivo é bem menor que o número de linhas.
+- Ao vivo: `pnpm monitor:forecast` roda a v2 em sombra depois da v1 (`--no-shadow` desliga; `python -m foresttwin_study.forecast_shadow` roda sozinho). Coorte própria em `research/data/live/forecast-v2-shadow.sqlite3`, histórico GFS em `research/data/forecast-v2-live/`, snapshot em `public/runtime/forecast-v2-shadow.json`. A v1 continua sendo a previsão exibida.

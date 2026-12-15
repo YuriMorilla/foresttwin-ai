@@ -58,3 +58,16 @@ it('rejects an evaluation that claims operational validation', async () => {
   render(<ForecastV2Study />);
   expect((await screen.findByRole('alert')).textContent).toBe('Avaliação da v2 indisponível.');
 });
+
+it('accepts the published v2 evaluation and its conclusion matches the verdicts', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const { v2EvaluationSchema } = await import('../../../src/features/live/ForecastV2Study');
+  const published = v2EvaluationSchema.parse(
+    JSON.parse(await readFile('public/forecast/v2/evaluation.json', 'utf8')),
+  );
+  const winners = Object.entries(published.conclusion.verdicts)
+    .filter(([, value]) => value.verdict === 'beats_calendar')
+    .map(([name]) => name);
+  expect(published.conclusion.beats_calendar).toEqual(winners);
+  if (winners.length === 0) expect(published.conclusion.text).toMatch(/^Nenhum conjunto/);
+});

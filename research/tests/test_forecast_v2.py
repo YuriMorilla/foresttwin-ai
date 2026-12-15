@@ -165,3 +165,26 @@ def test_numpy_scalars_are_valid_inputs_and_booleans_are_not():
     row = live_features(series(), pd.Timestamp('2023-07-20T12:00Z'), CODES[0], np.int64(2))
     assert row['recent_detections_log1p'] == pytest.approx(math.log1p(2))
     assert live_features(series(), pd.Timestamp('2023-07-20T12:00Z'), CODES[0], True)['recent_detections_log1p'] is None
+
+
+def test_published_v2_artifacts_are_shadow_and_match_their_manifest():
+    import hashlib
+    import json
+    from pathlib import Path
+
+    from foresttwin_study.forecast_live import digest
+
+    root = Path(__file__).resolve().parents[2] / 'public/forecast/v2'
+    manifest = json.loads((root / 'manifest.json').read_text(encoding='utf8'))
+    for name, entry in manifest['artifacts'].items():
+        assert hashlib.sha256((root / name).read_bytes()).hexdigest() == entry['sha256']
+    model = json.loads((root / 'model.json').read_text(encoding='utf8'))
+    assert model['operational_role'] == 'shadow' and model['operationally_validated'] is False
+    assert digest({k: v for k, v in model.items() if k != 'sha256'}) == model['sha256'] == manifest['model_sha256']
+    assert model['feature_names'] == FEATURE_SETS['full']
+    evaluation = json.loads((root / 'evaluation.json').read_text(encoding='utf8'))
+    assert evaluation['conclusion']['test_already_examined'] is True
+    assert model['beats_calendar_on_test'] == bool(evaluation['conclusion']['beats_calendar'])
+    # v1 stays primary and untouched.
+    v1 = json.loads((root.parent / 'model.json').read_text(encoding='utf8'))
+    assert v1['model_version'] == 'gfs-reference-72h-v1'
