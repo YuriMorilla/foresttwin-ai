@@ -1,10 +1,18 @@
 import { lazy, Suspense } from 'react';
 import type { StudyMapProps } from './StudyMapCanvas';
 
-// MapLibre (~800 kB) is loaded on demand so it never sits in an initial chunk.
-const StudyMapCanvas = lazy(() =>
-  import('./StudyMapCanvas').then(({ StudyMapCanvas }) => ({ default: StudyMapCanvas })),
-);
+// MapLibre (~1 MB) stays out of the render-blocking initial chunks. The fetch
+// starts when this module is evaluated, in parallel with the first render, so
+// the map does not wait for a render → request → MapLibre → worker waterfall.
+const loadCanvas = () => import('./StudyMapCanvas');
+let early: ReturnType<typeof loadCanvas> | null = loadCanvas();
+early.catch(() => undefined); // a failed early fetch is retried below, not reported twice
+const StudyMapCanvas = lazy(async () => {
+  const pending = early ?? loadCanvas();
+  early = null;
+  const module = await pending.catch(() => loadCanvas());
+  return { default: module.StudyMapCanvas };
+});
 
 export function StudyMap(props: StudyMapProps) {
   return (
