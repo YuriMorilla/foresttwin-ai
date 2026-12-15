@@ -37,7 +37,7 @@ test('24h/7d/30d share map, list and CSV selection; empty state opens a historic
   await expect(map).toHaveAttribute('data-detection-count', '0');
   await page.getByRole('button', { name: 'Ver uma detecção no histórico' }).click();
   await expect(page).toHaveURL(/view=map&period=2025&detection=/);
-  await expect(period('2025')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByLabel('Ano')).toHaveValue('2025');
   await expect(page.getByText('Exemplo histórico real · detecção orbital INPE de 2025 · não incluída no monitor recente.')).toBeVisible();
   await expect(page.getByText('Detecção orbital não confirmada')).toBeVisible();
   expect(recent.detections[0].id).not.toBe(history.detections[0].id);

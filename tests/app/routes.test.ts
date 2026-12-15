@@ -31,3 +31,11 @@ it('opens the printable report with its area and period', () => {
   expect(routeSearch('?view=report&area=5008305&from=2025-08-01&to=2025-08-31&x=1', { area: 'report' }))
     .toBe('?view=report&area=5008305&from=2025-08-01&to=2025-08-31');
 });
+
+it('reads every published year, with 2026 as the year so far', () => {
+  for (const year of ['2021', '2022', '2023', '2024', '2025', '2026'] as const) {
+    expect(parseRoute(`?view=map&period=${year}`)).toEqual({ area: 'map', period: year, legacy: false });
+  }
+  expect(parseRoute('?view=map&period=2020')).toMatchObject({ period: '2025' });
+  expect(routeSearch('?detection=abc&example=historical', { area: 'map', period: '2024' })).toBe('?view=map&period=2024');
+});

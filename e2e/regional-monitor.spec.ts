@@ -79,7 +79,7 @@ test('regional monitor loads public sources and history keeps silviculture contr
     fullPage: true,
   });
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.getByRole('button', { name: '2025', exact: true }).click();
+  await page.getByLabel('Ano').selectOption('2025');
   // Layers stay as chosen across periods: plantations were on in the recent view.
   const silviculture = page.getByRole('checkbox', { name: 'Plantios' });
   await expect(silviculture).toBeChecked();

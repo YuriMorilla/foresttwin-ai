@@ -1,5 +1,5 @@
 import { ToggleButton, ToggleButtonGroup } from '@mui/material';
-import { PERIODS, type Period } from '../../app/routes';
+import { isYear, PERIODS, type Period } from '../../app/routes';
 import type { MapLayers } from '../study/mapLayers';
 
 const LAYERS: { id: keyof MapLayers; label: string }[] = [
@@ -25,14 +25,27 @@ export function MapToolbar({ period, layers, weatherNote, unavailable = [], onPe
         <ToggleButtonGroup
           size="small"
           exclusive
-          value={period}
+          value={isYear(period) ? null : period}
           aria-labelledby="map-period-label"
           onChange={(_, value: Period | null) => value && onPeriod(value)}
         >
-          {PERIODS.map(({ id, label }) => (
+          {PERIODS.filter(({ id }) => !isYear(id)).map(({ id, label }) => (
             <ToggleButton key={id} value={id}>{label}</ToggleButton>
           ))}
         </ToggleButtonGroup>
+        <label className={`map-year${isYear(period) ? ' is-active' : ''}`}>
+          <span className="visually-hidden">Ano</span>
+          <select
+            aria-label="Ano"
+            value={isYear(period) ? period : ''}
+            onChange={(event) => event.target.value && onPeriod(event.target.value as Period)}
+          >
+            {!isYear(period) && <option value="">Ano…</option>}
+            {PERIODS.filter(({ id }) => isYear(id)).map(({ id, label }) => (
+              <option key={id} value={id}>{label}</option>
+            ))}
+          </select>
+        </label>
       </div>
       <div className="map-toolbar-group">
         <span className="map-toolbar-label" id="map-layers-label">Camadas</span>

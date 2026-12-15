@@ -1,6 +1,23 @@
-import type { StudySnapshot } from '../../study/studySchema';
+/** What the history screen needs from either the 2025 study snapshot or a yearly slice. */
+export type HistoryDetection = {
+  id: string;
+  source_id: string;
+  observed_at: string;
+  available_at: string;
+  latitude: number;
+  longitude: number;
+  municipality_code: string;
+  source_municipality: string;
+  source_disagreement: boolean;
+  on_boundary: boolean;
+};
+export type HistorySource = { id: string; url: string; sha256: string; attribution: string; kind?: string; retrieved_at?: string };
+export type HistoryView = {
+  municipalities: { code: string; name: string; source_id: string }[];
+  sources: HistorySource[];
+};
 
-export function monthlyCounts(detections: StudySnapshot['detections']) {
+export function monthlyCounts(detections: Pick<HistoryDetection, 'observed_at'>[]) {
   return Array.from({ length: 12 }, (_, index) => ({
     month: index + 1,
     label: [
@@ -24,8 +41,8 @@ export function monthlyCounts(detections: StudySnapshot['detections']) {
 }
 
 export function studyCsv(
-  snapshot: StudySnapshot,
-  detections: StudySnapshot['detections'],
+  snapshot: HistoryView,
+  detections: HistoryDetection[],
 ) {
   function cell(value: string | number) {
     const text = String(value);
