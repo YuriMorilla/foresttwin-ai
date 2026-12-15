@@ -9,10 +9,10 @@ import pandas as pd
 import pytest
 from shapely.geometry import box
 
+from foresttwin_study.cli import _publish_directory, _quality_rows, build
 from foresttwin_study.contracts import Detection, RawAsset
 from foresttwin_study.evaluation import EvaluationReport
 from foresttwin_study.export import export_evaluation, export_study_snapshot, json_bytes
-from foresttwin_study.cli import build, _publish_directory, _quality_rows
 
 
 @pytest.fixture
@@ -21,18 +21,42 @@ def inputs(tmp_path):
     for key, host in [('inpe-ref-2025', 'dataserver-coids.inpe.br'), ('ibge-ms-2023', 'geoftp.ibge.gov.br')]:
         path = tmp_path / f'{key}.zip'
         path.write_bytes(key.encode())
-        assets.append(RawAsset(key, hashlib.sha256(path.read_bytes()).hexdigest(), path,
-                               datetime(2026, 10, 15, tzinfo=timezone.utc), f'https://{host}/{key}.zip', {}))
-    frame = gpd.GeoDataFrame({'CD_MUN': ['5008305', '5000203'], 'NM_MUN': ['Três Lagoas', 'Água Clara'],
-                              'geometry_version': '2023', 'area_m2': [1e10, 1e10]},
-                             geometry=[box(-52, -21, -51, -20), box(-51, -21, -50, -20)], crs=4674)
+        assets.append(
+            RawAsset(
+                key,
+                hashlib.sha256(path.read_bytes()).hexdigest(),
+                path,
+                datetime(2026, 10, 15, tzinfo=timezone.utc),
+                f'https://{host}/{key}.zip',
+                {},
+            )
+        )
+    frame = gpd.GeoDataFrame(
+        {
+            'CD_MUN': ['5008305', '5000203'],
+            'NM_MUN': ['Três Lagoas', 'Água Clara'],
+            'geometry_version': '2023',
+            'area_m2': [1e10, 1e10],
+        },
+        geometry=[box(-52, -21, -51, -20), box(-51, -21, -50, -20)],
+        crs=4674,
+    )
     frame.attrs = {'asset_sha256': assets[1].sha256, 'source_crs': 'EPSG:4674', 'area_crs': 'EPSG:6933'}
-    detections = [Detection('inside', datetime(2025, 2, 1, tzinfo=timezone.utc), -20.5, -51.5,
-                            'Wrong source name', 2025, assets[0].sha256),
-                  Detection('other', datetime(2025, 3, 1, tzinfo=timezone.utc), -20.5, -50.5,
-                            'Água Clara', 2025, assets[0].sha256),
-                  Detection('unmatched', datetime(2025, 4, 1, tzinfo=timezone.utc), -10, -40,
-                            'Outside', 2025, assets[0].sha256)]
+    detections = [
+        Detection(
+            'inside',
+            datetime(2025, 2, 1, tzinfo=timezone.utc),
+            -20.5,
+            -51.5,
+            'Wrong source name',
+            2025,
+            assets[0].sha256,
+        ),
+        Detection(
+            'other', datetime(2025, 3, 1, tzinfo=timezone.utc), -20.5, -50.5, 'Água Clara', 2025, assets[0].sha256
+        ),
+        Detection('unmatched', datetime(2025, 4, 1, tzinfo=timezone.utc), -10, -40, 'Outside', 2025, assets[0].sha256),
+    ]
     return detections, frame, {'5008305'}, assets
 
 
@@ -89,16 +113,42 @@ def test_export_is_deterministic_for_same_inputs(inputs, tmp_path):
 
 @pytest.mark.parametrize('missing', [None, float('nan'), pd.NA])
 def test_quality_records_serialize_missing_codes_as_null_without_dropping_rows(missing):
-    rows = pd.DataFrame([
-        {'id': 'unmatched', 'asset_sha256': 'a' * 64, 'municipality_code': missing,
-         'source_municipality': 'Outside', 'source_disagreement': False, 'on_boundary': False},
-        {'id': 'disagreement', 'asset_sha256': 'a' * 64, 'municipality_code': '5000203',
-         'source_municipality': 'Other name', 'source_disagreement': True, 'on_boundary': False},
-        {'id': 'boundary', 'asset_sha256': 'a' * 64, 'municipality_code': '5008305',
-         'source_municipality': 'Três Lagoas', 'source_disagreement': False, 'on_boundary': True},
-        {'id': 'clean', 'asset_sha256': 'a' * 64, 'municipality_code': '5008305',
-         'source_municipality': 'Três Lagoas', 'source_disagreement': False, 'on_boundary': False},
-    ])
+    rows = pd.DataFrame(
+        [
+            {
+                'id': 'unmatched',
+                'asset_sha256': 'a' * 64,
+                'municipality_code': missing,
+                'source_municipality': 'Outside',
+                'source_disagreement': False,
+                'on_boundary': False,
+            },
+            {
+                'id': 'disagreement',
+                'asset_sha256': 'a' * 64,
+                'municipality_code': '5000203',
+                'source_municipality': 'Other name',
+                'source_disagreement': True,
+                'on_boundary': False,
+            },
+            {
+                'id': 'boundary',
+                'asset_sha256': 'a' * 64,
+                'municipality_code': '5008305',
+                'source_municipality': 'Três Lagoas',
+                'source_disagreement': False,
+                'on_boundary': True,
+            },
+            {
+                'id': 'clean',
+                'asset_sha256': 'a' * 64,
+                'municipality_code': '5008305',
+                'source_municipality': 'Três Lagoas',
+                'source_disagreement': False,
+                'on_boundary': False,
+            },
+        ]
+    )
     payload = json_bytes(_quality_rows(rows))
     records = json.loads(payload)
     assert [row['id'] for row in records] == ['boundary', 'disagreement', 'unmatched']
@@ -121,25 +171,38 @@ def test_build_preserves_unmatched_and_cross_version_null_codes_offline(tmp_path
             year = int(spec.key[-4:])
             points = [('training', -48.75, 'Other')]
             if year == 2025:
-                points += [('inside', -51.5, 'Três Lagoas'), ('lost', -48.25, 'Other'),
-                           ('gained', -49.25, 'Other'), ('unmatched', -40, 'Outside')]
+                points += [
+                    ('inside', -51.5, 'Três Lagoas'),
+                    ('lost', -48.25, 'Other'),
+                    ('gained', -49.25, 'Other'),
+                    ('unmatched', -40, 'Outside'),
+                ]
             text = 'id_bdq,foco_id,lat,lon,data_pas,pais,estado,municipio,bioma\n'
-            text += ''.join(f'{index},{name}-{year},-20.5,{lon},{year}-02-01T12:00:00Z,BR,MS,{municipality},Cerrado\n'
-                            for index, (name, lon, municipality) in enumerate(points))
+            text += ''.join(
+                f'{index},{name}-{year},-20.5,{lon},{year}-02-01T12:00:00Z,BR,MS,{municipality},Cerrado\n'
+                for index, (name, lon, municipality) in enumerate(points)
+            )
             with zipfile.ZipFile(path, 'w') as archive:
                 archive.writestr('detections.csv', text)
         else:
             other = box(-49, -21, -48, -20) if spec.key.endswith('2019') else box(-49.5, -21, -48.5, -20)
-            frame = gpd.GeoDataFrame({'CD_MUN': ['5008305', '5000203'],
-                                      'NM_MUN': ['Três Lagoas', 'Other']},
-                                     geometry=[box(-52, -21, -51, -20), other], crs=4674)
+            frame = gpd.GeoDataFrame(
+                {'CD_MUN': ['5008305', '5000203'], 'NM_MUN': ['Três Lagoas', 'Other']},
+                geometry=[box(-52, -21, -51, -20), other],
+                crs=4674,
+            )
             frame.to_file(directory / 'municipalities.shp', encoding='UTF-8')
             with zipfile.ZipFile(path, 'w') as archive:
                 for member in sorted(directory.glob('municipalities.*')):
                     archive.write(member, member.name)
-        assets[spec.key] = RawAsset(spec.key, hashlib.sha256(path.read_bytes()).hexdigest(), path,
-                                    datetime(2026, 10, 15, tzinfo=timezone.utc), spec.url,
-                                    {'last-modified': 'Wed, 20 May 2020 13:01:00 GMT'})
+        assets[spec.key] = RawAsset(
+            spec.key,
+            hashlib.sha256(path.read_bytes()).hexdigest(),
+            path,
+            datetime(2026, 10, 15, tzinfo=timezone.utc),
+            spec.url,
+            {'last-modified': 'Wed, 20 May 2020 13:01:00 GMT'},
+        )
         return assets[spec.key]
 
     result = build(tmp_path, fetcher=fetch)
@@ -148,15 +211,28 @@ def test_build_preserves_unmatched_and_cross_version_null_codes_offline(tmp_path
     version = tmp_path / 'research/data/builds' / result['build_id']
     model_quality = json.loads((version / 'assignment-2019-quality.json').read_bytes())
     assert [(row['id'], row['municipality_code']) for row in model_quality] == [
-        ('gained-2025', None), ('unmatched-2025', None)]
+        ('gained-2025', None),
+        ('unmatched-2025', None),
+    ]
     assert [(row['id'], row['municipality_code']) for row in snapshot['audits']['map_quality_records']] == [
-        ('lost-2025', None), ('unmatched-2025', None)]
+        ('lost-2025', None),
+        ('unmatched-2025', None),
+    ]
     assert snapshot['audits']['cross_version']['changed_count'] == 2
     assert snapshot['audits']['cross_version']['changes'] == [
-        {'id': 'gained-2025', 'asset_sha256': assets['inpe-ref-2025'].sha256,
-         'municipality_code_2019': None, 'municipality_code_2023': '5000203'},
-        {'id': 'lost-2025', 'asset_sha256': assets['inpe-ref-2025'].sha256,
-         'municipality_code_2019': '5000203', 'municipality_code_2023': None}]
+        {
+            'id': 'gained-2025',
+            'asset_sha256': assets['inpe-ref-2025'].sha256,
+            'municipality_code_2019': None,
+            'municipality_code_2023': '5000203',
+        },
+        {
+            'id': 'lost-2025',
+            'asset_sha256': assets['inpe-ref-2025'].sha256,
+            'municipality_code_2019': '5000203',
+            'municipality_code_2023': None,
+        },
+    ]
     assert snapshot['audits']['map_assignment']['unmatched_rows'] == 2
     assert snapshot['audits']['model_assignment_2019']['unmatched_rows'] == 2
     assert [row['id'] for row in snapshot['detections']] == ['inside-2025']
@@ -173,8 +249,10 @@ def test_source_change_creates_new_manifest_version(inputs, tmp_path):
     path = tmp_path / 'new.zip'
     path.write_bytes(b'new official source version')
     changed = replace(assets[0], sha256=hashlib.sha256(path.read_bytes()).hexdigest(), path=path)
-    second = snapshot(([replace(item, asset_sha256=changed.sha256) for item in detections], frame, region,
-                       [changed, assets[1]]), tmp_path)
+    second = snapshot(
+        ([replace(item, asset_sha256=changed.sha256) for item in detections], frame, region, [changed, assets[1]]),
+        tmp_path,
+    )
     assert first['artifact_version'] != second['artifact_version']
     assert first['source_manifest_sha256'] != second['source_manifest_sha256']
     assert assets[0].path.read_bytes() == b'inpe-ref-2025'
@@ -193,8 +271,14 @@ def test_missing_download_or_bad_schema_stops_build(tmp_path, failure):
         path = tmp_path / f'{spec.key}.zip'
         with zipfile.ZipFile(path, 'w') as archive:
             archive.writestr('invalid.csv', 'unexpected,columns\n1,2\n')
-        return RawAsset(spec.key, hashlib.sha256(path.read_bytes()).hexdigest(), path,
-                        datetime(2026, 10, 15, tzinfo=timezone.utc), spec.url, {})
+        return RawAsset(
+            spec.key,
+            hashlib.sha256(path.read_bytes()).hexdigest(),
+            path,
+            datetime(2026, 10, 15, tzinfo=timezone.utc),
+            spec.url,
+            {},
+        )
 
     with pytest.raises((OSError, ValueError)):
         build(tmp_path, fetcher=fetch)
@@ -207,8 +291,10 @@ def test_snapshot_rejects_mixed_source_versions_and_wrong_year(inputs, tmp_path)
     with pytest.raises(ValueError, match='hash|version|source'):
         snapshot(([replace(detections[0], asset_sha256='b' * 64)], frame, region, assets), tmp_path)
     with pytest.raises(ValueError, match='year'):
-        snapshot(([replace(detections[0], observed_at=datetime(2024, 1, 1, tzinfo=timezone.utc))],
-                  frame, region, assets), tmp_path)
+        snapshot(
+            ([replace(detections[0], observed_at=datetime(2024, 1, 1, tzinfo=timezone.utc))], frame, region, assets),
+            tmp_path,
+        )
 
 
 def test_snapshot_filters_and_validates_year_in_utc(inputs, tmp_path):
@@ -220,16 +306,38 @@ def test_snapshot_filters_and_validates_year_in_utc(inputs, tmp_path):
 
 def report():
     def metric(ap, brier):
-        return {'status': 'evaluated', 'sample_count': 10, 'positive_count': 2, 'prevalence': .2,
-                'pr_auc': ap, 'brier': brier, 'budget': {'precision': None, 'recall': 0}}
+        return {
+            'status': 'evaluated',
+            'sample_count': 10,
+            'positive_count': 2,
+            'prevalence': 0.2,
+            'pr_auc': ap,
+            'brier': brier,
+            'budget': {'precision': None, 'recall': 0},
+        }
+
     return EvaluationReport(
-        {'quality': {'data_origin': 'external', 'field_validated': False, 'historical_replay': False,
-                     'threshold_operational': False, 'limitations': ['Overlapping orbital labels.']},
-         'source_hashes': {'inpe-ref-2025': 'a' * 64}, 'report_version': 'inpe-ms-evaluation-v1'},
-        {}, {}, {},
-        {'temporal_test': {'model': metric(.3, .1), 'baseline': metric(.2, .12)},
-         'spatial_test': {'model': metric(.1, .2), 'baseline': metric(.2, .15)}},
-        [{'kind': 'prediction', 'as_of': '2025-01-01T00:00:00Z'}], {})
+        {
+            'quality': {
+                'data_origin': 'external',
+                'field_validated': False,
+                'historical_replay': False,
+                'threshold_operational': False,
+                'limitations': ['Overlapping orbital labels.'],
+            },
+            'source_hashes': {'inpe-ref-2025': 'a' * 64},
+            'report_version': 'inpe-ms-evaluation-v1',
+        },
+        {},
+        {},
+        {},
+        {
+            'temporal_test': {'model': metric(0.3, 0.1), 'baseline': metric(0.2, 0.12)},
+            'spatial_test': {'model': metric(0.1, 0.2), 'baseline': metric(0.2, 0.15)},
+        },
+        [{'kind': 'prediction', 'as_of': '2025-01-01T00:00:00Z'}],
+        {},
+    )
 
 
 def test_evaluation_preserves_bad_results_nulls_without_browser_prediction_rows(tmp_path):
@@ -264,7 +372,7 @@ def test_evaluation_rejects_invalid_aggregate_metrics(tmp_path, mutation):
     elif mutation == 'count':
         metric['positive_count'] = 11
     else:
-        metric['prevalence'] = .9
+        metric['prevalence'] = 0.9
     with pytest.raises(ValueError, match='metric|count|prevalence'):
         export_evaluation(original, tmp_path / 'evaluation.json')
 
@@ -277,6 +385,7 @@ def test_publication_error_restores_whole_previous_bundle(tmp_path, monkeypatch)
         (destination / name).write_text('old')
         (stage / name).write_text('new')
     import foresttwin_study.cli as cli
+
     real_replace = cli.os.replace
 
     def fail_install(source, target):
@@ -288,4 +397,7 @@ def test_publication_error_restores_whole_previous_bundle(tmp_path, monkeypatch)
     with pytest.raises(OSError, match='publication error'):
         _publish_directory(stage, destination)
     assert {item.name: item.read_text() for item in destination.iterdir()} == {
-        'ms-2025.json': 'old', 'evaluation-2025.json': 'old', 'manifest.json': 'old'}
+        'ms-2025.json': 'old',
+        'evaluation-2025.json': 'old',
+        'manifest.json': 'old',
+    }

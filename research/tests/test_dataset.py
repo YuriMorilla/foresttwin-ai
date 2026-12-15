@@ -1,4 +1,5 @@
 """Temporal boundaries and partition controls for the municipal orbital target."""
+
 from datetime import datetime
 
 import geopandas as gpd
@@ -12,28 +13,46 @@ from foresttwin_study.geography import assign_detections
 
 
 def municipalities():
-    frame = gpd.GeoDataFrame({
-        'CD_MUN': ['5000001', '5000002', '5000003', '5000004'],
-        'NM_MUN': ['A', 'B', 'C', 'D'], 'geometry_version': '2019',
-    }, geometry=[box(-52 + offset, -21, -51 + offset, -20) for offset in range(4)], crs=4674)
+    frame = gpd.GeoDataFrame(
+        {
+            'CD_MUN': ['5000001', '5000002', '5000003', '5000004'],
+            'NM_MUN': ['A', 'B', 'C', 'D'],
+            'geometry_version': '2019',
+        },
+        geometry=[box(-52 + offset, -21, -51 + offset, -20) for offset in range(4)],
+        crs=4674,
+    )
     frame['area_m2'] = frame.to_crs(6933).area
     frame.attrs['http_metadata'] = {'last-modified': 'Wed, 20 May 2020 13:01:00 GMT'}
     return frame
 
 
 def assignments(events=()):
-    detections = [Detection(str(i), datetime.fromisoformat(time), -20.5, -51.5 + offset,
-                            'ABCD'[offset], datetime.fromisoformat(time).year, 'a' * 64)
-                  for i, (offset, time) in enumerate(events)]
+    detections = [
+        Detection(
+            str(i),
+            datetime.fromisoformat(time),
+            -20.5,
+            -51.5 + offset,
+            'ABCD'[offset],
+            datetime.fromisoformat(time).year,
+            'a' * 64,
+        )
+        for i, (offset, time) in enumerate(events)
+    ]
     return assign_detections(detections, municipalities())[0]
 
 
 def test_label_uses_open_start_closed_72h_end():
     # A detection exactly at t is excluded; one exactly at t+72h is included.
-    data = assignments([(0, '2021-01-01T00:00:00+00:00'),
-                        (1, '2021-01-04T00:00:00+00:00'),
-                        (2, '2021-01-04T00:00:00.000001+00:00'),
-                        (3, '2021-01-01T00:00:00.000001+00:00')])
+    data = assignments(
+        [
+            (0, '2021-01-01T00:00:00+00:00'),
+            (1, '2021-01-04T00:00:00+00:00'),
+            (2, '2021-01-04T00:00:00.000001+00:00'),
+            (3, '2021-01-01T00:00:00.000001+00:00'),
+        ]
+    )
     panel = build_panel(data, municipalities(), [2021], set())
     first_day = panel.loc[panel.as_of == pd.Timestamp('2021-01-01', tz='UTC')]
     assert first_day.sort_values('municipality_code').label_fire_detection_72h.tolist() == [0, 1, 0, 1]
@@ -54,7 +73,10 @@ def test_excludes_final_72h_without_label_coverage():
 def test_region_never_enters_train_or_validation():
     panel = build_panel(assignments(), municipalities(), [2021, 2022, 2023, 2025], {'5000004'})
     assert set(panel.loc[panel.split.isin(['train', 'validation']), 'municipality_code']) == {
-        '5000001', '5000002', '5000003'}
+        '5000001',
+        '5000002',
+        '5000003',
+    }
     assert set(panel.loc[panel.split == 'spatial_test', 'municipality_code']) == {'5000004'}
     assert len(panel.loc[panel.split == 'spatial_test']) == 362
     leaked = panel.copy()
@@ -64,8 +86,9 @@ def test_region_never_enters_train_or_validation():
 
 
 def test_2024_never_fits_and_2025_only_tests():
-    panel = build_panel(assignments([(0, '2024-01-02T00:00:00+00:00')]), municipalities(),
-                        [2021, 2022, 2023, 2024, 2025], {'5000004'})
+    panel = build_panel(
+        assignments([(0, '2024-01-02T00:00:00+00:00')]), municipalities(), [2021, 2022, 2023, 2024, 2025], {'5000004'}
+    )
     assert set(panel.as_of.dt.year) == {2021, 2022, 2023, 2025}
     assert set(panel.loc[panel.as_of.dt.year.isin([2021, 2022]), 'split']) == {'train'}
     assert set(panel.loc[panel.as_of.dt.year == 2023, 'split']) == {'validation'}
@@ -84,11 +107,21 @@ def test_features_have_no_detection_or_future_columns():
     changed['observed_at'] = pd.to_datetime(['2021-07-04'], utc=True)
     changed['future_weather'] = 999
     other = build_panel(changed, municipalities(), [2021], set())
-    pd.testing.assert_frame_equal(panel.drop(columns='label_fire_detection_72h'),
-                                  other.drop(columns='label_fire_detection_72h'))
+    pd.testing.assert_frame_equal(
+        panel.drop(columns='label_fire_detection_72h'), other.drop(columns='label_fire_detection_72h')
+    )
     assert set(panel.columns) == {
-        'municipality_code', 'as_of', 'label_fire_detection_72h', 'split',
-        'month', 'day_of_year', 'day_of_week', 'area_m2', 'centroid_longitude', 'centroid_latitude'}
+        'municipality_code',
+        'as_of',
+        'label_fire_detection_72h',
+        'split',
+        'month',
+        'day_of_year',
+        'day_of_week',
+        'area_m2',
+        'centroid_longitude',
+        'centroid_latitude',
+    }
     assert 11_000_000_000 < panel.area_m2.iloc[0] < 12_000_000_000
     assert -52 < panel.centroid_longitude.iloc[0] < -51
     assert -21 < panel.centroid_latitude.iloc[0] < -20
@@ -98,8 +131,9 @@ def test_features_have_no_detection_or_future_columns():
         validate_partitions(injected, set())
 
 
-@pytest.mark.parametrize('invalid', ['geometry_version', 'assignment_version', 'naive_time',
-                                    'source_year', 'unknown_code', 'late_geometry'])
+@pytest.mark.parametrize(
+    'invalid', ['geometry_version', 'assignment_version', 'naive_time', 'source_year', 'unknown_code', 'late_geometry']
+)
 def test_rejects_incompatible_or_unavailable_inputs(invalid):
     geometry = municipalities()
     data = assignments([(0, '2021-01-01T00:00:00+00:00')])
@@ -146,8 +180,7 @@ def test_unmatched_detections_are_counted_without_municipal_labels():
 
 def test_rejects_mixed_annual_revisions_including_corrected_detection():
     # A revised archive moves the same observation to another unit and date.
-    data = assignments([(0, '2021-01-02T00:00:00+00:00'),
-                        (1, '2021-07-02T00:00:00+00:00')])
+    data = assignments([(0, '2021-01-02T00:00:00+00:00'), (1, '2021-07-02T00:00:00+00:00')])
     data['id'] = 'same-corrected-focus'
     data.loc[1, 'asset_sha256'] = 'b' * 64
     with pytest.raises(ValueError, match='one.*hash.*year|annual.*version'):
@@ -166,11 +199,18 @@ def test_requires_source_hash_for_each_observation(invalid):
 
 
 def test_distinct_archive_hashes_across_years_preserve_both_years_labels():
-    data = assignments([(0, '2021-01-02T00:00:00+00:00'),
-                        (1, '2022-01-02T00:00:00+00:00')])
+    data = assignments([(0, '2021-01-02T00:00:00+00:00'), (1, '2022-01-02T00:00:00+00:00')])
     data.loc[1, 'asset_sha256'] = 'b' * 64
     panel = build_panel(data, municipalities(), [2021, 2022], set())
     jan_first = panel.loc[panel.as_of.dt.strftime('%m-%d') == '01-01']
     assert jan_first.sort_values(['as_of', 'municipality_code']).label_fire_detection_72h.tolist() == [
-        1, 0, 0, 0, 0, 1, 0, 0]
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+    ]
     assert panel.attrs['label_source_hashes'] == ['a' * 64, 'b' * 64]

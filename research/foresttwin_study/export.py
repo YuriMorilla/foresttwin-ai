@@ -1,31 +1,35 @@
 """Reduced, versioned public artifacts; raw observations stay in the research store."""
+
+import json
+import math
+import os
+import re
+import tempfile
 from collections.abc import Sequence
 from dataclasses import asdict
 from datetime import datetime, timezone
 from hashlib import sha256
-import json
-import math
-import os
 from pathlib import Path
-import re
-import tempfile
 
 import geopandas as gpd
 from shapely.geometry import mapping
 
 from .contracts import Detection, RawAsset
 from .evaluation import EvaluationReport
-from .geography import assign_detections, to_wgs84, _version
+from .geography import _version, assign_detections, to_wgs84
 from .sources import _validate_url
 
 SCHEMA_VERSION = '1.0'
-PIXEL_CAVEAT = ('A coordenada representa o centro do pixel do satélite e pode não coincidir '
-                'com a localização do fogo. Detecção orbital não confirma incêndio, área queimada ou dano.')
+PIXEL_CAVEAT = (
+    'A coordenada representa o centro do pixel do satélite e pode não coincidir '
+    'com a localização do fogo. Detecção orbital não confirma incêndio, área queimada ou dano.'
+)
 
 
 def json_bytes(content: object) -> bytes:
-    return (json.dumps(content, ensure_ascii=False, sort_keys=True, separators=(',', ':'),
-                       allow_nan=False) + '\n').encode('utf-8')
+    return (
+        json.dumps(content, ensure_ascii=False, sort_keys=True, separators=(',', ':'), allow_nan=False) + '\n'
+    ).encode('utf-8')
 
 
 def content_hash(content: object) -> str:
@@ -65,15 +69,27 @@ def source_entries(assets: Sequence[RawAsset]) -> list[dict]:
             raise ValueError('Invalid raw source hash')
         if sha256(asset.path.read_bytes()).hexdigest() != asset.sha256:
             raise ValueError('Raw source hash mismatch')
-        rows.append({'id': asset.key, 'sha256': asset.sha256, 'url': asset.source_url,
-                     'retrieved_at': _utc(asset.retrieved_at), 'http_metadata': dict(asset.http_metadata),
-                     'attribution': 'INPE Programa Queimadas' if asset.key.startswith('inpe-') else 'IBGE',
-                     'license': 'Public official source; retain provider attribution and verify reuse terms'})
+        rows.append(
+            {
+                'id': asset.key,
+                'sha256': asset.sha256,
+                'url': asset.source_url,
+                'retrieved_at': _utc(asset.retrieved_at),
+                'http_metadata': dict(asset.http_metadata),
+                'attribution': 'INPE Programa Queimadas' if asset.key.startswith('inpe-') else 'IBGE',
+                'license': 'Public official source; retain provider attribution and verify reuse terms',
+            }
+        )
     return rows
 
 
-def export_study_snapshot(detections: Sequence[Detection], municipalities_2023: gpd.GeoDataFrame,
-                          region_ids: set[str], assets: Sequence[RawAsset], output: Path) -> None:
+def export_study_snapshot(
+    detections: Sequence[Detection],
+    municipalities_2023: gpd.GeoDataFrame,
+    region_ids: set[str],
+    assets: Sequence[RawAsset],
+    output: Path,
+) -> None:
     """2025 points assigned on original 2023 polygons; simplified display only.
 
     Optional ``study_audits``/``study_region`` frame attrs carry the CLI's paired
@@ -108,15 +124,25 @@ def export_study_snapshot(detections: Sequence[Detection], municipalities_2023: 
     for row in assignments.sort_values(['observed_at', 'id']).itertuples(index=False):
         if row.municipality_code not in region_ids:
             continue
-        points.append({'id': row.id, 'kind': 'orbital_unconfirmed', 'data_origin': 'external',
-                       'source_id': source.key, 'asset_sha256': source.sha256,
-                       'observed_at': _utc(row.observed_at), 'available_at': _utc(source.retrieved_at),
-                       'ingested_at': _utc(source.retrieved_at),
-                       'latitude': row.latitude, 'longitude': row.longitude,
-                       'municipality_code': row.municipality_code, 'geometry_version': '2023',
-                       'source_municipality': row.source_municipality,
-                       'source_disagreement': bool(row.source_disagreement),
-                       'on_boundary': bool(row.on_boundary)})
+        points.append(
+            {
+                'id': row.id,
+                'kind': 'orbital_unconfirmed',
+                'data_origin': 'external',
+                'source_id': source.key,
+                'asset_sha256': source.sha256,
+                'observed_at': _utc(row.observed_at),
+                'available_at': _utc(source.retrieved_at),
+                'ingested_at': _utc(source.retrieved_at),
+                'latitude': row.latitude,
+                'longitude': row.longitude,
+                'municipality_code': row.municipality_code,
+                'geometry_version': '2023',
+                'source_municipality': row.source_municipality,
+                'source_disagreement': bool(row.source_disagreement),
+                'on_boundary': bool(row.on_boundary),
+            }
+        )
     regional = municipalities_2023.loc[municipalities_2023.CD_MUN.isin(region_ids)].sort_values('CD_MUN').copy()
     # Equal-area metric simplification affects display only, never assignment/features.
     display = regional.to_crs(6933)
@@ -128,28 +154,58 @@ def export_study_snapshot(detections: Sequence[Detection], municipalities_2023: 
     for row in display.itertuples(index=False):
         if not math.isfinite(row.area_m2) or row.area_m2 <= 0:
             raise ValueError('Municipality requires positive projected area')
-        municipalities.append({'code': row.CD_MUN, 'name': row.NM_MUN, 'geometry_version': '2023',
-                               'geometry': mapping(row.geometry), 'srid': 4326, 'area_m2': float(row.area_m2),
-                               'area_crs': 'EPSG:6933', 'source_id': geometry_source.key,
-                               'asset_sha256': geometry_source.sha256, 'data_origin': 'external'})
+        municipalities.append(
+            {
+                'code': row.CD_MUN,
+                'name': row.NM_MUN,
+                'geometry_version': '2023',
+                'geometry': mapping(row.geometry),
+                'srid': 4326,
+                'area_m2': float(row.area_m2),
+                'area_crs': 'EPSG:6933',
+                'source_id': geometry_source.key,
+                'asset_sha256': geometry_source.sha256,
+                'data_origin': 'external',
+            }
+        )
     supplemental = municipalities_2023.attrs.get('study_audits', {})
-    content = {'schema_version': SCHEMA_VERSION, 'artifact_kind': 'study_snapshot',
-               'data_origin': 'external', 'historical': True, 'year': 2025,
-               'as_of': _utc(max(asset.retrieved_at for asset in assets)),
-               'source_manifest_sha256': content_hash(sources), 'sources': sources,
-               'region': municipalities_2023.attrs.get('study_region',
-                   {'municipality_codes': sorted(region_ids), 'definition': 'Explicit caller-provided region'}),
-               'municipalities': municipalities, 'detections': points,
-               'display_geometry': {'crs': 'EPSG:4326', 'simplification_crs': 'EPSG:6933',
-                                    'simplification_tolerance_m': 100, 'assignment_uses_original': True},
-               'audits': {**supplemental, 'map_assignment': asdict(audit),
-                          'regional_detection_count': len(points),
-                          'regional_by_municipality': {code: sum(point['municipality_code'] == code for point in points)
-                                                       for code in sorted(region_ids)},
-                          'cross_version': supplemental.get('cross_version', {'status': 'not_supplied'})},
-               'caveats': {'pixel_center': PIXEL_CAVEAT, 'historical_replay': False,
-                           'availability': 'available_at and ingested_at use first full archive retrieval; per-row historical publication is unknown.',
-                           'field_validated': False, 'unit': 'IBGE municipality; no plantation or corporate attribution.'}}
+    content = {
+        'schema_version': SCHEMA_VERSION,
+        'artifact_kind': 'study_snapshot',
+        'data_origin': 'external',
+        'historical': True,
+        'year': 2025,
+        'as_of': _utc(max(asset.retrieved_at for asset in assets)),
+        'source_manifest_sha256': content_hash(sources),
+        'sources': sources,
+        'region': municipalities_2023.attrs.get(
+            'study_region', {'municipality_codes': sorted(region_ids), 'definition': 'Explicit caller-provided region'}
+        ),
+        'municipalities': municipalities,
+        'detections': points,
+        'display_geometry': {
+            'crs': 'EPSG:4326',
+            'simplification_crs': 'EPSG:6933',
+            'simplification_tolerance_m': 100,
+            'assignment_uses_original': True,
+        },
+        'audits': {
+            **supplemental,
+            'map_assignment': asdict(audit),
+            'regional_detection_count': len(points),
+            'regional_by_municipality': {
+                code: sum(point['municipality_code'] == code for point in points) for code in sorted(region_ids)
+            },
+            'cross_version': supplemental.get('cross_version', {'status': 'not_supplied'}),
+        },
+        'caveats': {
+            'pixel_center': PIXEL_CAVEAT,
+            'historical_replay': False,
+            'availability': 'available_at and ingested_at use first full archive retrieval; per-row historical publication is unknown.',
+            'field_validated': False,
+            'unit': 'IBGE municipality; no plantation or corporate attribution.',
+        },
+    }
     content['artifact_version'] = content_hash(content)
     atomic_json(content, output)
 
@@ -167,8 +223,15 @@ def export_evaluation(report: EvaluationReport, output: Path) -> None:
             expected = positives / n if n else None
             if metric['prevalence'] != expected:
                 raise ValueError('Evaluation prevalence differs from sample counts')
-            for field in ('pr_auc', 'brier', 'prevalence', 'threshold_precision', 'threshold_recall',
-                          'calibration_ece', 'experimental_threshold'):
+            for field in (
+                'pr_auc',
+                'brier',
+                'prevalence',
+                'threshold_precision',
+                'threshold_recall',
+                'calibration_ece',
+                'experimental_threshold',
+            ):
                 value = metric.get(field)
                 if value is not None and (not math.isfinite(value) or not 0 <= value <= 1):
                     raise ValueError(f'Invalid evaluation metric: {field}')
@@ -177,14 +240,23 @@ def export_evaluation(report: EvaluationReport, output: Path) -> None:
         values = [model['pr_auc'], baseline['pr_auc'], model['brier'], baseline['brier']]
         if any(value is not None and not math.isfinite(value) for value in values):
             raise ValueError('Evaluation metrics must be finite or null')
-        improvements[split] = (None if any(value is None for value in values) else
-                               model['pr_auc'] > baseline['pr_auc'] and model['brier'] < baseline['brier'])
-    content.update(schema_version=SCHEMA_VERSION, artifact_kind='study_evaluation', data_origin='external',
-                   prediction_count=len(report.predictions),
-                   conclusion={'temporal_improvement': improvements['temporal_test'],
-                               'spatial_improvement': improvements['spatial_test'],
-                               'g2_passed': all(value is True for value in improvements.values()),
-                               'criterion': 'Higher AP and lower Brier in both tests; descriptive point estimates, not a paired significance test.',
-                               'operational_validation': False})
+        improvements[split] = (
+            None
+            if any(value is None for value in values)
+            else model['pr_auc'] > baseline['pr_auc'] and model['brier'] < baseline['brier']
+        )
+    content.update(
+        schema_version=SCHEMA_VERSION,
+        artifact_kind='study_evaluation',
+        data_origin='external',
+        prediction_count=len(report.predictions),
+        conclusion={
+            'temporal_improvement': improvements['temporal_test'],
+            'spatial_improvement': improvements['spatial_test'],
+            'g2_passed': all(value is True for value in improvements.values()),
+            'criterion': 'Higher AP and lower Brier in both tests; descriptive point estimates, not a paired significance test.',
+            'operational_validation': False,
+        },
+    )
     content['artifact_version'] = content_hash(content)
     atomic_json(content, output)

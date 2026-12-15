@@ -1,4 +1,5 @@
 """Regression checks for class masks and geographic tile coordinates."""
+
 import hashlib
 import json
 from pathlib import Path
@@ -9,8 +10,15 @@ import pytest
 pytest.importorskip('rasterio')
 pytest.importorskip('PIL')
 from rasterio.transform import from_origin
-from foresttwin_study.silviculture import (DISPLAY_UNIT_DEG, decode_topojson, display_artifact,
-                                           mask_geometries, tile_position, to_topojson)
+
+from foresttwin_study.silviculture import (
+    DISPLAY_UNIT_DEG,
+    decode_topojson,
+    display_artifact,
+    mask_geometries,
+    tile_position,
+    to_topojson,
+)
 
 
 def test_mask_geometry_preserves_holes_and_uses_meters():
@@ -45,7 +53,10 @@ def test_published_mask_matches_hash_and_original_detection_ids():
     assert display['derived_from_sha256'] == manifest['geometry_sha256']
     assert len(published) < 5_000_000
     assert not (root / 'public/silviculture/mask.geojson').exists()
-    assert hashlib.sha256((root / 'public/silviculture/source-configuration.json').read_bytes()).hexdigest() == manifest['configuration_sha256']
+    assert (
+        hashlib.sha256((root / 'public/silviculture/source-configuration.json').read_bytes()).hexdigest()
+        == manifest['configuration_sha256']
+    )
     assert hashlib.sha256((root / 'public/study/ms-2025.json').read_bytes()).hexdigest() == manifest['snapshot_sha256']
     config = json.loads((root / 'public/silviculture/source-configuration.json').read_bytes())
     assert config['subtheme']['asset']['assetId'] == manifest['asset']
@@ -54,12 +65,25 @@ def test_published_mask_matches_hash_and_original_detection_ids():
     assert all(d['distance_m'] is None or d['distance_m'] >= 0 for d in manifest['detections'])
 
 
-SQUARE_WITH_HOLE = {'type': 'FeatureCollection', 'features': [{'type': 'Feature', 'properties': {'class': 9, 'year': 2025},
-    'geometry': {'type': 'MultiPolygon', 'coordinates': [
-        [[[-52.0, -20.0], [-51.9, -20.0], [-51.9, -19.9], [-52.0, -19.9], [-52.0, -20.0]],
-         [[-51.98, -19.98], [-51.98, -19.92], [-51.92, -19.92], [-51.92, -19.98], [-51.98, -19.98]]],
-        [[[-51.5, -20.5], [-51.4123456789, -20.5], [-51.4123456789, -20.4000004], [-51.5, -20.5]]],
-    ]}}]}
+SQUARE_WITH_HOLE = {
+    'type': 'FeatureCollection',
+    'features': [
+        {
+            'type': 'Feature',
+            'properties': {'class': 9, 'year': 2025},
+            'geometry': {
+                'type': 'MultiPolygon',
+                'coordinates': [
+                    [
+                        [[-52.0, -20.0], [-51.9, -20.0], [-51.9, -19.9], [-52.0, -19.9], [-52.0, -20.0]],
+                        [[-51.98, -19.98], [-51.98, -19.92], [-51.92, -19.92], [-51.92, -19.98], [-51.98, -19.98]],
+                    ],
+                    [[[-51.5, -20.5], [-51.4123456789, -20.5], [-51.4123456789, -20.4000004], [-51.5, -20.5]]],
+                ],
+            },
+        }
+    ],
+}
 
 
 def test_topojson_round_trip_keeps_rings_holes_and_bounded_error():
@@ -92,10 +116,12 @@ def test_display_artifact_records_provenance_and_error():
     content = json.dumps(SQUARE_WITH_HOLE).encode()
     data, metadata = display_artifact(content)
     assert metadata == {
-        'url': '/silviculture/mask.topojson', 'format': 'topojson',
+        'url': '/silviculture/mask.topojson',
+        'format': 'topojson',
         'sha256': hashlib.sha256(data).hexdigest(),
         'derived_from_sha256': hashlib.sha256(content).hexdigest(),
-        'quantization_deg': DISPLAY_UNIT_DEG, 'max_error_m_approx': metadata['max_error_m_approx'],
+        'quantization_deg': DISPLAY_UNIT_DEG,
+        'max_error_m_approx': metadata['max_error_m_approx'],
         'purpose': metadata['purpose'],
     }
     assert 0 < metadata['max_error_m_approx'] <= 0.6
@@ -103,7 +129,9 @@ def test_display_artifact_records_provenance_and_error():
 
 
 def test_topojson_refuses_non_polygon_geometry():
-    bad = {'type': 'FeatureCollection', 'features': [{'type': 'Feature', 'properties': {},
-           'geometry': {'type': 'Point', 'coordinates': [0, 0]}}]}
+    bad = {
+        'type': 'FeatureCollection',
+        'features': [{'type': 'Feature', 'properties': {}, 'geometry': {'type': 'Point', 'coordinates': [0, 0]}}],
+    }
     with pytest.raises(ValueError):
         to_topojson(json.dumps(bad).encode())

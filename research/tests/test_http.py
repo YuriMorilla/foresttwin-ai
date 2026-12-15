@@ -5,15 +5,15 @@ swapped so the URL policy still sees ``https://`` while bytes travel over a
 plain local socket; streaming, timeouts, redirects and retries are exercised
 for real, not mocked.
 """
-from http.client import HTTPConnection
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
 import threading
 import time
+from http.client import HTTPConnection
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
 
-from foresttwin_study.http import (FetchPolicyError, HTTPStatusError, RedirectRefused,
-                                   ResponseTooLarge, fetch_bytes)
+from foresttwin_study.http import FetchPolicyError, HTTPStatusError, RedirectRefused, ResponseTooLarge, fetch_bytes
 
 HOST = 'api.open-meteo.com'
 SECONDS = (2.0, 5.0)
@@ -72,8 +72,14 @@ def reply(handler, status, body=b'', headers=()):
 
 
 def fetch(server, path='/v1/forecast', **kwargs):
-    options = {'allowed_hosts': {HOST}, 'max_bytes': 1_000_000, 'timeout': SECONDS,
-               'retries': 0, 'connect': server.connect, 'sleep': lambda seconds: None}
+    options = {
+        'allowed_hosts': {HOST},
+        'max_bytes': 1_000_000,
+        'timeout': SECONDS,
+        'retries': 0,
+        'connect': server.connect,
+        'sleep': lambda seconds: None,
+    }
     options.update(kwargs)
     return fetch_bytes(f'https://{HOST}{path}', **options)
 
@@ -84,6 +90,7 @@ def test_returns_body_and_sends_original_host(server):
     def ok(handler, _):
         seen['host'] = handler.headers['Host']
         reply(handler, 200, b'{"ok": true}')
+
     server.routes['/v1/forecast'] = ok
     assert fetch(server, '/v1/forecast?a=1') == b'{"ok": true}'
     assert server.hits == ['/v1/forecast?a=1']
@@ -94,7 +101,8 @@ def test_returns_body_and_sends_original_host(server):
 def test_server_closing_the_connection_after_the_body_is_handled(server, status):
     # Real APIs send "Connection: close"; the socket is gone once the body is read.
     server.routes['/v1/forecast'] = lambda handler, _: reply(
-        handler, status, b'{"reason": "x"}', headers=[('Connection', 'close')])
+        handler, status, b'{"reason": "x"}', headers=[('Connection', 'close')]
+    )
     if status == 200:
         assert fetch(server) == b'{"reason": "x"}'
     else:
@@ -108,31 +116,43 @@ def test_no_content_is_an_empty_success_not_invented_data(server):
     assert fetch(server) == b''
 
 
-@pytest.mark.parametrize('url', [
-    'http://api.open-meteo.com/v1/forecast',
-    'ftp://api.open-meteo.com/v1/forecast',
-    'https://evil.invalid/v1/forecast',
-    'https://api.open-meteo.com.evil.invalid/v1/forecast',
-    'https://user@api.open-meteo.com/v1/forecast',
-    'https://user:secret@api.open-meteo.com/v1/forecast',
-    'https://api.open-meteo.com@evil.invalid/v1/forecast',
-    'https://api.open-meteo.com:443/v1/forecast',
-    'https://api.open-meteo.com:444/v1/forecast',
-    'https://api.open-meteo.com/v1/forecast#fragment',
-    'https://api.open-meteo.com/other',
-])
+@pytest.mark.parametrize(
+    'url',
+    [
+        'http://api.open-meteo.com/v1/forecast',
+        'ftp://api.open-meteo.com/v1/forecast',
+        'https://evil.invalid/v1/forecast',
+        'https://api.open-meteo.com.evil.invalid/v1/forecast',
+        'https://user@api.open-meteo.com/v1/forecast',
+        'https://user:secret@api.open-meteo.com/v1/forecast',
+        'https://api.open-meteo.com@evil.invalid/v1/forecast',
+        'https://api.open-meteo.com:443/v1/forecast',
+        'https://api.open-meteo.com:444/v1/forecast',
+        'https://api.open-meteo.com/v1/forecast#fragment',
+        'https://api.open-meteo.com/other',
+    ],
+)
 def test_refuses_unapproved_urls_before_any_connection(url):
     def never(host, timeout):
         raise AssertionError('connected despite policy violation')
+
     with pytest.raises(FetchPolicyError):
-        fetch_bytes(url, allowed_hosts={HOST}, allowed_paths={'/v1/forecast'}, max_bytes=10,
-                    timeout=SECONDS, retries=0, connect=never)
+        fetch_bytes(
+            url,
+            allowed_hosts={HOST},
+            allowed_paths={'/v1/forecast'},
+            max_bytes=10,
+            timeout=SECONDS,
+            retries=0,
+            connect=never,
+        )
 
 
 @pytest.mark.parametrize('status', [301, 302, 303, 307, 308])
 def test_refuses_redirects_and_never_follows_them(server, status):
     server.routes['/v1/forecast'] = lambda handler, _: reply(
-        handler, status, headers=[('Location', f'https://{HOST}/v1/elsewhere')])
+        handler, status, headers=[('Location', f'https://{HOST}/v1/elsewhere')]
+    )
     server.routes['/v1/elsewhere'] = lambda handler, _: reply(handler, 200, b'followed')
     with pytest.raises(RedirectRefused):
         fetch(server, retries=2)
@@ -159,6 +179,7 @@ def test_undeclared_oversize_is_aborted_during_streaming(server):
             handler.wfile.write(b'0\r\n\r\n')
         except OSError:
             pass
+
     server.routes['/v1/forecast'] = stream
     started = time.monotonic()
     with pytest.raises(ResponseTooLarge):
@@ -178,6 +199,7 @@ def test_total_timeout_bounds_a_slow_trickle(server):
                 time.sleep(0.1)
         except OSError:
             pass
+
     server.routes['/v1/forecast'] = trickle
     started = time.monotonic()
     with pytest.raises(TimeoutError):
@@ -191,15 +213,23 @@ def test_connect_timeout_is_passed_to_the_connection():
     def refuse(host, timeout):
         seen.append(timeout)
         raise TimeoutError('connect timed out')
+
     with pytest.raises(TimeoutError):
-        fetch_bytes(f'https://{HOST}/v1/forecast', allowed_hosts={HOST}, max_bytes=10,
-                    timeout=(3.0, 20.0), retries=0, connect=refuse)
+        fetch_bytes(
+            f'https://{HOST}/v1/forecast',
+            allowed_hosts={HOST},
+            max_bytes=10,
+            timeout=(3.0, 20.0),
+            retries=0,
+            connect=refuse,
+        )
     assert seen == [3.0]
 
 
 def test_retries_transient_status_with_bounded_backoff(server):
     server.routes['/v1/forecast'] = lambda handler, n: reply(
-        handler, 503 if n < 3 else 200, b'busy' if n < 3 else b'done')
+        handler, 503 if n < 3 else 200, b'busy' if n < 3 else b'done'
+    )
     waits = []
     assert fetch(server, retries=2, backoff_seconds=1.5, sleep=waits.append) == b'done'
     assert waits == [1.5, 3.0]
@@ -239,6 +269,7 @@ def test_retries_network_timeouts_then_succeeds(server):
         if len(calls) == 1:
             raise TimeoutError('connect timed out')
         return server.connect(host, timeout)
+
     server.routes['/v1/forecast'] = lambda handler, _: reply(handler, 200, b'ok')
     assert fetch(server, retries=1, connect=flaky) == b'ok'
     assert len(calls) == 2
@@ -253,7 +284,11 @@ def test_errors_stay_inside_the_exception_families_callers_already_handle():
 
 def test_no_module_shells_out_to_curl():
     from pathlib import Path
+
     package = Path(__file__).resolve().parents[1] / 'foresttwin_study'
-    offenders = [path.name for path in package.glob('*.py')
-                 if 'curl.exe' in path.read_text(encoding='utf8') or "'pwsh'" in path.read_text(encoding='utf8')]
+    offenders = [
+        path.name
+        for path in package.glob('*.py')
+        if 'curl.exe' in path.read_text(encoding='utf8') or "'pwsh'" in path.read_text(encoding='utf8')
+    ]
     assert offenders == []

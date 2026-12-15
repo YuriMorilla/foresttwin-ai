@@ -3,17 +3,18 @@
 The model current block is a grid estimate at a reference point, never a station
 measurement, municipal average, or input to the retrospective research model.
 """
+
 import argparse
-from concurrent.futures import ThreadPoolExecutor
-from datetime import UTC, datetime, timedelta
 import hashlib
 import json
 import math
 import os
-from pathlib import Path
 import tempfile
-import time
 import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from urllib.parse import urlencode
 
 from .http import fetch_bytes
@@ -31,11 +32,13 @@ LOCATIONS = (
     ('5007802', 'Selvíria', -20.367, -51.419),
     ('5008305', 'Três Lagoas', -20.751, -51.679),
 )
-MODEL_FIELDS = {'temperature_2m': ('temperature_c', '°C', -90, 65),
-                'relative_humidity_2m': ('humidity_pct', '%', 0, 100),
-                'precipitation': ('precipitation_mm', 'mm', 0, 1000),
-                'wind_speed_10m': ('wind_kmh', 'km/h', 0, 540),
-                'wind_direction_10m': ('wind_direction_deg', '°', 0, 360)}
+MODEL_FIELDS = {
+    'temperature_2m': ('temperature_c', '°C', -90, 65),
+    'relative_humidity_2m': ('humidity_pct', '%', 0, 100),
+    'precipitation': ('precipitation_mm', 'mm', 0, 1000),
+    'wind_speed_10m': ('wind_kmh', 'km/h', 0, 540),
+    'wind_direction_10m': ('wind_direction_deg', '°', 0, 360),
+}
 AUDIT_LOCK = threading.Lock()
 RECENT_HOSTS = frozenset({'apitempo.inmet.gov.br', 'api.open-meteo.com'})
 
@@ -55,8 +58,7 @@ def normalize_model(payload, now):
     current, units = payload.get('current'), payload.get('current_units')
     if not isinstance(current, dict) or not isinstance(units, dict):
         raise ValueError('Open-Meteo sem bloco current ou unidades')
-    if (payload.get('utc_offset_seconds') != 0 or units.get('time') != 'iso8601'
-            or units.get('interval') != 'seconds'):
+    if payload.get('utc_offset_seconds') != 0 or units.get('time') != 'iso8601' or units.get('interval') != 'seconds':
         raise ValueError('Tempo/unidades Open-Meteo inválidos')
     try:
         valid = datetime.fromisoformat(current['time'])
@@ -71,8 +73,12 @@ def normalize_model(payload, now):
     result = {'valid_at': valid.isoformat(), 'precipitation_interval_s': interval}
     for source, (target, unit, low, high) in MODEL_FIELDS.items():
         value = current.get(source)
-        if (units.get(source) != unit or type(value) not in (int, float)
-                or not math.isfinite(value) or not low <= value <= high):
+        if (
+            units.get(source) != unit
+            or type(value) not in (int, float)
+            or not math.isfinite(value)
+            or not low <= value <= high
+        ):
             raise ValueError(f'Valor/unidade Open-Meteo inválido: {source}')
         result[target] = value
     return result
@@ -133,29 +139,40 @@ def normalize(rows, code, now):
         if len(hour) != 4 or not hour.isdigit() or hour[2:] != '00' or int(hour[:2]) > 23:
             raise ValueError('Horário INMET inválido')
         observed = datetime.fromisoformat(row['DT_MEDICAO'][:10] + 'T' + hour[:2] + ':00:00+00:00')
-        if observed > now or observed < datetime.combine((now-timedelta(days=2)).date(), datetime.min.time(), UTC):
+        if observed > now or observed < datetime.combine((now - timedelta(days=2)).date(), datetime.min.time(), UTC):
             continue
+
         def measurement(key, low, high):
             value = row.get(key)
             if value in (None, '', '-9999'):
                 return None
             value = float(value)
             return value if low <= value <= high else None
-        result.append({'observed_at': observed.isoformat(),
-                       'temperature_c': measurement('TEM_INS', -50, 65),
-                       'humidity_pct': measurement('UMD_INS', 0, 100),
-                       'rain_mm': measurement('CHUVA', 0, 1000),
-                       'wind_ms': measurement('VEN_VEL', 0, 150)})
-    usable = [row for row in result if any(row[key] is not None for key in
-              ('temperature_c', 'humidity_pct', 'rain_mm', 'wind_ms'))]
+
+        result.append(
+            {
+                'observed_at': observed.isoformat(),
+                'temperature_c': measurement('TEM_INS', -50, 65),
+                'humidity_pct': measurement('UMD_INS', 0, 100),
+                'rain_mm': measurement('CHUVA', 0, 1000),
+                'wind_ms': measurement('VEN_VEL', 0, 150),
+            }
+        )
+    usable = [
+        row
+        for row in result
+        if any(row[key] is not None for key in ('temperature_c', 'humidity_pct', 'rain_mm', 'wind_ms'))
+    ]
     return sorted(usable, key=lambda r: r['observed_at'])
 
 
 def collect(root, *, now=None):
     fixed_now = now
     now = now or datetime.now(UTC)
+
     def clock():
         return fixed_now or datetime.now(UTC)
+
     checked = now.isoformat()
     raw = root / 'research/data/inmet-recent'
     output = root / LIVE_WEATHER
@@ -166,14 +183,21 @@ def collect(root, *, now=None):
     previous_locations = previous.get('model_locations', []) if isinstance(previous, dict) else []
     if not isinstance(previous_locations, list):
         previous_locations = []
+
     def station(item):
         code, name = item
-        path = f'estacao/{(now-timedelta(days=2)).date()}/{now.date()}/{code}'
-        entry = {'code': code, 'name': name, 'url': BASE+path,
-                 'checked_at': checked, 'status': 'unavailable', 'observations': []}
+        path = f'estacao/{(now - timedelta(days=2)).date()}/{now.date()}/{code}'
+        entry = {
+            'code': code,
+            'name': name,
+            'url': BASE + path,
+            'checked_at': checked,
+            'status': 'unavailable',
+            'observations': [],
+        }
         try:
             payload = get(path)
-            digest = persist_attempt(raw, payload, {'source_url': BASE+path, 'retrieved_at': clock().isoformat()})
+            digest = persist_attempt(raw, payload, {'source_url': BASE + path, 'retrieved_at': clock().isoformat()})
             entry['sha256'] = digest
             if not payload.strip():
                 entry['reason'] = 'A fonte respondeu sem observações (HTTP 204 ou corpo vazio).'
@@ -184,18 +208,50 @@ def collect(root, *, now=None):
         except (ValueError, KeyError, TypeError, OSError) as exc:
             entry['reason'] = str(exc)[:240]
         return entry
+
     with ThreadPoolExecutor(max_workers=3) as pool:
         entries = list(pool.map(station, STATIONS.items()))
+
     def model_location(location):
         code, name, latitude, longitude = location
-        url = MODEL_BASE + '?' + urlencode({'latitude': latitude, 'longitude': longitude,
-            'current': ','.join(MODEL_FIELDS), 'wind_speed_unit': 'kmh', 'timezone': 'UTC', 'models': MODEL})
-        entry = {'code': code, 'name': name, 'latitude': latitude, 'longitude': longitude,
-            'location_kind': 'municipal_seat_reference', 'provider': 'Open-Meteo', 'model': MODEL,
-            'kind': 'model_estimate', 'data_origin': 'external', 'valid_at': None, 'retrieved_at': None,
-            'checked_at': checked, 'temperature_c': None, 'humidity_pct': None, 'precipitation_mm': None,
-            'precipitation_interval_s': None, 'wind_kmh': None, 'wind_direction_deg': None,
-            'source_url': url, 'sha256': None, 'status': 'unavailable', 'reason': None}
+        url = (
+            MODEL_BASE
+            + '?'
+            + urlencode(
+                {
+                    'latitude': latitude,
+                    'longitude': longitude,
+                    'current': ','.join(MODEL_FIELDS),
+                    'wind_speed_unit': 'kmh',
+                    'timezone': 'UTC',
+                    'models': MODEL,
+                }
+            )
+        )
+        entry = {
+            'code': code,
+            'name': name,
+            'latitude': latitude,
+            'longitude': longitude,
+            'location_kind': 'municipal_seat_reference',
+            'provider': 'Open-Meteo',
+            'model': MODEL,
+            'kind': 'model_estimate',
+            'data_origin': 'external',
+            'valid_at': None,
+            'retrieved_at': None,
+            'checked_at': checked,
+            'temperature_c': None,
+            'humidity_pct': None,
+            'precipitation_mm': None,
+            'precipitation_interval_s': None,
+            'wind_kmh': None,
+            'wind_direction_deg': None,
+            'source_url': url,
+            'sha256': None,
+            'status': 'unavailable',
+            'reason': None,
+        }
         attempt = {'code': code, 'source_url': url, 'checked_at': checked, 'model': MODEL}
         payload = None
         try:
@@ -211,25 +267,52 @@ def collect(root, *, now=None):
             attempt.update(status='unavailable', reason=reason)
             # Keep the original valid sample and its clocks, while making this failure visible.
             for old in previous_locations:
-                if (not isinstance(old, dict) or old.get('code') != code or old.get('model') != MODEL
-                        or old.get('kind') != 'model_estimate' or old.get('source_url') != url):
+                if (
+                    not isinstance(old, dict)
+                    or old.get('code') != code
+                    or old.get('model') != MODEL
+                    or old.get('kind') != 'model_estimate'
+                    or old.get('source_url') != url
+                ):
                     continue
                 try:
                     digest = old['sha256']
-                    if not isinstance(digest, str) or len(digest) != 64 or any(c not in '0123456789abcdef' for c in digest):
+                    if (
+                        not isinstance(digest, str)
+                        or len(digest) != 64
+                        or any(c not in '0123456789abcdef' for c in digest)
+                    ):
                         continue
                     original = (root / 'research/data/open-meteo-recent' / (digest + '.json')).read_bytes()
                     valid = datetime.fromisoformat(old['valid_at'])
                     retrieved = datetime.fromisoformat(old['retrieved_at'])
-                    if (not valid.tzinfo or not retrieved.tzinfo or retrieved > now
-                            or hashlib.sha256(original).hexdigest() != digest):
+                    if (
+                        not valid.tzinfo
+                        or not retrieved.tzinfo
+                        or retrieved > now
+                        or hashlib.sha256(original).hexdigest() != digest
+                    ):
                         continue
                     saved = normalize_model(json.loads(original), retrieved)
                     if any(old.get(key) != value for key, value in saved.items()):
                         continue
-                    entry.update({key: old.get(key) for key in ('valid_at', 'retrieved_at', 'temperature_c',
-                        'humidity_pct', 'precipitation_mm', 'precipitation_interval_s', 'wind_kmh',
-                        'wind_direction_deg', 'source_url', 'sha256')})
+                    entry.update(
+                        {
+                            key: old.get(key)
+                            for key in (
+                                'valid_at',
+                                'retrieved_at',
+                                'temperature_c',
+                                'humidity_pct',
+                                'precipitation_mm',
+                                'precipitation_interval_s',
+                                'wind_kmh',
+                                'wind_direction_deg',
+                                'source_url',
+                                'sha256',
+                            )
+                        }
+                    )
                     entry['status'] = 'stale'
                     break
                 except (OSError, ValueError, TypeError, KeyError):
@@ -239,12 +322,17 @@ def collect(root, *, now=None):
         attempt['checked_at'] = entry['checked_at']
         persist_attempt(root / 'research/data/open-meteo-recent', payload, attempt)
         return entry
+
     with ThreadPoolExecutor(max_workers=5) as pool:
         model_entries = list(pool.map(model_location, LOCATIONS))
     output.parent.mkdir(parents=True, exist_ok=True)
-    snapshot = {'schema_version': '1.0', 'checked_at': clock().isoformat(), 'stations': entries,
-                'model_locations': model_entries,
-                'attribution': 'INMET — observações de estações; Open-Meteo / NOAA GFS — estimativas de modelo, CC BY 4.0'}
+    snapshot = {
+        'schema_version': '1.0',
+        'checked_at': clock().isoformat(),
+        'stations': entries,
+        'model_locations': model_entries,
+        'attribution': 'INMET — observações de estações; Open-Meteo / NOAA GFS — estimativas de modelo, CC BY 4.0',
+    }
     temporary = output.with_suffix('.tmp')
     temporary.write_text(json.dumps(snapshot, ensure_ascii=False, allow_nan=False), encoding='utf8')
     temporary.replace(output)

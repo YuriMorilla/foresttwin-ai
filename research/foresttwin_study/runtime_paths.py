@@ -5,6 +5,7 @@ ignored by Git (ADR0008): the history keeps only code, reproducible artifacts an
 the historical weather contexts, while the raw evidence stays in ``research/data``.
 Frozen copies used by tests live in ``tests/fixtures/runtime/``.
 """
+
 from pathlib import Path
 
 RUNTIME_DIR = Path('public/runtime')

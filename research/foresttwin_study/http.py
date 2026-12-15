@@ -16,12 +16,13 @@ be bounded by the total deadline. Guarantees:
 Errors stay within the families callers already handle: policy and size errors
 are ``ValueError``; HTTP status, timeout and network errors are ``OSError``.
 """
+
 from __future__ import annotations
 
-from collections.abc import Callable, Collection
 import http.client
 import ssl
 import time
+from collections.abc import Callable, Collection
 from urllib.parse import urlsplit
 
 TRANSIENT_STATUSES = frozenset({408, 429, 500, 502, 503, 504})
@@ -56,12 +57,10 @@ class HTTPStatusError(OSError):
 
 
 def _https(host: str, timeout: float) -> http.client.HTTPConnection:
-    return http.client.HTTPSConnection(host, 443, timeout=timeout,
-                                       context=ssl.create_default_context())
+    return http.client.HTTPSConnection(host, 443, timeout=timeout, context=ssl.create_default_context())
 
 
-def validate_url(url: str, allowed_hosts: Collection[str],
-                 allowed_paths: Collection[str] | None = None):
+def validate_url(url: str, allowed_hosts: Collection[str], allowed_paths: Collection[str] | None = None):
     try:
         parsed = urlsplit(url)
         port = parsed.port
@@ -82,13 +81,19 @@ def validate_url(url: str, allowed_hosts: Collection[str],
     return parsed
 
 
-def fetch_bytes(url: str, *, allowed_hosts: Collection[str], max_bytes: int,
-                timeout: tuple[float, float], retries: int = 0,
-                allowed_paths: Collection[str] | None = None,
-                retry_statuses: Collection[int] = TRANSIENT_STATUSES,
-                backoff_seconds: float = 2.0,
-                sleep: Callable[[float], None] = time.sleep,
-                connect: Connect = _https) -> bytes:
+def fetch_bytes(
+    url: str,
+    *,
+    allowed_hosts: Collection[str],
+    max_bytes: int,
+    timeout: tuple[float, float],
+    retries: int = 0,
+    allowed_paths: Collection[str] | None = None,
+    retry_statuses: Collection[int] = TRANSIENT_STATUSES,
+    backoff_seconds: float = 2.0,
+    sleep: Callable[[float], None] = time.sleep,
+    connect: Connect = _https,
+) -> bytes:
     """GET ``url`` and return the body of a 2xx response.
 
     ``timeout`` is ``(connect_seconds, total_seconds)`` for each attempt.
@@ -104,20 +109,20 @@ def fetch_bytes(url: str, *, allowed_hosts: Collection[str], max_bytes: int,
     target = (parsed.path or '/') + (f'?{parsed.query}' if parsed.query else '')
     for attempt in range(retries + 1):
         try:
-            return _attempt(parsed.hostname, target, max_bytes, connect_timeout,
-                            total_timeout, connect)
+            return _attempt(parsed.hostname, target, max_bytes, connect_timeout, total_timeout, connect)
         except HTTPStatusError as exc:
             if exc.status not in retry_statuses or attempt == retries:
                 raise
         except (TimeoutError, ConnectionError):
             if attempt == retries:
                 raise
-        sleep(backoff_seconds * 2 ** attempt)
+        sleep(backoff_seconds * 2**attempt)
     raise AssertionError('unreachable')
 
 
-def _attempt(host: str, target: str, max_bytes: int, connect_timeout: float,
-             total_timeout: float, connect: Connect) -> bytes:
+def _attempt(
+    host: str, target: str, max_bytes: int, connect_timeout: float, total_timeout: float, connect: Connect
+) -> bytes:
     deadline = time.monotonic() + total_timeout
 
     def remaining() -> float:
@@ -128,9 +133,17 @@ def _attempt(host: str, target: str, max_bytes: int, connect_timeout: float,
 
     connection = connect(host, min(connect_timeout, total_timeout))
     try:
-        connection.request('GET', target, headers={
-            'Host': host, 'User-Agent': USER_AGENT, 'Accept': '*/*',
-            'Accept-Encoding': 'identity', 'Connection': 'close'})
+        connection.request(
+            'GET',
+            target,
+            headers={
+                'Host': host,
+                'User-Agent': USER_AGENT,
+                'Accept': '*/*',
+                'Accept-Encoding': 'identity',
+                'Connection': 'close',
+            },
+        )
         sock = connection.sock
 
         def bound_next_read() -> None:

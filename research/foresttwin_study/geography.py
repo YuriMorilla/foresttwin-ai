@@ -5,6 +5,7 @@ Areas use the equal-area EPSG:6933 projection. Native geometry is retained;
 assigned to the lexicographically smallest seven-digit IBGE code among all
 polygons covering it. Names are used only for source-quality comparison.
 """
+
 import hashlib
 import io
 import math
@@ -54,15 +55,17 @@ def _validate_municipalities(frame: gpd.GeoDataFrame) -> None:
         raise ValueError('Duplicate IBGE municipal code')
     if not frame.NM_MUN.map(lambda name: isinstance(name, str) and bool(name.strip())).all():
         raise ValueError('Missing IBGE municipality name')
-    if (frame.geometry.isna().any() or frame.geometry.is_empty.any()
-            or not frame.geometry.is_valid.all()
-            or not frame.geom_type.isin(['Polygon', 'MultiPolygon']).all()):
+    if (
+        frame.geometry.isna().any()
+        or frame.geometry.is_empty.any()
+        or not frame.geometry.is_valid.all()
+        or not frame.geom_type.isin(['Polygon', 'MultiPolygon']).all()
+    ):
         raise ValueError('Invalid polygon in municipal geometry')
 
 
 def _version(frame: gpd.GeoDataFrame) -> str:
-    if ('geometry_version' not in frame or frame.geometry_version.isna().any()
-            or frame.geometry_version.nunique() != 1):
+    if 'geometry_version' not in frame or frame.geometry_version.isna().any() or frame.geometry_version.nunique() != 1:
         raise ValueError('Exactly one geometry_version is required')
     version = frame.geometry_version.iloc[0]
     if version not in ('2019', '2023'):
@@ -95,12 +98,16 @@ def load_ms_municipalities(asset: RawAsset, geometry_version: Literal['2019', '2
     if not frame.area_m2.map(lambda area: math.isfinite(area) and area > 0).all():
         raise ValueError('Invalid projected municipal area')
     frame.attrs = {
-        'geometry_version': geometry_version, 'source_crs': frame.crs.to_string(),
-        'area_crs': 'EPSG:6933', 'display_crs': 'EPSG:4326',
-        'asset_sha256': asset.sha256, 'source_url': asset.source_url,
+        'geometry_version': geometry_version,
+        'source_crs': frame.crs.to_string(),
+        'area_crs': 'EPSG:6933',
+        'display_crs': 'EPSG:4326',
+        'asset_sha256': asset.sha256,
+        'source_url': asset.source_url,
         'retrieved_at': asset.retrieved_at.isoformat(),
         'http_metadata': dict(asset.http_metadata),
-        'columns': list(frame.columns), 'attribution': 'IBGE',
+        'columns': list(frame.columns),
+        'attribution': 'IBGE',
     }
     return frame
 
@@ -111,8 +118,9 @@ def to_wgs84(municipalities: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
     return municipalities.to_crs(4326)
 
 
-def study_region_ids(geometry_2019: gpd.GeoDataFrame, geometry_2023: gpd.GeoDataFrame,
-                     tres_lagoas_code: str) -> set[str]:
+def study_region_ids(
+    geometry_2019: gpd.GeoDataFrame, geometry_2023: gpd.GeoDataFrame, tres_lagoas_code: str
+) -> set[str]:
     """Union the focal code and polygons touching its boundary in either version."""
     result = {tres_lagoas_code}
     for frame, expected in ((geometry_2019, '2019'), (geometry_2023, '2023')):
@@ -126,32 +134,49 @@ def study_region_ids(geometry_2019: gpd.GeoDataFrame, geometry_2023: gpd.GeoData
     return result
 
 
-def study_region_manifest(geometry_2019: gpd.GeoDataFrame, geometry_2023: gpd.GeoDataFrame,
-                          tres_lagoas_code: str) -> dict:
+def study_region_manifest(
+    geometry_2019: gpd.GeoDataFrame, geometry_2023: gpd.GeoDataFrame, tres_lagoas_code: str
+) -> dict:
     """JSON-serializable region definition for the pipeline's immutable manifest."""
     codes = study_region_ids(geometry_2019, geometry_2023, tres_lagoas_code)
-    names = {version: dict(zip(frame.CD_MUN, frame.NM_MUN)) for version, frame in
-             (('2019', geometry_2019), ('2023', geometry_2023))}
+    names = {
+        version: dict(zip(frame.CD_MUN, frame.NM_MUN))
+        for version, frame in (('2019', geometry_2019), ('2023', geometry_2023))
+    }
     return {
         'tres_lagoas_code': tres_lagoas_code,
         'predicate': 'touches (shared boundary or vertex); union of 2019 and 2023 plus focal code',
         'boundary_rule': 'covers; smallest seven-digit IBGE code wins',
-        'municipalities': [{'code': code, 'names': {version: values.get(code) for version, values in names.items()}}
-                           for code in sorted(codes)],
+        'municipalities': [
+            {'code': code, 'names': {version: values.get(code) for version, values in names.items()}}
+            for code in sorted(codes)
+        ],
         'sources': {'2019': dict(geometry_2019.attrs), '2023': dict(geometry_2023.attrs)},
     }
 
 
 def _normalized_name(name: str) -> str:
-    return ' '.join(''.join(character for character in unicodedata.normalize('NFKD', name)
-                           if not unicodedata.combining(character)).upper().split())
+    return ' '.join(
+        ''.join(character for character in unicodedata.normalize('NFKD', name) if not unicodedata.combining(character))
+        .upper()
+        .split()
+    )
 
 
-ASSIGNMENT_COLUMNS = [*Detection.__dataclass_fields__, 'municipality_code', 'municipality_name',
-                      'geometry_version', 'candidate_codes', 'on_boundary', 'source_disagreement']
+ASSIGNMENT_COLUMNS = [
+    *Detection.__dataclass_fields__,
+    'municipality_code',
+    'municipality_name',
+    'geometry_version',
+    'candidate_codes',
+    'on_boundary',
+    'source_disagreement',
+]
 
 
-def assign_detections(detections: Sequence[Detection], municipalities: gpd.GeoDataFrame) -> tuple[pd.DataFrame, SpatialAudit]:
+def assign_detections(
+    detections: Sequence[Detection], municipalities: gpd.GeoDataFrame
+) -> tuple[pd.DataFrame, SpatialAudit]:
     """Assign by point coverage, retaining unmatched rows and INPE name discrepancies."""
     _validate_municipalities(municipalities)
     version = _version(municipalities)
@@ -161,10 +186,16 @@ def assign_detections(detections: Sequence[Detection], municipalities: gpd.GeoDa
     assigned = unmatched = boundary = disagreement = 0
     seen = set()
     for detection in detections:
-        if not (math.isfinite(detection.latitude) and math.isfinite(detection.longitude)
-                and -90 <= detection.latitude <= 90 and -180 <= detection.longitude <= 180):
-            raise SpatialAssignmentError(f'Invalid coordinate for detection {detection.id}',
-                                         SpatialAudit(len(rows) + 1, assigned, unmatched, boundary, disagreement, 1, version))
+        if not (
+            math.isfinite(detection.latitude)
+            and math.isfinite(detection.longitude)
+            and -90 <= detection.latitude <= 90
+            and -180 <= detection.longitude <= 180
+        ):
+            raise SpatialAssignmentError(
+                f'Invalid coordinate for detection {detection.id}',
+                SpatialAudit(len(rows) + 1, assigned, unmatched, boundary, disagreement, 1, version),
+            )
         key = detection.id, detection.asset_sha256
         if key in seen:
             raise ValueError('Duplicate observation identity (id, asset_sha256)')
@@ -183,9 +214,17 @@ def assign_detections(detections: Sequence[Detection], municipalities: gpd.GeoDa
             disagreement += int(source_disagreement)
         else:
             unmatched += 1
-        rows.append({**asdict(detection), 'municipality_code': code, 'municipality_name': name,
-                     'geometry_version': version, 'candidate_codes': tuple(candidates.CD_MUN),
-                     'on_boundary': on_boundary, 'source_disagreement': source_disagreement})
+        rows.append(
+            {
+                **asdict(detection),
+                'municipality_code': code,
+                'municipality_name': name,
+                'geometry_version': version,
+                'candidate_codes': tuple(candidates.CD_MUN),
+                'on_boundary': on_boundary,
+                'source_disagreement': source_disagreement,
+            }
+        )
     result = pd.DataFrame(rows, columns=ASSIGNMENT_COLUMNS)
     result.attrs['geometry_version'] = version
     return result, SpatialAudit(len(rows), assigned, unmatched, boundary, disagreement, 0, version)
@@ -197,8 +236,9 @@ def compare_assignments(assignments_2019: pd.DataFrame, assignments_2023: pd.Dat
     for frame, version in ((assignments_2019, '2019'), (assignments_2023, '2023')):
         if not frame.empty and set(frame.geometry_version) != {version}:
             raise ValueError(f'Expected geometry_version {version}')
-    comparison = assignments_2019.merge(assignments_2023, on=keys, how='outer',
-                                        suffixes=('_2019', '_2023'), validate='one_to_one', indicator=True)
+    comparison = assignments_2019.merge(
+        assignments_2023, on=keys, how='outer', suffixes=('_2019', '_2023'), validate='one_to_one', indicator=True
+    )
     if not comparison['_merge'].eq('both').all():
         raise ValueError('Both geometry assignments must contain the same observations')
     left, right = comparison.municipality_code_2019, comparison.municipality_code_2023
