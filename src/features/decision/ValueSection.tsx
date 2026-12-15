@@ -77,7 +77,7 @@ function Assumptions({ plan, edited, onChange, onApply, onReset }: {
   };
   return (
     <form className="value-assumptions" onSubmit={submit} aria-label="Premissas de valor e ações">
-      <div className="study-table-scroll">
+      <div className="study-table-scroll value-assumptions-table">
         <table>
           <caption>Premissas (editáveis)</caption>
           <thead><tr><th>Premissa</th><th>Valor</th><th>Tipo</th><th>Fonte e observação</th></tr></thead>
@@ -101,7 +101,7 @@ function Assumptions({ plan, edited, onChange, onApply, onReset }: {
                   </label>
                   <span className="value-unit">{x.cost_unit}{x.radius_m ? ` · raio ${x.radius_m / 1000} km` : ''}</span>
                 </td>
-                <td><DataBadge kind="hypothesis" /></td>
+                <td><DataBadge kind="hypothesis">Hipótese</DataBadge></td>
                 <td>
                   {x.reference ? <>{x.reference}{x.doi && <> · <a href={`https://doi.org/${x.doi}`} target="_blank" rel="noreferrer">doi:{x.doi}</a></>}</> : 'Sem referência verificada.'}{' '}
                   {x.note}
@@ -110,9 +110,9 @@ function Assumptions({ plan, edited, onChange, onApply, onReset }: {
             ))}
             <tr>
               <th scope="row">Orçamento anual</th>
-              <td><input type="number" min={0} step={10000} aria-label="Orçamento anual (R$)" value={edited.budget_brl}
+              <td><input className="value-wide" type="number" min={0} step={10000} aria-label="Orçamento anual (R$)" value={edited.budget_brl}
                 onChange={(e) => onChange({ ...edited, budget_brl: num(e.target.value) })} /> R$</td>
-              <td><DataBadge kind="hypothesis" /></td>
+              <td><DataBadge kind="hypothesis">Hipótese</DataBadge></td>
               <td>{a.costs_note}</td>
             </tr>
           </tbody>

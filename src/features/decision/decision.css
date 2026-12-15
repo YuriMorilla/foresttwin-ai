@@ -441,7 +441,7 @@
   gap: var(--space-3);
 }
 .value-assumptions input {
-  width: 9ch;
+  width: 11ch;
   min-height: 32px;
   padding: var(--space-1) var(--space-2);
   border: 1px solid var(--border-strong);
@@ -491,4 +491,11 @@
 .value-kpis .kpi-value {
   font-size: var(--text-xl);
   overflow-wrap: anywhere;
+}
+.value-assumptions-table {
+  max-height: none;
+  overflow-x: auto;
+}
+.value-assumptions input.value-wide {
+  width: 15ch;
 }
