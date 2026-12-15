@@ -129,6 +129,7 @@ def year_sources(grid, year, rain, veg, detections) -> tuple[Sources, np.ndarray
     eligible = np.flatnonzero(np.nan_to_num(fraction, nan=0.0) >= DEFAULT_MIN_FRACTION)
     cells = grid.iloc[eligible][['x', 'y', 'municipality_code', 'rain_node', 'road_km', 'urban_km']].copy()
     cells['fraction'] = fraction[eligible]
+    cells['grid_index'] = eligible
     in_year = detections[detections.year.eq(year)]
     coverage = (pd.Timestamp(f'{year}-01-01T00:00Z'), pd.Timestamp(f'{year}-12-31T23:59:59Z'))
     return Sources(cells.reset_index(drop=True), rain, veg, in_year[['observed_at', 'x', 'y']], coverage), eligible

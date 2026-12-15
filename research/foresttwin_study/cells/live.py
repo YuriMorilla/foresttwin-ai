@@ -91,6 +91,7 @@ def issue(root: Path, as_of: pd.Timestamp, size_m: int = DEFAULT_SIZE_M) -> dict
     status = {}
     cells = grid[['x', 'y', 'municipality_code', 'rain_node', 'road_km', 'urban_km']].copy()
     cells['fraction'] = grid['fraction_2025']  # the latest yearly map before today
+    cells['grid_index'] = np.arange(len(grid))
 
     nodes = pd.read_csv(work / 'rain-nodes.csv')
     end = local_day(as_of) - pd.Timedelta(days=RAIN_LAG_DAYS)

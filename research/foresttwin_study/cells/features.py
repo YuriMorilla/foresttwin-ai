@@ -108,7 +108,9 @@ class VegetationLog:
 class Sources:
     """Inputs as collected: cells (static), rain, vegetation and detections."""
 
-    cells: pd.DataFrame  # x, y (UTM 22S), municipality_code, rain_node, fraction, road_km, urban_km
+    # x, y (UTM 22S), municipality_code, rain_node, fraction, road_km, urban_km, and grid_index:
+    # the row in the full grid, which is what vegetation observations refer to.
+    cells: pd.DataFrame
     rain: pd.DataFrame | None = None  # rows: local days; columns: rain_node index 0..K-1; NaN = missing
     vegetation: VegetationLog | None = None
     detections: pd.DataFrame | None = None  # observed_at (UTC), x, y — reference satellite only
@@ -190,7 +192,12 @@ def cell_features(as_of: pd.Timestamp, sources: Sources) -> pd.DataFrame:
     )
     out['rain_7d_log1p'], out['rain_30d_log1p'], out['dry_days'] = _rain(as_of, sources, n)
     if sources.vegetation is not None:
-        out['ndvi'], out['ndmi'], age = sources.vegetation.latest(as_of - VEGETATION_LAG, n)
+        grid_index = (
+            cells['grid_index'].to_numpy(np.int64) if 'grid_index' in cells else np.arange(n, dtype=np.int64)
+        )
+        size = int(max(grid_index.max(initial=-1), sources.vegetation.cell_index.max(initial=-1))) + 1
+        ndvi, ndmi, age = sources.vegetation.latest(as_of - VEGETATION_LAG, size)
+        out['ndvi'], out['ndmi'], age = ndvi[grid_index], ndmi[grid_index], age[grid_index]
         out['vegetation_age_days'] = age + VEGETATION_LAG / pd.Timedelta(days=1)  # age at issue time
     else:
         out['ndvi'] = out['ndmi'] = out['vegetation_age_days'] = np.full(n, np.nan)

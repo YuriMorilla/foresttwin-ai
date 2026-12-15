@@ -199,3 +199,10 @@ def test_feature_sets_share_the_calendar_baseline():
     for name, names in FEATURE_SETS.items():
         assert names[: len(FEATURE_SETS['calendar'])] == FEATURE_SETS['calendar'], name
     assert FEATURE_SETS['full'] == FEATURE_NAMES
+
+
+def test_vegetation_follows_grid_index_when_only_some_cells_are_eligible():
+    log = veg([(0, '2025-08-15T13:30Z', 0.1, 0.0), (7, '2025-08-15T13:30Z', 0.9, 0.5)])
+    subset = CELLS.iloc[[1]].assign(grid_index=[7]).reset_index(drop=True)
+    f = cell_features(AS_OF, sources(cells=subset, vegetation=log))
+    assert f['ndvi'].tolist() == pytest.approx([0.9])
