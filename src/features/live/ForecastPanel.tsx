@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { z } from 'zod';
 import { displayTime } from './monitorData';
 import { ForecastStudy } from './ForecastStudy';
+import { ForecastV2Study } from './ForecastV2Study';
 
 const timestamp = z.string().datetime({ offset: true });
 const score = z.number().min(0).max(1).nullable();
@@ -369,6 +370,7 @@ export function ForecastPanel({
             </a>
           </p>
           <ForecastStudy modelSha={data.model?.sha256} />
+          <ForecastV2Study />
         </>
       )}
     </section>

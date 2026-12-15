@@ -774,6 +774,7 @@ def main():
     parser.add_argument('--repo-root', type=Path, default=Path.cwd())
     parser.add_argument('--watch', action='store_true')
     parser.add_argument('--no-refresh-sources', action='store_true')
+    parser.add_argument('--no-shadow', action='store_true', help='skip the v2 shadow issuance (ADR 0007)')
     args = parser.parse_args()
     while True:
         try:
@@ -787,6 +788,19 @@ def main():
             if not args.watch:
                 raise
             logging.exception('Forecast cycle failed')
+        if not args.no_shadow:
+            # The v2 shadow runs after v1 and can never block or alter it.
+            from . import forecast_shadow
+
+            try:
+                shadow = forecast_shadow.collect(args.repo_root.resolve())
+                print(
+                    f'{shadow["as_of"]} | forecast72h v2 shadow | '
+                    + ', '.join(f'{r["municipality_code"]}:{r["status"]}' for r in shadow['forecasts']),
+                    flush=True,
+                )
+            except Exception:
+                logging.exception('Shadow forecast cycle failed')
         if not args.watch:
             return
         time.sleep(600)
