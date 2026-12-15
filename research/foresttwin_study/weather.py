@@ -10,12 +10,9 @@ from pathlib import Path
 import argparse
 import io
 import json
-import os
 import shutil
-import subprocess
 import unicodedata
 import zipfile
-from urllib.request import urlopen, Request
 
 import numpy as np
 import pandas as pd
@@ -26,6 +23,7 @@ from sklearn.metrics import average_precision_score, brier_score_loss
 from sklearn.preprocessing import StandardScaler
 
 from .contracts import RawAsset
+from .http import fetch_bytes
 from .dataset import build_panel
 from .evaluation import _features, _threshold, _confusion
 from .export import atomic_json
@@ -53,6 +51,7 @@ PROTOCOL = {
                     'primary': 'paired Brier and AP on identical municipality-days, coverage reported separately',
                     'budget': 'at most 1 regional verification per day; no operational dispatch'},
 }
+ARCHIVE_HOSTS = frozenset({'portal.inmet.gov.br', 'dataserver-coids.inpe.br', 'geoftp.ibge.gov.br'})
 
 
 def download_inputs(raw: Path) -> None:
@@ -68,20 +67,10 @@ def download_inputs(raw: Path) -> None:
             continue
         temporary = path.with_suffix('.part')
         try:
-            try:
-                with urlopen(Request(url, headers={'User-Agent':'ForestTwin-Research/1.0'}), timeout=60) as response:
-                    if response.geturl().split('/')[2] != url.split('/')[2]:
-                        raise ValueError('Unapproved download redirect')
-                    with temporary.open('wb') as destination:
-                        while chunk := response.read(1024*1024):
-                            destination.write(chunk)
-                            if destination.tell() > 150_000_000:
-                                raise ValueError('Annual source exceeds 150 MB')
-            except OSError:
-                if os.name != 'nt':
-                    raise
-                environment = {**os.environ, 'FORESTTWIN_DOWNLOAD_URL':url, 'FORESTTWIN_DOWNLOAD_PATH':str(temporary)}
-                subprocess.run(['pwsh','-NoProfile','-Command', 'Invoke-WebRequest $env:FORESTTWIN_DOWNLOAD_URL -OutFile $env:FORESTTWIN_DOWNLOAD_PATH -MaximumRedirection 0 -TimeoutSec 180'], env=environment, check=True, timeout=200)
+            payload = fetch_bytes(url, allowed_hosts=ARCHIVE_HOSTS, max_bytes=150_000_000,
+                                  timeout=(30, 900), retries=2, backoff_seconds=5)
+            with temporary.open('wb') as destination:
+                destination.write(payload)
             if temporary.stat().st_size > 150_000_000:
                 raise ValueError('Annual source exceeds 150 MB')
             validate_zip(temporary.read_bytes())

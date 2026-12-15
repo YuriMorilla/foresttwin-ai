@@ -10,14 +10,14 @@ import hashlib
 import json
 import math
 from pathlib import Path
-import shutil
-import subprocess
 import threading
 import time
-from urllib.parse import urlencode, urlsplit
+from urllib.parse import urlencode
 from uuid import uuid4
 
 from pyproj import Geod
+
+from .http import HTTPStatusError, fetch_bytes
 
 
 SCHEMA = 'foresttwin.detection-weather.v1'
@@ -123,47 +123,14 @@ def normalize(payload, detection):
             'error': None if count else 'Sem valores meteorológicos válidos na janela solicitada.', 'series': series}
 
 
-class HTTPError(OSError):
-    def __init__(self, status, payload=b''):
-        super().__init__(f'Open-Meteo HTTP {status}')
-        self.status = status
-        self.payload = payload
+# Kept as an alias: callers and tests read ``.status``/``.payload``.
+HTTPError = HTTPStatusError
 
 
 def get_url(url):
     """Bounded HTTPS-only transport, without redirects; retry 429 twice."""
-    parsed = urlsplit(url)
-    if (parsed.scheme != 'https' or parsed.hostname not in HOSTS or parsed.path != '/v1/forecast'
-            or parsed.username or parsed.password or parsed.port not in (None, 443) or parsed.fragment):
-        raise ValueError('URL meteorológica fora da lista HTTPS permitida')
-    for attempt in range(3):
-        result = subprocess.run(['curl.exe', '--proto', '=https', '--max-redirs', '0',
-            '--max-filesize', '5000000', '--connect-timeout', '10', '--max-time', '25',
-            '--silent', '--show-error', '--write-out', '\n%{http_code}', url],
-            capture_output=True, timeout=30)
-        if result.returncode and shutil.which('pwsh'):
-            result = subprocess.run(['pwsh', '-NoProfile', '-Command',
-                "$ErrorActionPreference='Stop'; $u=[Console]::In.ReadToEnd(); "
-                "$h=[Net.Http.HttpClientHandler]::new(); $h.AllowAutoRedirect=$false; "
-                "$c=[Net.Http.HttpClient]::new($h); $c.Timeout=[TimeSpan]::FromSeconds(25); "
-                "$r=$c.GetAsync($u,[Net.Http.HttpCompletionOption]::ResponseHeadersRead).GetAwaiter().GetResult(); "
-                "$s=$r.Content.ReadAsStreamAsync().GetAwaiter().GetResult(); $b=[byte[]]::new(65536); "
-                "$m=[IO.MemoryStream]::new(); while(($n=$s.Read($b,0,$b.Length)) -gt 0){ "
-                "if($m.Length+$n -gt 5000000){throw 'Resposta excede limite'}; $m.Write($b,0,$n) }; "
-                "$o=[Console]::OpenStandardOutput(); $a=$m.ToArray(); $o.Write($a,0,$a.Length); "
-                "$tail=[Text.Encoding]::UTF8.GetBytes([char]10+[string][int]$r.StatusCode); "
-                "$o.Write($tail,0,$tail.Length); $s.Dispose(); $r.Dispose(); $c.Dispose()"],
-                input=url.encode(), capture_output=True, timeout=30)
-        result.check_returncode()
-        body, _, code = result.stdout.rpartition(b'\n')
-        if len(body) > 5_000_000 or not code.isdigit():
-            raise ValueError('Resposta meteorológica inválida/excede limite')
-        status = int(code)
-        if status == 200:
-            return body
-        if status != 429 or attempt == 2:
-            raise HTTPError(status, body)
-        time.sleep(2 ** (attempt + 1))
+    return fetch_bytes(url, allowed_hosts=HOSTS, allowed_paths={'/v1/forecast'},
+                       max_bytes=5_000_000, timeout=(10, 25), retries=2, retry_statuses={429})
 
 
 def write_immutable(path, content):
@@ -228,7 +195,7 @@ def _acquire(directory, url, detection, now, fetch, *, clock=None):
             write_immutable(request, json.dumps(metadata, sort_keys=True).encode())
         attempt['status'] = result['status']
         return result, metadata
-    except (ValueError, KeyError, TypeError, OSError, subprocess.SubprocessError) as exc:
+    except (ValueError, KeyError, TypeError, OSError) as exc:
         if raw is None and getattr(exc, 'payload', b''):
             raw = exc.payload
             digest = hashlib.sha256(raw).hexdigest()
@@ -289,7 +256,7 @@ def collect(root, *, now=None, fetch=None, retry_after=timedelta(hours=6)):
         try:
             result, metadata = acquire(directory, url, detection, now, fetch, clock=clock)
             return {**base, **result, **metadata}
-        except (ValueError, KeyError, TypeError, OSError, subprocess.SubprocessError) as exc:
+        except (ValueError, KeyError, TypeError, OSError) as exc:
             base['error'] = str(exc)[:240]
             base['sha256'] = getattr(exc, 'weather_sha256', None)
             base['retrieved_at'] = getattr(exc, 'weather_retrieved_at', iso(clock()))

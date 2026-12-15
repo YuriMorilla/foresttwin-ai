@@ -11,12 +11,12 @@ import json
 import math
 import os
 from pathlib import Path
-import subprocess
 import tempfile
 import time
-import shutil
 import threading
-from urllib.parse import urlencode, urlsplit
+from urllib.parse import urlencode
+
+from .http import fetch_bytes
 
 BASE = 'https://apitempo.inmet.gov.br/'
 STATIONS = {'A704': 'Três Lagoas', 'A756': 'Água Clara', 'A710': 'Paranaíba'}
@@ -36,34 +36,11 @@ MODEL_FIELDS = {'temperature_2m': ('temperature_c', '°C', -90, 65),
                 'wind_speed_10m': ('wind_kmh', 'km/h', 0, 540),
                 'wind_direction_10m': ('wind_direction_deg', '°', 0, 360)}
 AUDIT_LOCK = threading.Lock()
+RECENT_HOSTS = frozenset({'apitempo.inmet.gov.br', 'api.open-meteo.com'})
 
 
 def get_url(url):
-    parsed = urlsplit(url)
-    if (parsed.scheme != 'https' or parsed.hostname not in {'apitempo.inmet.gov.br', 'api.open-meteo.com'}
-            or parsed.username or parsed.password or parsed.port not in (None, 443)):
-        raise ValueError('URL meteorológica fora da lista HTTPS permitida')
-    result = subprocess.run(['curl.exe', '--fail', '--proto', '=https', '--max-redirs', '0',
-                             '--max-filesize', '5000000', '--connect-timeout', '10', '--max-time', '25',
-                             '--silent', '--show-error', url],
-                            capture_output=True, timeout=30)
-    if result.returncode and shutil.which('pwsh'):
-        result = subprocess.run(['pwsh', '-NoProfile', '-Command',
-            "$ErrorActionPreference='Stop'; $u=[Console]::In.ReadToEnd(); "
-            "$h=[Net.Http.HttpClientHandler]::new(); $h.AllowAutoRedirect=$false; "
-            "$c=[Net.Http.HttpClient]::new($h); $c.Timeout=[TimeSpan]::FromSeconds(25); "
-            "$r=$c.GetAsync($u,[Net.Http.HttpCompletionOption]::ResponseHeadersRead).GetAwaiter().GetResult(); "
-            "if([int]$r.StatusCode -ge 300){throw 'HTTP meteorológico indisponível'}; "
-            "$s=$r.Content.ReadAsStreamAsync().GetAwaiter().GetResult(); $b=[byte[]]::new(65536); "
-            "$m=[IO.MemoryStream]::new(); while(($n=$s.Read($b,0,$b.Length)) -gt 0){ "
-            "if($m.Length+$n -gt 5000000){throw 'Resposta excede limite'}; $m.Write($b,0,$n) }; "
-            "$o=[Console]::OpenStandardOutput(); $a=$m.ToArray(); $o.Write($a,0,$a.Length); "
-            "$s.Dispose(); $r.Dispose(); $c.Dispose()"],
-            input=url.encode(), capture_output=True, timeout=30)
-    result.check_returncode()
-    if len(result.stdout) > 5_000_000:
-        raise ValueError('Resposta meteorológica excede limite')
-    return result.stdout
+    return fetch_bytes(url, allowed_hosts=RECENT_HOSTS, max_bytes=5_000_000, timeout=(10, 25), retries=0)
 
 
 def get(path):
@@ -203,7 +180,7 @@ def collect(root, *, now=None):
                 entry['observations'] = normalize(json.loads(payload), code, now)
                 entry['status'] = 'available' if entry['observations'] else 'unavailable'
                 entry['reason'] = None if entry['observations'] else 'Sem observações válidas no intervalo.'
-        except (ValueError, KeyError, TypeError, subprocess.SubprocessError, OSError) as exc:
+        except (ValueError, KeyError, TypeError, OSError) as exc:
             entry['reason'] = str(exc)[:240]
         return entry
     with ThreadPoolExecutor(max_workers=3) as pool:
@@ -228,7 +205,7 @@ def collect(root, *, now=None):
             entry.update(normalize_model(json.loads(payload), retrieved))
             entry.update(retrieved_at=retrieved.isoformat(), sha256=digest, status='available')
             attempt['status'] = 'available'
-        except (ValueError, KeyError, TypeError, subprocess.SubprocessError, OSError) as exc:
+        except (ValueError, KeyError, TypeError, OSError) as exc:
             reason = str(exc)[:240]
             attempt.update(status='unavailable', reason=reason)
             # Keep the original valid sample and its clocks, while making this failure visible.

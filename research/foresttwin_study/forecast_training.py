@@ -11,7 +11,6 @@ from hashlib import sha256
 import json
 import math
 from pathlib import Path
-import subprocess
 from urllib.parse import urlencode
 
 import numpy as np
@@ -23,6 +22,7 @@ from sklearn.preprocessing import StandardScaler
 from .contracts import RawAsset
 from .evaluation import _threshold, _confusion
 from .export import atomic_json
+from .http import fetch_bytes
 from .geography import assign_detections, load_ms_municipalities
 from .observations import parse_inpe_archive
 from .weather_recent import LOCATIONS
@@ -60,6 +60,7 @@ PROTOCOL = {
     'prospective': {'start': '2027-01-01T00:00:00Z', 'end': '2028-01-01T00:00:00Z',
                     'status': 'not_started', 'requirement': 'Freeze model/hash and policy before start; preserve every issued prediction and actually ingested inputs; separately audit coverage, Brier/AP/calibration and false verification budget. Human-approved policy required.'},
 }
+GFS_HISTORY_HOSTS = frozenset({'historical-forecast-api.open-meteo.com'})
 
 
 def canonical_digest(value):
@@ -139,12 +140,8 @@ def fetch_year(root, year, location=None):
             raise ValueError('Cached GFS source mismatch')
     else:
         print(f'Fetching GFS {year} {location[0] if location else "all"}', flush=True)
-        attempt = subprocess.run(['curl.exe', '--fail', '--retry', '2', '--retry-delay', '3', '--proto', '=https', '--max-redirs', '0',
-            '--max-filesize', '20000000', '--connect-timeout', '15', '--max-time', '180', '--silent', '--show-error', url], capture_output=True, timeout=560)
-        attempt.check_returncode()
-        payload = attempt.stdout
-        if len(payload) > 20_000_000:
-            raise ValueError('GFS response size exceeded')
+        payload = fetch_bytes(url, allowed_hosts=GFS_HISTORY_HOSTS, allowed_paths={'/v1/forecast'},
+                              max_bytes=20_000_000, timeout=(15, 180), retries=2, backoff_seconds=3)
         digest = sha256(payload).hexdigest()
         raw = directory/(digest+'.json')
         if not raw.exists():
