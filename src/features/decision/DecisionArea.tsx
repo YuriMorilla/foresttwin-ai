@@ -2,6 +2,7 @@ import { lazy, Suspense } from 'react';
 import { LimitationNotice } from '../../app/ui/LimitationNotice';
 import { CellRiskSection } from './CellRiskSection';
 import { OccurrenceRegister } from './OccurrenceRegister';
+import { ReportLauncher } from '../report/ReportLauncher';
 import { PageSkeleton } from '../../app/Skeletons';
 import './decision.css';
 
@@ -28,6 +29,10 @@ export function DecisionArea() {
       <section className="decision-section" aria-labelledby="decision-occurrences-title">
         <h2 id="decision-occurrences-title">Registro de ocorrências de campo</h2>
         <OccurrenceRegister />
+      </section>
+      <section className="decision-section" aria-labelledby="decision-report-title">
+        <h2 id="decision-report-title">Relatório em PDF</h2>
+        <ReportLauncher />
       </section>
       <Suspense fallback={<PageSkeleton label="Carregando demonstração…" />}>
         <TwinWorkspace />

@@ -32,6 +32,7 @@ export default defineConfig({
       '@mui/icons-material/LastPage',
       '@mui/icons-material/LightModeOutlined',
       '@mui/icons-material/PlaceOutlined',
+      '@mui/icons-material/PrintOutlined',
       '@mui/icons-material/RefreshOutlined',
       '@mui/icons-material/SettingsBrightnessOutlined',
       '@mui/icons-material/TuneOutlined',

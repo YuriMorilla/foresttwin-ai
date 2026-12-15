@@ -1,4 +1,4 @@
-export type Area = 'map' | 'forecast' | 'decision';
+export type Area = 'map' | 'forecast' | 'decision' | 'report';
 export type Period = '24h' | '7d' | '30d' | '2025';
 export const PERIODS: { id: Period; label: string; hours: 24 | 168 | 720 | null }[] = [
   { id: '24h', label: '24 h', hours: 24 },
@@ -25,7 +25,7 @@ export function parseRoute(search: string): ParsedRoute {
   const view = params.get('view');
   const period = params.get('period');
   if (view && view in LEGACY) return { ...LEGACY[view], legacy: true };
-  const area: Area = view === 'forecast' || view === 'decision' ? view : 'map';
+  const area: Area = view === 'forecast' || view === 'decision' || view === 'report' ? view : 'map';
   return { area, period: isPeriod(period) ? period : '2025', legacy: false };
 }
 
@@ -34,6 +34,12 @@ export function routeSearch(current: string, route: Route): string {
   const params = new URLSearchParams(current);
   const next = new URLSearchParams();
   next.set('view', route.area);
+  if (route.area === 'report') {
+    for (const key of ['area', 'from', 'to']) {
+      const value = params.get(key);
+      if (value) next.set(key, value);
+    }
+  }
   if (route.area === 'map') next.set('period', route.period ?? '2025');
   if (route.area === 'map' && (route.period ?? '2025') === '2025') {
     for (const key of ['detection', 'example']) {
