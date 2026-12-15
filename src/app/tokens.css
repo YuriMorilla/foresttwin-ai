@@ -44,6 +44,8 @@
   --data-observation: #e0682f;
   --data-model: #5560c9;
   --data-simulated: #9b4a8f;
+  --data-field: var(--success-500);
+  --data-hypothesis: var(--warning-500);
 
   /* Spacing, 4 px base */
   --space-1: 4px;

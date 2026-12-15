@@ -319,6 +319,16 @@ a > svg.MuiSvgIcon-root,
   border: 1px solid var(--data-simulated);
 }
 
+.data-badge[data-kind='field'] i {
+  background: var(--data-field);
+  border-radius: 1px;
+  transform: rotate(45deg);
+}
+.data-badge[data-kind='hypothesis'] i {
+  border: 2px dashed var(--data-hypothesis);
+  background: transparent;
+}
+
 /* KPI cards */
 .kpi {
   display: grid;
