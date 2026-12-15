@@ -71,6 +71,14 @@ pnpm collect:schedule
 
 Roda os coletores em horários fixos de Campo Grande (INPE, meteorologia/previsão e contexto das detecções a cada 10 min; células às 00:20) e grava o resultado de cada execução em `public/runtime/collection-status.json`. `pnpm collect:status` mostra esse arquivo. Uma execução avulsa: `uv run --project research --locked python -m foresttwin_study.schedule --repo-root . run inpe`. Para não depender de um terminal aberto, rode você mesmo `powershell -ExecutionPolicy Bypass -File scripts/register-collection-tasks.ps1` (registra tarefas no Agendador do Windows; `-Remove` as apaga). Uma falha não apaga snapshots; o cabeçalho mostra "coleta falhou" com hora e mensagem.
 
+### Anos no Mapa (2021 a 2026)
+
+```powershell
+pnpm collect:year
+```
+
+Baixa os arquivos mensais do INPE de 2026 e os diários depois do último dia do mensal, filtra o satélite de referência AQUA_M-T nos cinco municípios e grava `public/runtime/inpe-2026.json` (fora do Git). Na primeira vez são algumas centenas de MB; depois só o mês corrente e os meses ainda não assentados (menos de 45 dias após o fim). O agendador roda isso todo dia às 06:40 (job `year`). Os anos fechados 2021–2024 estão versionados em `public/study/years/`; para refazê-los, `pnpm collect:years-archive`.
+
 ### Valor exposto e ações sob orçamento
 
 ```powershell
