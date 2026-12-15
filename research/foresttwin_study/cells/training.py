@@ -27,6 +27,7 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.preprocessing import StandardScaler
 
 from ..contracts import RawAsset
+from ..decision.season import annual_chance, observed_any
 from ..export import atomic_json
 from ..observations import parse_inpe_archive
 from .collect import LABEL_YEARS, study_region, workdir
@@ -447,6 +448,36 @@ def build(root: Path, size_m: int = DEFAULT_SIZE_M) -> dict:
     }
     atomic_json(replay, archive / 'replay-2025.json')
     atomic_json(replay, out / 'replay-2025.json')
+    n_cells = len(grid)
+    season_rows = test & np.isfinite(predictions[exported])
+    chance_model, days_model = annual_chance(
+        cell[season_rows], day[season_rows], predictions[exported][season_rows], n_cells
+    )
+    chance_calendar, _ = annual_chance(
+        cell[season_rows], day[season_rows], predictions['calendar'][season_rows], n_cells
+    )
+
+    def rounded(values):
+        return [None if not np.isfinite(v) else round(float(v), 6) for v in values]
+
+    season = {
+        'schema_version': '1.0',
+        'model_version': MODEL_VERSION,
+        'feature_set': exported,
+        'year': 2025,
+        'split': 'test',
+        'definition': (
+            'Chance de ao menos uma detecção orbital do satélite de referência na célula no ano, '
+            'aproximada das emissões diárias de 72 h: 1 - prod(1 - p_d)^(1/3), porque cada detecção cai em cerca '
+            'de três janelas sobrepostas. Não é chance de incêndio confirmado nem de dano.'
+        ),
+        'issues': days_model.astype(int).tolist(),
+        'chance_model': rounded(chance_model),
+        'chance_calendar': rounded(chance_calendar),
+        'observed_any': observed_any(cell[test], y[test], n_cells).tolist(),
+    }
+    atomic_json(season, archive / 'season-2025.json')
+    atomic_json(season, out / 'season-2025.json')
     grid_sha = hashlib.sha256((workdir(root, size_m) / 'grid.csv').read_bytes()).hexdigest()
     atomic_json(grid_document(grid, size_m, grid_sha), out / 'grid.json')
     log(f'exported {exported}; winners: {winners or "none"}')
