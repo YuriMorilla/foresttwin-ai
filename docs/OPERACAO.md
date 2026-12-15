@@ -55,6 +55,14 @@ Para reconstruir o contexto uma vez, execute `pnpm research:point-weather`. O hi
 
 No monitor, as abas **Meteorologia** e **Coleta e fontes** mostram as cinco sedes municipais, estações INMET, cobertura e estado das fontes independentemente. GFS atual é estimativa em ponto de referência, não média municipal. Resposta INMET vazia é indisponibilidade. O diário de revisão é local ao navegador, com identidade autodeclarada; não é confirmação independente em campo.
 
+### Risco por célula de plantio
+
+```powershell
+pnpm monitor:cells
+```
+
+Emite uma vez a estimativa do dia por célula de 1 km e grava `public/runtime/cell-risk.json`. Precisa do snapshot INPE de 30 dias cobrindo as últimas 72 h (`pnpm monitor:inpe`); sem ele todas as células se abstêm e a área Decisão diz qual fonte faltou. Chuva ERA5 e cenas Sentinel-2 são buscadas a cada emissão, com cache em `research/data/cells/live/`. O VIIRS do FIRMS só é consultado se a variável de ambiente `FIRMS_MAP_KEY` existir e não entra no modelo.
+
 ## Pesquisa e limitações
 
 Na aba **Previsão72h** do monitor, as probabilidades são experimentais para detecção orbital municipal, não ignição ou incêndio confirmado. O completo GFS/INPE não superou calendário/município em AP/Brier no teste exploratório2025; 86,19% das janelas selecionadas no limiar foram falsamente positivas. Janelas sobrepostas não são alertas/incidentes independentes. A validação prospectiva permanece pendente.
@@ -66,9 +74,10 @@ O estudo original em `public/study/` preserva teste temporal e espacial: melhora
 - [Previsão municipal contínua](research/CONTINUOUS_FORECAST.md)
 - [Monitor INPE](research/LIVE_INPE.md)
 - [Silvicultura](research/MAPBIOMAS_CONTEXT.md)
+- [Risco por célula de plantio](research/CELL_RISK.md)
 - [Arquivo histórico GFS — documentação do provedor](https://open-meteo.com/en/docs/historical-forecast-api)
 
-`pnpm research:weather`, `pnpm research:forecast` e `pnpm research:silviculture` reproduzem extensões. O original usa `uv run --project research --locked python -m foresttwin_study build --repo-root .`. Esses comandos consultam fontes externas e preservam brutos/versionamento; não são necessários para abrir os bundles existentes.
+`pnpm research:weather`, `pnpm research:forecast`, `pnpm research:silviculture`, `pnpm research:cells:collect` e `pnpm research:cells:train` reproduzem extensões. O original usa `uv run --project research --locked python -m foresttwin_study build --repo-root .`. Esses comandos consultam fontes externas e preservam brutos/versionamento; não são necessários para abrir os bundles existentes.
 
 ## Verificação e segurança
 

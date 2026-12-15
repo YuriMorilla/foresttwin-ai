@@ -58,7 +58,7 @@ O pedido da fase 2 (Bloco B) foi prever por célula dentro dos plantios, em vez 
 
 ## Resultado
 
-Ver a seção "Resultado do teste 2025" em `docs/research/CELL_RISK.md` e `public/cells/evaluation.json`. A conclusão publicada no JSON, na interface e no README é a gerada pelo critério acima, sem ajuste olhando o teste.
+**No teste 2025, nenhum conjunto supera calendário + município** com IC 95% excluindo zero em AP e em Brier (118 células-dia positivas em 3.399.807). Focos vizinhos, chuva e o conjunto completo têm só ganho de Brier da ordem de 10⁻⁹; vegetação e paisagem são indistinguíveis. Detalhes na seção "Resultado do teste 2025" em `docs/research/CELL_RISK.md` e `public/cells/evaluation.json`. A conclusão publicada no JSON, na interface e no README é a gerada pelo critério acima, sem ajuste olhando o teste.
 
 ## Alternativas consideradas
 
