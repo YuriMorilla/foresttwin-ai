@@ -22,7 +22,7 @@ test('historical point opens its real GFS context from a marker and exports the 
   ).toBeVisible();
   await expect(
     page.getByRole('navigation', { name: 'Áreas da apresentação' }).getByRole('link'),
-  ).toHaveCount(4);
+  ).toHaveCount(3);
   await expect(page.getByRole('button', { name: 'Apresentação' })).toHaveCount(
     0,
   );
@@ -99,12 +99,12 @@ test('weather failure leaves historical points usable and removed FireOps URLs r
   page,
 }) => {
   await page.goto('/?view=operations');
-  await expect(page.getByRole('heading', { name: 'Monitor regional', exact: true })).toBeVisible();
-  await expect(page).toHaveURL(/view=live/);
+  await expect(page.getByRole('heading', { name: 'Detecções recentes', exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/view=map&period=7d/);
   await page.route('**/weather/detections.json', (route) =>
     route.fulfill({ status: 503, body: '{}' }),
   );
-  await page.getByRole('link', { name: 'Histórico', exact: true }).click();
+  await page.getByRole('button', { name: '2025', exact: true }).click();
   await page.getByText('Lista de detecções').click();
   await page
     .getByRole('button', { name: `Selecionar detecção ${point.detection_id}` })

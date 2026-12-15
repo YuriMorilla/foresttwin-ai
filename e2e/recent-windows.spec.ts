@@ -8,9 +8,10 @@ test('24h/7d/30d share map, list and CSV selection; empty state opens a historic
   await page.route('**/runtime/inpe.json', (route) => route.fulfill({ status: 503 }));
   await page.route('**/runtime/inpe-30d.json', (route) => route.fulfill({ json: recent }));
   await page.goto('/?view=live');
+  await expect(page).toHaveURL(/view=map&period=7d/);
   const map = page.getByLabel('Mapa regional do monitor INPE');
-  const windowSelect = page.getByRole('combobox', { name: 'Passagem do satélite' });
-  await expect(windowSelect).toHaveValue('168');
+  const period = (name: string) => page.getByRole('toolbar', { name: 'Período e camadas do mapa' }).getByRole('button', { name, exact: true });
+  await expect(period('7 dias')).toHaveAttribute('aria-pressed', 'true');
   await expect(map).toHaveAttribute('data-detection-count', '1');
   await expect(page.getByRole('button', { name: /AQUA_M-T/ })).toBeVisible();
   await expect(page.getByText(/1 detecção na seleção/)).toBeVisible();
@@ -24,17 +25,19 @@ test('24h/7d/30d share map, list and CSV selection; empty state opens a historic
   const { readFile } = await import('node:fs/promises');
   expect(await readFile(path!, 'utf8')).toContain(recent.detections[0].id);
 
-  await windowSelect.selectOption('24');
+  await period('24 h').click();
+  await expect(page).toHaveURL(/period=24h/);
   await expect(map).toHaveAttribute('data-detection-count', '0');
   await expect(page.getByRole('heading', { name: 'Nenhuma detecção nos lotes obtidos, cobertura parcial' })).toBeVisible();
   await expect(page.getByRole('button', { name: /AQUA_M-T/ })).toHaveCount(0);
-  await windowSelect.selectOption('720');
+  await period('30 dias').click();
   await expect(map).toHaveAttribute('data-detection-count', '1');
   await expect(page.getByRole('button', { name: /AQUA_M-T/ })).toBeVisible();
-  await windowSelect.selectOption('24');
+  await period('24 h').click();
   await expect(map).toHaveAttribute('data-detection-count', '0');
   await page.getByRole('button', { name: 'Ver uma detecção no histórico' }).click();
-  await expect(page).toHaveURL(/view=study/);
+  await expect(page).toHaveURL(/view=map&period=2025&detection=/);
+  await expect(period('2025')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByText('Exemplo histórico real · detecção orbital INPE de 2025 · não incluída no monitor recente.')).toBeVisible();
   await expect(page.getByText('Detecção orbital não confirmada')).toBeVisible();
   expect(recent.detections[0].id).not.toBe(history.detections[0].id);

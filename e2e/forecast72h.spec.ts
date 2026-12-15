@@ -38,10 +38,12 @@ test('continuous72h view preserves real issuance, horizon and reliability states
       ),
     ).toHaveCount(0);
   }
+  await expect(page.getByRole('heading', { name: 'Previsão', exact: true, level: 1 })).toBeVisible();
+  await expect(page.getByText('O modelo ainda não supera a referência de calendário.')).toBeVisible();
+  const map = page.getByLabel('Mapa da previsão de 72 horas por município');
+  await expect(map).toHaveAttribute('data-render-ready', 'true');
+  await expect(page.getByLabel('Legenda do mapa')).toContainText('Nível 1 · menos de 5%');
   await page.getByRole('button', { name: 'Localizar' }).first().click();
-  await expect(
-    page.getByRole('button', { name: 'Previsão 72h', exact: true }),
-  ).toHaveAttribute('aria-pressed', 'true');
   await page.screenshot({
     path: info.outputPath('forecast-desktop.png'),
     fullPage: true,

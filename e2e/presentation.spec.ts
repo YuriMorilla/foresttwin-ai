@@ -2,7 +2,7 @@ import { closePanel, expect, openFilters, openPanel, test } from './test';
 import { readFile } from 'node:fs/promises';
 
 for (const width of [320, 390, 1440]) {
-  test(`apresentação abre no Histórico e mantém recorte, CSV e navegação a ${width}px`, async ({ page }) => {
+  test(`apresentação abre no Mapa de 2025 e mantém recorte, CSV e navegação a ${width}px`, async ({ page }) => {
     test.setTimeout(60_000);
     let requestedMask = false;
     await page.route('**/silviculture/mask.topojson', (route) => {
@@ -14,7 +14,7 @@ for (const width of [320, 390, 1440]) {
     await expect(page).toHaveTitle('ForestTwin AI');
     await expect(page.getByRole('heading', { name: 'Histórico de 2025' })).toBeVisible();
     await expect(page.getByText('85 detecções no período', { exact: true })).toBeVisible();
-    await expect(page.getByRole('navigation', { name: 'Áreas da apresentação' }).getByRole('link')).toHaveText(['Histórico', 'Monitor', 'Previsão', 'Laboratório']);
+    await expect(page.getByRole('navigation', { name: 'Áreas da apresentação' }).getByRole('link')).toHaveText(['Mapa', 'Previsão', 'Decisão']);
     await openFilters(page);
     await page.getByLabel('Até (UTC)').fill('2025-01-05');
     const map = page.getByLabel('Mapa histórico das detecções INPE');
@@ -30,7 +30,7 @@ for (const width of [320, 390, 1440]) {
     await expect(detail.getByText(/Arquivo obtido para o estudo/)).toBeVisible();
     expect(requestedMask).toBe(false);
     await closePanel(page, 'Detalhes do recorte');
-    await page.getByRole('checkbox', { name: /Silvicultura/ }).check();
+    await page.getByRole('checkbox', { name: 'Plantios' }).check();
     await expect(page.getByText(/MapBiomas 2025 · indisponível/)).toBeVisible();
     await expect(map).toHaveAttribute('data-detection-count', '1');
     const pending = page.waitForEvent('download');
@@ -39,7 +39,9 @@ for (const width of [320, 390, 1440]) {
     expect(csv.trim().split(/\r?\n/)).toHaveLength(2);
     expect(csv).toContain('2025-01-05T17:49:00Z');
     expect(await page.evaluate(() => document.querySelector('main')!.scrollWidth <= innerWidth)).toBe(true);
-    await page.getByRole('link', { name: 'Laboratório', exact: true }).click();
+    await page.getByRole('link', { name: 'Decisão', exact: true }).click();
+    await expect(page).toHaveURL(/view=decision/);
+    await expect(page.getByRole('heading', { name: 'Demonstração com dados simulados' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Telemetria simulada' })).toBeVisible();
     await page.getByRole('button', { name: 'Chuva recebida' }).click();
     await expect(page.getByText(/Chuva do cenário: 18 mm/)).toBeVisible();
