@@ -24,6 +24,7 @@ export default defineConfig({
       '@mui/icons-material/CloseOutlined',
       '@mui/icons-material/DarkModeOutlined',
       '@mui/icons-material/FileDownloadOutlined',
+      '@mui/icons-material/FileUploadOutlined',
       '@mui/icons-material/FirstPage',
       '@mui/icons-material/InfoOutlined',
       '@mui/icons-material/KeyboardArrowDown',
