@@ -195,6 +195,8 @@ A URL base será fornecida por VITE_FIREOPS_API_URL.
 
 A resposta da API é validada por Zod antes de entrar na aplicação.
 
+Atualização 2026-12-14 (ADR0008): o código dessa abstração (FireOpsGateway, adaptadores demo/HTTP e contrato `OperationalMap`) saiu do branch ativo e está preservado sem alterações no branch `legacy/fireops`. A rota `GET /v1/operational-map` continua planejada; ao implementá-la, o desenho anterior pode ser recuperado como ponto de partida.
+
 O frontend não deve enviar tenant_id como uma informação confiável. O backend deve derivar o tenant a partir da identidade autenticada.
 
 ## 10. Validações temporais e geoespaciais
@@ -684,7 +686,7 @@ Apresentação amplia a leitura e permite sair com Esc. Impressão inclui os tr�
 
 ## 29. Interface focada e contexto meteorológico por detecção
 
-Pedido posterior do usuário em2026-12-01 substitui a interface da seção28: retirar a aba FireOps e os controles de apresentação/método/resultados, pois fará slides externos. ADR0006 formaliza duas áreas ativas: Monitor regional e Histórico de detecções. Links operations caem no monitor; VITE_FIREOPS_API_URL não seleciona interface antiga. Código legado de contratos e artefatos científicos/brutos permanecem; não reativar essa aba sem instrução do usuário.
+Pedido posterior do usuário em2026-12-01 substitui a interface da seção28: retirar a aba FireOps e os controles de apresentação/método/resultados, pois fará slides externos. ADR0006 formaliza duas áreas ativas: Monitor regional e Histórico de detecções. Links operations caem no monitor; VITE_FIREOPS_API_URL não seleciona interface antiga. Artefatos científicos/brutos permanecem. Por instrução do usuário em2026-12-14 (ADR0008), o código legado de contratos FireOps saiu do branch ativo e ficou preservado no branch `legacy/fireops`; não reativar essa aba sem instrução do usuário.
 
 Selecionar uma detecção mostra contexto GFS nas coordenadas solicitadas e na hora UTC truncada para baixo da passagem. Não usa a meteorologia atual para explicar2025 nem substitui o ponto pela sede municipal. Temperatura, umidade, vento/direção, precipitação e série de25registros horários até a hora da passagem são estimativas de grade. Chuva24h exige as24leituras horárias anteriores completas; faltas são null. Fonte, primeira obtenção, coordenadas retornadas e SHA-256 ficam acessíveis, com CSV. Não inferir causa, incêndio confirmado, perigo validado ou melhoria preditiva a partir desse contexto.
 

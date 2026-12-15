@@ -6,7 +6,7 @@ ADR0003 acrescenta armazenamento local de lotes públicos e tentativas INPE em S
 
 Arquivos INMET são limitados por tamanho, número de membros e expansão antes do consumo; brutos/hash são preservados. Publicação histórica das leituras permanece desconhecida na análise exploratória. Máscara MapBiomas tem hashes de geometria, configuração e snapshot de referência, verificados no frontend. Workers e UI expõem falhas e desatualização. Implantação pública e ingestão de dados privados continuam dependentes dos controles operacionais descritos abaixo.
 
-`PROJECT_MEMORY.md` governa os requisitos futuros de segurança. A interface ativa é uma aplicação web de leitura de fontes públicas regionais. A demonstração FireOps foi retirada conforme ADR0006; descrições de seus contratos abaixo se referem ao código legado preservado. Não oferece controle de acesso para dados sensíveis e não deve ser usada como implantação operacional.
+`PROJECT_MEMORY.md` governa os requisitos futuros de segurança. A interface ativa é uma aplicação web de leitura de fontes públicas regionais. A demonstração FireOps foi retirada conforme ADR0006 e seu código saiu do branch ativo conforme ADR0008 (preservado em `legacy/fireops`). Não oferece controle de acesso para dados sensíveis e não deve ser usada como implantação operacional.
 
 Meteorologia por detecção usa coletor Python HTTPS restrito aos dois hosts Open-Meteo autorizados, sem redirects, com limites de tempo/tamanho e validação de coordenadas de grade (até40km por geodesia), unidades e janela UTC. Preserva brutos/hash/primeira obtenção e tentativas/versões locais. O navegador valida novamente contrato, proveniência e identidade antes da exibição; não acessa SQLite diretamente. Dados meteorológicos continuam model_estimate, nunca medições no pixel ou confirmação do incêndio. Respostas antigas/nulas/inválidas não são substituídas por clima de outro ponto.
 
@@ -14,11 +14,10 @@ Os coletores (`weather_recent`, `point_weather`, `forecast_training` e os arquiv
 
 ## Limites implementados
 
-- No modo operacional demonstrativo/HTTP, a UI recebe dados por `FireOpsGateway`; no estudo, por loader JSON próprio. Não contém conexão direta ao banco, credencial privada de mapa nem segredo.
-- `VITE_FIREOPS_API_URL` é uma URL pública incorporada ao bundle. Nenhuma variável `VITE_*` deve conter token, senha ou chave privada.
-- A resposta HTTP é validada por `parseOperationalMap` antes de ser exibida. Resposta inválida e indisponibilidade mantêm o estado de erro, sem fallback silencioso ao demo.
-- A requisição HTTP envia `farm_id` e `period_hours`; não envia `tenant_id` como identidade confiável.
-- O cenário local e suas prioridades não executam mutações, persistência de alerta, despacho ou confirmação de campo.
+- A UI lê somente JSON estático público validado por schemas Zod próprios. Não contém conexão direta ao banco, credencial privada de mapa nem segredo, e não usa variáveis `VITE_*`. Se uma variável `VITE_*` for introduzida no futuro, ela é pública no bundle e nunca deve conter token, senha ou chave privada.
+- Erros HTTP, de contrato ou de versão mantêm o estado de erro explícito, sem fallback silencioso a dados simulados.
+- O Laboratório usa somente dados locais `data_origin=simulated`, separados das telas de dados reais.
+- O código legado do FireOps (gateway HTTP, cenário e contrato `OperationalMap`) foi removido do branch ativo pela ADR0008 e está preservado no branch `legacy/fireops`.
 
 ## Controles da pesquisa pública implementada
 
@@ -32,7 +31,7 @@ Disponibilidade histórica individual não é inferida da passagem orbital; prim
 
 ## Trabalho obrigatório antes de dados operacionais ou sensíveis
 
-O backend futuro deve autenticar usuários por OIDC/OAuth2, derivar `tenant_id` da identidade autenticada, aplicar RBAC e Row-Level Security com testes negativos entre tenants, validar entradas e autorização em cada operação e manter auditoria append-only. Deve proteger transporte por TLS, segredos fora do cliente e do Git, dados em repouso e operações privilegiadas conforme a política da seção 16 de `PROJECT_MEMORY.md`. Ingestão operacional precisa preservar bruto, ser idempotente e registrar proveniência, tempos e versões. Nenhuma dessas garantias é fornecida por esta UI ou por `createHttpGateway` isoladamente.
+O backend futuro deve autenticar usuários por OIDC/OAuth2, derivar `tenant_id` da identidade autenticada, aplicar RBAC e Row-Level Security com testes negativos entre tenants, validar entradas e autorização em cada operação e manter auditoria append-only. Deve proteger transporte por TLS, segredos fora do cliente e do Git, dados em repouso e operações privilegiadas conforme a política da seção 16 de `PROJECT_MEMORY.md`. Ingestão operacional precisa preservar bruto, ser idempotente e registrar proveniência, tempos e versões. Nenhuma dessas garantias é fornecida por esta UI.
 
 Uma implantação real também precisa política de origem/CORS, controles de infraestrutura, resposta a incidentes e gate humano para alertas críticos. Os thresholds demonstrativos não foram validados. Não registre segredos, geometrias de clientes ou dados sensíveis no fixture nem em logs públicos. A licença e a disponibilidade do provedor de imagem base são restrições separadas de segurança; veja `README.md`.
 
