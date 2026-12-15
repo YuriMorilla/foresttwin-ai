@@ -6,12 +6,12 @@ import SettingsBrightnessOutlined from '@mui/icons-material/SettingsBrightnessOu
 import { useThemeChoice, type ThemeChoice } from './themeMode';
 import { STATE_TEXT, useSourceStatus } from './useSourceStatus';
 
-export type Area = 'study' | 'live' | 'forecast' | 'twin';
-export const AREAS: { id: Area; label: string }[] = [
-  { id: 'study', label: 'Histórico' },
-  { id: 'live', label: 'Monitor' },
-  { id: 'forecast', label: 'Previsão' },
-  { id: 'twin', label: 'Laboratório' },
+import type { Area } from './routes';
+export type { Area } from './routes';
+export const AREAS: { id: Area; label: string; question: string }[] = [
+  { id: 'map', label: 'Mapa', question: 'O que aconteceu e o que está acontecendo?' },
+  { id: 'forecast', label: 'Previsão', question: 'O que pode acontecer nas próximas 72 h?' },
+  { id: 'decision', label: 'Decisão', question: 'O que fazer com isso?' },
 ];
 
 const NEXT: Record<ThemeChoice, ThemeChoice> = { light: 'dark', dark: 'system', system: 'light' };
@@ -58,17 +58,19 @@ export function AppHeader({ area, onNavigate }: { area: Area; onNavigate: (area:
   }
   return (
     <header className="app-header">
-      <a className="app-brand" href="?view=study" onClick={(event) => follow(event, 'study')} aria-label="ForestTwin AI, início">
+      <a className="app-brand" href="?view=map" onClick={(event) => follow(event, 'map')} aria-label="ForestTwin AI, início">
         <span className="app-mark" aria-hidden="true">F</span>
         <strong>
           ForestTwin<span> AI</span>
         </strong>
       </a>
       <nav className="app-nav" aria-label="Áreas da apresentação">
-        {AREAS.map(({ id, label }) => (
-          <a key={id} href={`?view=${id}`} aria-current={area === id ? 'page' : undefined} onClick={(event) => follow(event, id)}>
-            {label}
-          </a>
+        {AREAS.map(({ id, label, question }) => (
+          <Tooltip key={id} title={question} describeChild>
+            <a href={`?view=${id}`} aria-current={area === id ? 'page' : undefined} onClick={(event) => follow(event, id)}>
+              {label}
+            </a>
+          </Tooltip>
         ))}
       </nav>
       <div className="app-header-tools">

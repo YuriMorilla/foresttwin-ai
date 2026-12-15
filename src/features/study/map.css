@@ -143,3 +143,44 @@
     bottom: var(--space-6);
   }
 }
+
+.weather-point-key {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--data-model);
+  box-shadow: 0 0 0 2px var(--map-point-ring);
+}
+.silviculture-key {
+  width: 12px;
+  height: 10px;
+  border-radius: 2px;
+  background: var(--map-forest);
+  opacity: 0.75;
+}
+.map-key-title {
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+.risk-key {
+  width: 14px;
+  height: 10px;
+  border: 1px solid var(--map-line);
+}
+.risk-key[data-level='1'] { background: var(--risk-1); }
+.risk-key[data-level='2'] { background: var(--risk-2); }
+.risk-key[data-level='3'] { background: var(--risk-3); }
+.risk-key[data-level='4'] { background: var(--risk-4); }
+.risk-key[data-level='5'] { background: var(--risk-5); }
+.weather-popup {
+  display: grid;
+  gap: var(--space-1);
+  font-size: var(--text-sm);
+  color: var(--text);
+}
+.maplibregl-popup-content {
+  background: var(--surface);
+  color: var(--text);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-2);
+}

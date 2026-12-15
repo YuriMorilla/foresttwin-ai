@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import type { LiveSnapshot } from './liveSchema';
-import type { RecentSnapshot, WindowHours } from './recentWindow';
+import type { RecentSnapshot } from './recentWindow';
 import type { readJournal } from './localCases';
 import { detectionsCsv, displayTime, downloadFile, type Filters } from './monitorData';
 import { utc, windowLabel, type MonitorView } from './monitorView';
@@ -48,23 +48,21 @@ export function MonitorOverview({ view }: { view: MonitorView }) {
 }
 
 export function DetectionsTab({
-  view, journal, filters, selected, hasRecent, detail, localCases, historicalExampleId,
-  onChangeFilters, onChangeWindow, onSelect, onOpenHistoricalExample,
+  view, journal, filters, selected, detail, localCases, historicalExampleId,
+  onChangeFilters, onSelect, onOpenHistoricalExample,
 }: {
   view: MonitorView;
   journal: Journal;
   filters: Filters;
   selected: string | null;
-  hasRecent: boolean;
   detail: ReactNode;
   localCases: ReactNode;
   historicalExampleId: string | null | undefined;
   onChangeFilters: (next: Filters) => void;
-  onChangeWindow: (hours: WindowHours) => void;
   onSelect: (id: string) => void;
   onOpenHistoricalExample?: (id: string) => void;
 }) {
-  const { detections, municipalities, activeHours, coverage } = view;
+  const { detections, municipalities, coverage } = view;
   return (
     <>
       <div className="panel-heading">
@@ -102,17 +100,6 @@ export function DetectionsTab({
           </select>
         </label>
         <div className="filter-row">
-          <label>
-            Passagem do satélite
-            <select
-              value={activeHours}
-              onChange={(event) => onChangeWindow(Number(event.target.value) as WindowHours)}
-            >
-              <option value={24}>Últimas 24h</option>
-              <option value={168} disabled={!hasRecent}>Últimos 7 dias</option>
-              <option value={720} disabled={!hasRecent}>Últimos 30 dias</option>
-            </select>
-          </label>
           <label>
             Revisão local
             <select

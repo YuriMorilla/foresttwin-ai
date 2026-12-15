@@ -105,6 +105,12 @@ export const MAP_TOKENS = [
   '--map-forest',
   '--map-point',
   '--map-point-ring',
+  '--data-model',
+  '--risk-1',
+  '--risk-2',
+  '--risk-3',
+  '--risk-4',
+  '--risk-5',
 ] as const;
 export type MapPalette = Record<(typeof MAP_TOKENS)[number], string>;
 

@@ -2,7 +2,6 @@ import type { ReactNode } from 'react';
 import { RUNTIME } from '../../app/runtime';
 import { StudyMap } from '../study/StudyMap';
 import { WeatherSourceHealth } from './RecentWeather';
-import { ForecastPanel } from './ForecastPanel';
 import { CaseDetail, CaseJournal } from './LocalCasePanel';
 import { DetectionsTab, MonitorOverview, SourcesTab } from './MonitorPanels';
 import { deriveMonitorView, windowLabel } from './monitorView';
@@ -14,6 +13,8 @@ import { LimitationNotice } from '../../app/ui/LimitationNotice';
 import { SidePanel } from '../../app/ui/SidePanel';
 import { PanelSkeleton } from '../../app/Skeletons';
 import RefreshOutlined from '@mui/icons-material/RefreshOutlined';
+import type { WindowHours } from './recentWindow';
+import type { MapLayers, WeatherPoint } from '../study/mapLayers';
 
 export function LiveMonitor({
   children,
@@ -21,20 +22,24 @@ export function LiveMonitor({
   onOpenHistoricalExample,
   snapshotUrl = RUNTIME.inpe,
   recentSnapshotUrl = RUNTIME.inpeRecent,
-  initialTab = 'detections',
+  windowHours = 168,
+  layers,
+  weatherPoints,
 }: {
   children?: ReactNode;
   onSelectDetection?: (id: string) => void;
   onOpenHistoricalExample?: (id: string) => void;
   snapshotUrl?: string;
   recentSnapshotUrl?: string;
-  initialTab?: 'detections' | 'forecast';
+  windowHours?: WindowHours;
+  layers?: MapLayers;
+  weatherPoints?: WeatherPoint[] | null;
 }) {
   const clock = useClock();
   const { snapshot, recentSnapshot, error, missing, refreshing, reload } = useLiveSnapshots(snapshotUrl, recentSnapshotUrl, clock.touch);
   const { geography, geographyError } = useRegionalGeography();
   const { journal, storageError, save } = useJournal();
-  const monitor = useMonitorFilters(initialTab);
+  const monitor = useMonitorFilters(windowHours);
   const { selected, filters, tab } = monitor;
   const view = deriveMonitorView({
     snapshot, recentSnapshot, error, filters, selectedWindow: monitor.selectedWindow, journal, clock: clock.now,
@@ -66,8 +71,8 @@ export function LiveMonitor({
     >
       <header className="live-heading">
         <div>
-          <span className="eyebrow">Leste de Mato Grosso do Sul</span>
-          <h1>Monitor regional</h1>
+          <span className="eyebrow">Leste de Mato Grosso do Sul · {windowLabel(windowHours, true)}</span>
+          <h1>Detecções recentes</h1>
           <p>Detecções orbitais e contexto das florestas plantadas</p>
         </div>
         <button
@@ -104,7 +109,6 @@ export function LiveMonitor({
       <WeatherSourceHealth />
       {!hasData && <div className="live-panel live-panel-content">{localCases}</div>}
       {!hasData && (error || missing) && <div className="weather-fallback">{children}</div>}
-      {!hasData && initialTab === 'forecast' && <ForecastPanel />}
       {hasData && (
         <>
           <MonitorOverview view={view} />
@@ -126,6 +130,8 @@ export function LiveMonitor({
                     selected={selected}
                     onSelect={select}
                     ariaLabel="Mapa regional do monitor INPE"
+                    layers={layers}
+                    weatherPoints={weatherPoints}
                   />
                 </div>
               )}
@@ -148,10 +154,9 @@ export function LiveMonitor({
                 registro não garante ausência de fogo.
               </LimitationNotice>
             </section>
-            <SidePanel className="live-panel" label="Contexto do monitor" title="Contexto regional" revealKey={selected} openOnPhone={initialTab === 'forecast'}>
+            <SidePanel className="live-panel" label="Contexto do monitor" title="Contexto regional" revealKey={selected}>
               <nav className="live-tabs" aria-label="Contexto regional">
                 {([
-                  ['forecast', 'Previsão 72h'],
                   ['detections', 'Detecções'],
                   ['weather', 'Meteorologia'],
                   ['sources', 'Coleta e fontes'],
@@ -168,17 +173,14 @@ export function LiveMonitor({
                     journal={journal}
                     filters={filters}
                     selected={selected}
-                    hasRecent={Boolean(recentSnapshot)}
                     detail={detail}
                     localCases={localCases}
                     historicalExampleId={geography?.historicalExampleId}
                     onChangeFilters={monitor.changeFilters}
-                    onChangeWindow={monitor.changeWindow}
                     onSelect={select}
                     onOpenHistoricalExample={onOpenHistoricalExample}
                   />
                 )}
-                {tab === 'forecast' && <ForecastPanel onLocate={monitor.locate} />}
                 {tab === 'weather' && children}
                 {tab === 'sources' && <SourcesTab view={view} snapshot={snapshot} recentSnapshot={recentSnapshot} />}
               </div>

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { loadStudy } from '../../study/loadStudy';
 import { StudyMap } from './StudyMap';
+import type { MapLayers } from './mapLayers';
 import { SilvicultureInfo } from './Silviculture';
 import { DetectionWeather } from '../weather/DetectionWeather';
 import { monthlyCounts, studyCsv } from './studyData';
@@ -17,7 +18,7 @@ import { DataBadge } from '../../app/ui/DataBadge';
 import CloseOutlined from '@mui/icons-material/CloseOutlined';
 
 type Bundle = Awaited<ReturnType<typeof loadStudy>>;
-export function StudyWorkspace({ initialDetectionId = null }: { initialDetectionId?: string | null }) {
+export function StudyWorkspace({ initialDetectionId = null, layers }: { initialDetectionId?: string | null; layers?: MapLayers }) {
   const [bundle, setBundle] = useState<Bundle | null>(null);
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -195,7 +196,7 @@ export function StudyWorkspace({ initialDetectionId = null }: { initialDetection
           <div className="history-evidence">
             <section className="study-geography" aria-label="Geografia regional">
               <StudyMap ariaLabel="Mapa histórico das detecções INPE" snapshot={snapshot}
-                detections={detections} selected={selected} onSelect={select} eagerSilviculture={false} />
+                detections={detections} selected={selected} onSelect={select} layers={layers && { ...layers, weather: false }} />
               <div className="study-map-caption">{snapshot.caveats.pixel_center}</div>
             </section>
             <SidePanel label="Lista de observações" title="Detalhes do recorte" className="history-panel" revealKey={selected}>

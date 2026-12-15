@@ -103,28 +103,28 @@ it('preserves legacy outcome and missing evidence during offline review', async 
   expect(localStorage.getItem(legacyKey)).toBe(legacy);
 });
 
-it('defaults to seven days and falls back to the intact 24h snapshot when the longer artifact is invalid', async () => {
+it('follows the period chosen in the map toolbar and falls back to the intact 24h snapshot when the longer artifact is invalid', async () => {
   const user = userEvent.setup();
   const fixture = recentWindowFixture();
   vi.stubGlobal('fetch', async (url: string) =>
     url === '/runtime/inpe-30d.json' ? Response.json(fixture) : Response.json(actual),
   );
-  render(<LiveMonitor />);
-  const passage = await screen.findByRole('combobox', { name: 'Passagem do satélite' });
-  expect((passage as HTMLSelectElement).value).toBe('168');
+  const view = render(<LiveMonitor windowHours={168} />);
   expect(await screen.findByRole('button', { name: /AQUA_M-T/ })).toBeTruthy();
   expect(screen.getByText('1 ponto na seleção · 7 dias')).toBeTruthy();
-  await user.selectOptions(passage, '24');
+  expect(screen.queryByRole('combobox', { name: 'Passagem do satélite' })).toBeNull();
+  view.rerender(<LiveMonitor windowHours={24} />);
   expect(screen.queryByRole('button', { name: /AQUA_M-T/ })).toBeNull();
   expect(screen.getByRole('heading', { name: 'Nenhuma detecção nos lotes obtidos, cobertura parcial' })).toBeTruthy();
 
+  view.rerender(<LiveMonitor windowHours={720} />);
   vi.stubGlobal('fetch', async (url: string) =>
     url === '/runtime/inpe-30d.json' ? Response.json({ invalid: true }) : Response.json(actual),
   );
   await user.click(screen.getByRole('button', { name: 'Recarregar dados publicados' }));
   await screen.findByText(/Recorte recente de 7\/30 dias indisponível/);
-  expect((passage as HTMLSelectElement).value).toBe('24');
   expect(screen.getByText(/Exibindo somente o snapshot de até 24h/)).toBeTruthy();
+  expect(screen.getByText(/ponto(s)? na seleção · 24h/)).toBeTruthy();
 });
 
 it('explains a snapshot that was never published instead of reporting a failure', async () => {
