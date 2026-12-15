@@ -1,6 +1,6 @@
 import { lazy, Suspense } from 'react';
 import { LimitationNotice } from '../../app/ui/LimitationNotice';
-import { EmptyIllustration } from '../../app/ui/EmptyIllustration';
+import { CellRiskSection } from './CellRiskSection';
 import { PageSkeleton } from '../../app/Skeletons';
 import './decision.css';
 
@@ -22,17 +22,7 @@ export function DecisionArea() {
       </LimitationNotice>
       <section className="decision-section" aria-labelledby="decision-cells-title">
         <h2 id="decision-cells-title">Risco por célula de plantio</h2>
-        <div className="decision-empty" role="status">
-          <EmptyIllustration />
-          <div>
-            <strong>Risco por célula ainda não publicado</strong>
-            <p>
-              Quando o estudo por célula de plantio for gerado, esta seção mostra o
-              risco de cada célula, o valor exposto em R$ e a priorização de
-              prevenção sob um orçamento — todos como estimativas.
-            </p>
-          </div>
-        </div>
+        <CellRiskSection />
       </section>
       <Suspense fallback={<PageSkeleton label="Carregando demonstração…" />}>
         <TwinWorkspace />

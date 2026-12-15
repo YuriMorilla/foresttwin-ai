@@ -133,6 +133,7 @@
   --map-forest: var(--brand-500);
   --map-point: var(--data-observation);
   --map-point-ring: var(--neutral-0);
+  --map-abstain: var(--neutral-300);
 }
 
 :root[data-theme='dark'] {
@@ -174,6 +175,7 @@
   --map-line-selected: var(--brand-100);
   --map-forest: color-mix(in srgb, var(--brand-500) 70%, var(--brand-100));
   --map-point-ring: var(--neutral-900);
+  --map-abstain: var(--neutral-600);
 }
 
 @media (prefers-reduced-motion: reduce) {

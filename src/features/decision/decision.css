@@ -43,3 +43,121 @@
     align-items: flex-start;
   }
 }
+.cell-today {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: var(--space-4);
+  margin-bottom: var(--space-4);
+}
+.cell-map {
+  min-height: 440px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  overflow: hidden;
+  background: var(--surface);
+}
+.cell-map .study-map-shell,
+.cell-map .study-map {
+  height: 440px;
+}
+.cell-side {
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+}
+.cell-meta,
+.cell-footnote,
+.cell-pending {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+.cell-warning {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-left: 3px solid var(--status-warn);
+  background: var(--surface);
+  font-size: var(--text-sm);
+}
+.cell-list {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cell-list button {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 150ms ease;
+}
+.cell-list button:hover,
+.cell-list button[aria-pressed='true'] {
+  border-color: var(--brand-500);
+}
+.cell-list small {
+  display: block;
+  color: var(--text-muted);
+}
+.cell-prob {
+  min-width: 4.5em;
+  font-size: var(--text-lg);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.cell-results {
+  display: grid;
+  gap: var(--space-3);
+}
+.cell-conclusion {
+  margin: 0;
+  max-width: 80ch;
+}
+.cell-table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+}
+.cell-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+.cell-table caption {
+  padding: var(--space-2) var(--space-3);
+  text-align: left;
+  color: var(--text-muted);
+}
+.cell-table th,
+.cell-table td {
+  padding: var(--space-2) var(--space-3);
+  border-top: 1px solid var(--border);
+  text-align: left;
+  white-space: nowrap;
+}
+.cell-table tbody tr:nth-child(even) {
+  background: var(--surface-muted);
+}
+.cell-table tr[data-exported] th {
+  font-weight: 600;
+}
+.cell-table small {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+@media (max-width: 767px) {
+  .cell-today {
+    grid-template-columns: 1fr;
+  }
+}

@@ -8,11 +8,11 @@ import './map.css';
 import type { StudySnapshot } from '../../study/studySchema';
 import { useSilviculture } from './Silviculture';
 import { mapPalette, useMapPalette, type MapPalette } from '../../app/themeMode';
-import { DEFAULT_LAYERS, type Choropleth, type MapLayers, type WeatherPoint } from './mapLayers';
+import { DEFAULT_LAYERS, type CellLayer, type Choropleth, type MapLayers, type WeatherPoint } from './mapLayers';
 import ZoomOutMapOutlined from '@mui/icons-material/ZoomOutMapOutlined';
 
 maplibre.setWorkerUrl(workerUrl);
-export type { Choropleth, MapLayers, WeatherPoint } from './mapLayers';
+export type { CellLayer, Choropleth, MapLayers, WeatherPoint } from './mapLayers';
 type Geography = Pick<StudySnapshot, 'municipalities'>;
 type MapDetection = Pick<
   StudySnapshot['detections'][number],
@@ -27,6 +27,7 @@ export type StudyMapProps = {
   layers?: MapLayers;
   weatherPoints?: WeatherPoint[] | null;
   choropleth?: Choropleth | null;
+  cells?: CellLayer | null;
 };
 function polygons(
   snapshot: Geography,
@@ -40,6 +41,21 @@ function polygons(
       properties: { id: m.code, name: m.name, level: choropleth?.levels[m.code] ?? 0 },
     })),
   };
+}
+function cellFeatures(layer: CellLayer | null | undefined): FeatureCollection<Polygon> {
+  return {
+    type: 'FeatureCollection',
+    features: (layer?.cells ?? []).map((cell) => ({
+      type: 'Feature',
+      geometry: { type: 'Polygon', coordinates: [cell.ring] },
+      properties: { id: cell.id, level: cell.level },
+    })),
+  };
+}
+function cellColor(palette: MapPalette): Paint {
+  return ['match', ['get', 'level'],
+    1, palette['--risk-1'], 2, palette['--risk-2'], 3, palette['--risk-3'],
+    4, palette['--risk-4'], 5, palette['--risk-5'], palette['--map-abstain']];
 }
 function weatherFeatures(rows: WeatherPoint[] | null | undefined): FeatureCollection {
   return {
@@ -75,6 +91,8 @@ function paintMap(instance: LibreMap, palette: MapPalette, choropleth: boolean) 
     if (instance.getLayer(layer)) instance.setPaintProperty(layer, property, value);
   };
   set('background', 'background-color', palette['--map-bg']);
+  set('study-cells', 'fill-color', cellColor(palette));
+  set('study-cell-selection', 'line-color', palette['--map-line-selected']);
   set('study-fill', 'fill-color', landColor(palette, choropleth));
   set('study-weather', 'circle-color', palette['--data-model']);
   set('study-weather', 'circle-stroke-color', palette['--map-point-ring']);
@@ -94,11 +112,12 @@ export function StudyMapCanvas({
   layers = DEFAULT_LAYERS,
   weatherPoints = null,
   choropleth = null,
+  cells = null,
 }: StudyMapProps) {
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<LibreMap | null>(null);
-  const latest = useRef({ snapshot, detections, selected, onSelect, weatherPoints, choropleth });
-  latest.current = { snapshot, detections, selected, onSelect, weatherPoints, choropleth };
+  const latest = useRef({ snapshot, detections, selected, onSelect, weatherPoints, choropleth, cells });
+  latest.current = { snapshot, detections, selected, onSelect, weatherPoints, choropleth, cells };
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
   const showSilviculture = layers.silviculture;
@@ -169,6 +188,20 @@ export function StudyMapCanvas({
         source: 'study-municipalities',
         paint: { 'fill-color': landColor(initialPalette, Boolean(latest.current.choropleth)), 'fill-opacity': 0.9 },
       });
+      instance.addSource('study-cells', { type: 'geojson', data: cellFeatures(latest.current.cells) });
+      instance.addLayer({
+        id: 'study-cells',
+        type: 'fill',
+        source: 'study-cells',
+        paint: { 'fill-color': cellColor(initialPalette), 'fill-opacity': 0.85 },
+      });
+      instance.addLayer({
+        id: 'study-cell-selection',
+        type: 'line',
+        source: 'study-cells',
+        filter: ['==', ['get', 'id'], latest.current.selected ?? ''],
+        paint: { 'line-color': initialPalette['--map-line-selected'], 'line-width': 3 },
+      });
       instance.addLayer({
         id: 'study-lines',
         type: 'line',
@@ -235,7 +268,7 @@ export function StudyMapCanvas({
           .setLngLat(event.lngLat).setDOMContent(body).addTo(instance);
         return;
       }
-      const layersAtPoint = ['study-points', 'study-fill'].filter(
+      const layersAtPoint = ['study-points', 'study-cells', 'study-fill'].filter(
         (layer) => instance.getLayoutProperty(layer, 'visibility') !== 'none',
       );
       const features = instance.queryRenderedFeatures(event.point, { layers: layersAtPoint });
@@ -269,6 +302,7 @@ export function StudyMapCanvas({
       ['get', 'id'],
       selected ?? '',
     ]);
+    instance.setFilter('study-cell-selection', ['==', ['get', 'id'], selected ?? '']);
     instance.setFilter('study-point-selection', [
       '==',
       ['get', 'id'],
@@ -294,6 +328,11 @@ export function StudyMapCanvas({
   }, [ready, choropleth]);
   useEffect(() => {
     const instance = map.current;
+    if (!ready || !instance) return;
+    (instance.getSource('study-cells') as GeoJSONSource | undefined)?.setData(cellFeatures(cells));
+  }, [ready, cells]);
+  useEffect(() => {
+    const instance = map.current;
     if (!ready || !instance || !selected) return;
     const point = latest.current.detections.find((d) => d.id === selected);
     if (point) {
@@ -302,6 +341,12 @@ export function StudyMapCanvas({
         zoom: Math.max(instance.getZoom(), 10),
         duration: 0,
       });
+      return;
+    }
+    const cell = latest.current.cells?.cells.find((c) => c.id === selected);
+    if (cell) {
+      const [lon, lat] = cell.ring[0];
+      instance.easeTo({ center: [lon, lat], zoom: Math.max(instance.getZoom(), 11), duration: 0 });
       return;
     }
     const municipality = latest.current.snapshot.municipalities.find(
@@ -362,6 +407,7 @@ export function StudyMapCanvas({
         data-silviculture-ready={silvicultureReady}
         data-municipality-count={snapshot.municipalities.length}
         data-detection-count={detections.length}
+        data-cell-count={cells?.cells.length ?? 0}
       />
       <button
         className="map-reset"
@@ -376,7 +422,21 @@ export function StudyMapCanvas({
         <ZoomOutMapOutlined sx={{ fontSize: 16 }} aria-hidden="true" /> Ver toda a região
       </button>
       <div className="study-map-key" aria-label="Legenda do mapa">
-        {choropleth ? (
+        {cells ? (
+          <>
+            <strong className="map-key-title">{cells.title}</strong>
+            {cells.legend.map((text, index) => (
+              <span key={text}>
+                <i className="risk-key" data-level={index + 1} aria-hidden="true" />
+                {text}
+              </span>
+            ))}
+            <span>
+              <i className="risk-key" data-level="0" aria-hidden="true" />
+              {cells.abstainLabel}
+            </span>
+          </>
+        ) : choropleth ? (
           <>
             <strong className="map-key-title">{choropleth.title}</strong>
             {choropleth.legend.map((text, index) => (
