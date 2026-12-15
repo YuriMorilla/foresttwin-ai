@@ -16,7 +16,8 @@
     "test": "vitest run",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "build": "tsc --noEmit && vite build"
+    "build": "tsc --noEmit && vite build",
+    "check:bundle": "node scripts/check-bundle.mjs"
   },
   "dependencies": {
     "@emotion/react": "^11.14.0",

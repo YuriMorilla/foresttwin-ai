@@ -31,13 +31,13 @@ it('opens history by default and offers only the two presentation destinations',
   ).toBeTruthy();
   expect(screen.getAllByRole('link').map((link) => link.textContent)).toEqual(['Histórico', 'Laboratório']);
 });
-it('old FireOps URLs lead to monitor instead of mounting the removed workspace', () => {
+it('old FireOps URLs lead to monitor instead of mounting the removed workspace', async () => {
   window.history.replaceState(null, '', '/?view=operations');
   render(<App />);
-  expect(screen.getByRole('heading', { name: 'Monitor regional' })).toBeTruthy();
+  expect(await screen.findByRole('heading', { name: 'Monitor regional' })).toBeTruthy();
   expect(screen.queryByText('Modo demonstração')).toBeNull();
 });
-it('retains URL history navigation between history and the monitor', () => {
+it('retains URL history navigation between history and the monitor', async () => {
   window.history.replaceState(null, '', '/?view=study');
   render(<App />);
   expect(
@@ -48,6 +48,6 @@ it('retains URL history navigation between history and the monitor', () => {
     window.dispatchEvent(new PopStateEvent('popstate'));
   });
   expect(
-    screen.getByRole('heading', { name: 'Monitor regional' }),
+    await screen.findByRole('heading', { name: 'Monitor regional' }),
   ).toBeTruthy();
 });
