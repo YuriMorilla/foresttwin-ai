@@ -263,20 +263,24 @@ def top_k(y, p, day, k):
 
 
 def burned_eval(p_by_set, cell, day, mask, burned):
-    """Secondary: max daily probability per cell-month vs mapped burned area that month."""
-    frame = pd.DataFrame({'cell': cell[mask], 'month': pd.DatetimeIndex(day[mask]).to_period('M')})
+    """Secondary: first issue of the month per cell vs mapped burned area in that month.
+
+    Only the month's first complete issue counts: later issues may already see a
+    post-burn drop in NDVI/NDMI or nearby detections, which would reward hindsight.
+    """
+    frame = pd.DataFrame({'cell': cell[mask], 'day': day[mask]})
+    frame['month'] = pd.DatetimeIndex(frame.day).to_period('M')
     for name, p in p_by_set.items():
         frame[name] = p[mask]
-    grouped = frame.groupby(['cell', 'month']).max().reset_index()
+    first = frame.sort_values('day', kind='stable').groupby(['cell', 'month'], as_index=False).head(1)
     keys = set(zip(burned.cell_index, burned.year, burned.month))
-    grouped['burned'] = [int((c, m.year, m.month) in keys) for c, m in zip(grouped.cell, grouped.month)]
-    y = grouped.burned.to_numpy()
+    y = np.array([int((c, m.year, m.month) in keys) for c, m in zip(first.cell, first.month)])
     return {
-        'unit': 'célula × mês',
+        'unit': 'célula × mês (emissão do primeiro dia completo do mês)',
         'label': 'área queimada mapeada no mês (MapBiomas Fogo) — não é incêndio confirmado nem o alvo do modelo',
         'samples': int(len(y)),
         'positives': int(y.sum()),
-        'ap': {name: Ranked(y, grouped[name].to_numpy()).ap() for name in p_by_set},
+        'ap': {name: Ranked(y, first[name].to_numpy()).ap() for name in p_by_set},
         'note': 'Só ordenação (AP): as probabilidades são de detecção orbital em 72 h, não de queimada no mês.',
     }
 
@@ -393,7 +397,7 @@ def build(root: Path, size_m: int = DEFAULT_SIZE_M) -> dict:
         'limitations': [
             'Detecção orbital não é incêndio confirmado; o alvo é a detecção do satélite de referência.',
             'Máscara MapBiomas renderizada em z10 (~143 m) para elegibilidade anual; grade a partir do mapa 2025.',
-            'Chuva ERA5 (reanálise, 0,25°) amostrada em nós de 0,5°, com 6 dias de defasagem de publicação; o ERA5-Land não traz precipitação no Open-Meteo.',
+            'Chuva ERA5 (reanálise, 0,25°) amostrada em nós de 0,5°, com 7 dias de defasagem de publicação; o ERA5-Land não traz precipitação no Open-Meteo.',
             'OpenStreetMap atual aplicado a dias passados (contexto retrospectivo).',
             'Poucos eventos por ano dentro das células: intervalos largos.',
             'Sem validação de campo; ocorrências locais não entram no treino.',

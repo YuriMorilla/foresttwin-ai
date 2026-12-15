@@ -43,12 +43,13 @@ def test_f1_threshold_is_taken_from_the_ranking():
     assert f1_threshold(y, p) == pytest.approx(0.8)
 
 
-def test_burned_area_is_scored_per_cell_month_as_ranking_only():
+def test_burned_area_uses_the_first_issue_of_the_month_only():
     cell = np.array([0, 0, 1, 1])
-    day = np.array(['2025-08-01', '2025-08-02', '2025-08-01', '2025-09-01'], dtype='datetime64[D]')
+    day = np.array(['2025-08-01', '2025-08-20', '2025-08-01', '2025-09-01'], dtype='datetime64[D]')
     mask = np.ones(4, dtype=bool)
-    burned = pd.DataFrame({'cell_index': [1], 'year': [2025], 'month': [8], 'burned_share': [0.3]})
-    out = burned_eval({'calendar': np.array([0.1, 0.2, 0.5, 0.1])}, cell, day, mask, burned)
+    burned = pd.DataFrame({'cell_index': [0], 'year': [2025], 'month': [8], 'burned_share': [0.3]})
+    # Cell 0 only looks risky on the 20th, after its burn: that hindsight must not count.
+    out = burned_eval({'calendar': np.array([0.1, 0.9, 0.5, 0.1])}, cell, day, mask, burned)
     assert out['samples'] == 3 and out['positives'] == 1
-    assert out['ap']['calendar'] == pytest.approx(1.0)
+    assert out['ap']['calendar'] == pytest.approx(1 / 3)  # tied with a negative, behind another
     assert 'não é incêndio confirmado' in out['label']

@@ -16,6 +16,7 @@ import argparse
 import hashlib
 import json
 import math
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -119,11 +120,15 @@ def issue(root: Path, as_of: pd.Timestamp, size_m: int = DEFAULT_SIZE_M) -> dict
             f'{window_start:%Y-%m-%dT%H:%M:%SZ}',
             f'{as_of - VEGETATION_LAG:%Y-%m-%dT%H:%M:%SZ}',
         )
-        observations = []
-        for item in items:
-            out = sentinel2.process_item(root / 'research/data/cells/s2' / f'{size_m}m', item, grid, size_m)
+        cache = root / 'research/data/cells/s2' / f'{size_m}m'
+
+        def read(item):
+            out = sentinel2.process_item(cache, item, grid, size_m)
             out['acquired_at'] = item['properties']['datetime']
-            observations.append(out)
+            return out
+
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            observations = [o for o in pool.map(read, items) if len(o)]
         vegetation = VegetationLog.build(pd.concat(observations)) if observations else None
         status['vegetation'] = {'status': 'ok' if observations else 'no_scenes', 'scenes': len(items)}
     except Exception as exc:

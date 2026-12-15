@@ -11,6 +11,7 @@ import {
   cellRiskSchema,
   gridSchema,
   rankedCells,
+  sci,
   SET_LABELS,
   VERDICT_LABELS,
   type CellEvaluation,
@@ -46,12 +47,11 @@ const parseEvaluation = (raw: unknown) => cellEvaluationSchema.parse(raw);
 const parseRisk = (raw: unknown) => cellRiskSchema.parse(raw);
 const pct = (value: number, digits = 2) =>
   `${(value * 100).toLocaleString('pt-BR', { minimumFractionDigits: digits, maximumFractionDigits: digits })}%`;
-const num = (value: number | null, digits = 4) =>
-  value === null ? '—' : value.toLocaleString('pt-BR', { minimumFractionDigits: digits, maximumFractionDigits: digits });
-const range = (pair: [number | null, number | null]) => `${num(pair[0])} a ${num(pair[1])}`;
+const range = (pair: [number | null, number | null]) => `${sci(pair[0])} a ${sci(pair[1])}`;
 
 function Results({ evaluation }: { evaluation: CellEvaluation }) {
-  const sets = Object.keys(evaluation.feature_sets);
+  const sets = [...Object.keys(SET_LABELS), ...Object.keys(evaluation.feature_sets)]
+    .filter((name, i, all) => name in evaluation.feature_sets && all.indexOf(name) === i);
   return (
     <div className="cell-results">
       <p className="cell-conclusion" role="note"><strong>Conclusão do teste 2025:</strong> {evaluation.conclusion}</p>
@@ -75,8 +75,8 @@ function Results({ evaluation }: { evaluation: CellEvaluation }) {
                     {SET_LABELS[name] ?? name}
                     {name === evaluation.exported_set && <small> · exportado (escolha pela validação)</small>}
                   </th>
-                  <td>{num(m?.ap ?? null)}</td>
-                  <td>{num(m?.brier ?? null, 5)}</td>
+                  <td>{sci(m?.ap ?? null)}</td>
+                  <td>{sci(m?.brier ?? null)}</td>
                   <td>{d ? range(d.ap_95) : 'referência'}</td>
                   <td>{d ? range(d.brier_95) : 'referência'}</td>
                   <td>{verdict ? VERDICT_LABELS[verdict] ?? verdict : '—'}</td>
@@ -91,10 +91,28 @@ function Results({ evaluation }: { evaluation: CellEvaluation }) {
           ? `${evaluation.metrics.test.calendar.positives} células-dia positivas em ${evaluation.metrics.test.calendar.samples.toLocaleString('pt-BR')} no teste (prevalência ${pct(evaluation.metrics.test.calendar.prevalence, 3)}). `
           : ''}
         Células de {evaluation.cell_size_m / 1000} km dentro de plantios (MapBiomas classe 9). Alvo: detecção orbital,
-        não incêndio confirmado.
+        não incêndio confirmado. “Parcial” significa que só um dos dois critérios melhorou; diferenças de Brier
+        dessa ordem vêm de baixar a média das probabilidades, não de ordenar melhor as células.
       </p>
     </div>
   );
+}
+
+const SOURCE_TEXT: Record<string, Record<string, string>> = {
+  detections: {
+    missing_snapshot: 'Focos INPE: snapshot de 30 dias não publicado (rode pnpm monitor:inpe).',
+    incomplete_window: 'Focos INPE: a coleta não cobre todos os lotes das últimas 72 h.',
+  },
+  rain: { failed: 'Chuva ERA5: a consulta falhou.' },
+  vegetation: { failed: 'Sentinel-2: a busca falhou.', no_scenes: 'Sentinel-2: nenhuma cena limpa nos últimos 60 dias.' },
+};
+function missingReasons(risk: CellRisk): string[] {
+  const reasons: string[] = [];
+  for (const [source, texts] of Object.entries(SOURCE_TEXT)) {
+    const status = (risk.sources[source] as { status?: string } | undefined)?.status;
+    if (status && texts[status]) reasons.push(texts[status]);
+  }
+  return reasons.length ? reasons : ['Uma ou mais variáveis do modelo exportado estão ausentes.'];
 }
 
 function Today({ grid, risk, evaluation }: { grid: CellGrid; risk: CellRisk; evaluation: CellEvaluation | null }) {
@@ -123,7 +141,12 @@ function Today({ grid, risk, evaluation }: { grid: CellGrid; risk: CellRisk; eva
           </p>
         )}
         {top.length === 0 ? (
-          <p role="status">Nenhuma célula com estimativa hoje: faltam dados de entrada.</p>
+          <div role="status">
+            <p className="cell-pending-title">Nenhuma célula com estimativa hoje: faltam dados de entrada.</p>
+            <ul className="cell-reasons">
+              {missingReasons(risk).map((reason) => <li key={reason}>{reason}</li>)}
+            </ul>
+          </div>
         ) : (
           <ol className="cell-list">
             {top.map((row) => (

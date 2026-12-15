@@ -58,18 +58,18 @@ def test_calendar_and_municipality_need_no_source():
 
 
 def test_rain_uses_days_up_to_the_lag_only():
-    # 20 Aug issue, 6-day lag: the last day used is 14 Aug.
-    base = cell_features(AS_OF, sources(rain=rain({'2025-08-14': 10.0})))
+    # 20 Aug issue, 7-day lag: the last day used is 13 Aug.
+    base = cell_features(AS_OF, sources(rain=rain({'2025-08-13': 10.0})))
     assert base['rain_7d_log1p'][0] == pytest.approx(math.log1p(10.0))
-    leaked = cell_features(AS_OF, sources(rain=rain({'2025-08-14': 10.0, '2025-08-15': 99.0, '2025-08-19': 99.0})))
+    leaked = cell_features(AS_OF, sources(rain=rain({'2025-08-13': 10.0, '2025-08-14': 99.0, '2025-08-19': 99.0})))
     pd.testing.assert_frame_equal(base, leaked)
 
 
 def test_rain_windows_and_dry_days():
     f = cell_features(AS_OF, sources(rain=rain({'2025-08-01': 5.0, '2025-08-10': 0.9})))
-    assert f['rain_7d_log1p'][0] == pytest.approx(math.log1p(0.9))  # 8-14 Aug
-    assert f['rain_30d_log1p'][0] == pytest.approx(math.log1p(5.9))  # 16 Jul-14 Aug
-    assert f['dry_days'][0] == 13  # 2-14 Aug: 0.9 mm is under the 1 mm threshold
+    assert f['rain_7d_log1p'][0] == pytest.approx(math.log1p(0.9))  # 7-13 Aug
+    assert f['rain_30d_log1p'][0] == pytest.approx(math.log1p(5.9))  # 15 Jul-13 Aug
+    assert f['dry_days'][0] == 12  # 2-13 Aug: 0.9 mm is under the 1 mm threshold
 
 
 def test_missing_rain_is_nan_never_zero():
@@ -78,15 +78,15 @@ def test_missing_rain_is_nan_never_zero():
     f = cell_features(AS_OF, sources(rain=frame))
     assert math.isnan(f['rain_7d_log1p'][0]) and math.isnan(f['rain_30d_log1p'][0])
     assert math.isnan(f['dry_days'][0])  # the gap comes before any wet day
-    assert f['dry_days'][1] == 13  # the other node is complete
-    gone = cell_features(AS_OF, sources(rain=frame.drop(pd.Timestamp('2025-08-13'))))
+    assert f['dry_days'][1] == 12  # the other node is complete
+    gone = cell_features(AS_OF, sources(rain=frame.drop(pd.Timestamp('2025-08-11'))))
     assert math.isnan(gone['rain_7d_log1p'][1])  # an absent day counts as missing too
 
 
 def test_dry_days_stop_at_the_cap_and_after_a_gap_behind_a_wet_day():
     f = cell_features(AS_OF, sources(rain=rain({})))
     assert f['dry_days'][0] == DRY_DAYS_CAP
-    frame = rain({'2025-08-12': 3.0})
+    frame = rain({'2025-08-11': 3.0})
     frame.loc[pd.Timestamp('2025-08-01'), 0] = np.nan  # behind the wet day: irrelevant
     assert cell_features(AS_OF, sources(rain=frame))['dry_days'][0] == 2
 
@@ -179,7 +179,7 @@ def test_training_and_live_sources_give_identical_features():
         rain=full_rain, vegetation=veg(full_veg), detections=detections(full_det), detection_coverage=COVERAGE
     )
     live = sources(
-        rain=full_rain.loc[:'2025-08-14'],
+        rain=full_rain.loc[:'2025-08-13'],
         vegetation=veg([r for r in full_veg if pd.Timestamp(r[1]) < AS_OF - pd.Timedelta(hours=24)]),
         detections=detections([r for r in full_det if pd.Timestamp(r[0]) < AS_OF - pd.Timedelta(hours=3)]),
         detection_coverage=(COVERAGE[0], AS_OF - pd.Timedelta(hours=3)),

@@ -22,7 +22,7 @@ CODES = tuple(item[0] for item in LOCATIONS)
 LOCAL_OFFSET = pd.Timedelta(hours=-4)  # America/Campo_Grande, without daylight saving since 2019
 ISSUE_HOUR_UTC = 4  # forecasts are issued at local midnight
 HORIZON = pd.Timedelta(hours=72)
-RAIN_LAG_DAYS = 6  # ERA5 reaches the archive about five days late
+RAIN_LAG_DAYS = 7  # ERA5 reaches the Open-Meteo archive five to six days late; issue is at local midnight
 DRY_DAY_MM = 1.0
 DRY_DAYS_CAP = 60
 VEGETATION_LAG = pd.Timedelta(hours=24)
@@ -73,7 +73,7 @@ class VegetationLog:
     @classmethod
     def build(cls, observations: pd.DataFrame) -> VegetationLog:
         frame = observations[['cell_index', 'acquired_at', 'ndvi', 'ndmi']].copy()
-        frame['acquired_at'] = pd.to_datetime(frame['acquired_at'], utc=True).dt.tz_localize(None)
+        frame['acquired_at'] = pd.to_datetime(frame['acquired_at'], utc=True, format='ISO8601').dt.tz_localize(None)
         # Two scenes of the same day over one cell (tile overlap): keep their mean.
         frame = frame.groupby(['cell_index', 'acquired_at'], as_index=False)[['ndvi', 'ndmi']].mean()
         frame = frame.sort_values(['cell_index', 'acquired_at'])

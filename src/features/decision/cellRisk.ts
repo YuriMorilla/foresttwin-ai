@@ -151,7 +151,19 @@ export const SET_LABELS: Record<string, string> = {
 };
 export const VERDICT_LABELS: Record<string, string> = {
   beats_calendar: 'Supera o calendário',
-  partial: 'Ganho parcial',
+  partial: 'Parcial (um critério só)',
   not_distinguishable_from_calendar: 'Indistinguível do calendário',
   worse_than_calendar: 'Pior que o calendário',
 };
+
+/** Two significant digits; tiny cell-level values in scientific notation ("3,5 × 10⁻⁵"). */
+const SUPERSCRIPT: Record<string, string> = { '-': '⁻', 0: '⁰', 1: '¹', 2: '²', 3: '³', 4: '⁴', 5: '⁵', 6: '⁶', 7: '⁷', 8: '⁸', 9: '⁹' };
+export function sci(value: number | null): string {
+  if (value === null) return '—';
+  if (value === 0) return '0';
+  const [mantissa, exponent] = value.toExponential(1).split('e');
+  const power = Number(exponent);
+  if (power >= -2) return value.toLocaleString('pt-BR', { maximumSignificantDigits: 2 });
+  const sup = String(power).split('').map((c) => SUPERSCRIPT[c]).join('');
+  return `${Number(mantissa).toLocaleString('pt-BR', { minimumFractionDigits: 1 })} × 10${sup}`;
+}

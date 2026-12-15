@@ -6,6 +6,7 @@ import {
   cellRiskSchema,
   gridSchema,
   rankedCells,
+  sci,
   square,
 } from '../../../src/features/decision/cellRisk';
 
@@ -76,5 +77,12 @@ describe('cell risk', () => {
     expect(rows.map((r) => r.id)).toEqual(['c1000-3-1', 'c1000-1-1']);
     expect(rows[0]).toMatchObject({ municipality: 'Selvíria', probability: 0.4, plantation: null });
     expect(rows[1].plantation).toBe(0.9);
+  });
+
+  it('writes tiny cell-level metrics in scientific notation', () => {
+    expect(sci(0.000035)).toBe('3,5 × 10⁻⁵');
+    expect(sci(0.12)).toBe('0,12');
+    expect(sci(null)).toBe('—');
+    expect(sci(-0.0000012)).toBe('-1,2 × 10⁻⁶');
   });
 });
