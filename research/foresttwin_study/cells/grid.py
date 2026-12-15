@@ -45,10 +45,11 @@ def build_grid(
     rows = np.arange(int(np.floor(y0 / size_m)), int(np.ceil(y1 / size_m)))
     cc, rr = (a.ravel() for a in np.meshgrid(cols, rows))
     boxes = shapely.box(cc * size_m, rr * size_m, (cc + 1) * size_m, (rr + 1) * size_m)
-    shapely.prepare(plantation_utm)
-    touching = shapely.intersects(plantation_utm, boxes)
-    cc, rr, boxes = cc[touching], rr[touching], boxes[touching]
-    fraction = shapely.area(shapely.intersection(plantation_utm, boxes)) / size_m**2
+    # Intersect each box only with the mask parts it touches (STRtree), never the whole multipolygon.
+    parts = shapely.get_parts(plantation_utm)
+    box_index, part_index = shapely.STRtree(parts).query(boxes, predicate='intersects')
+    pieces = shapely.area(shapely.intersection(boxes[box_index], parts[part_index]))
+    fraction = np.bincount(box_index, weights=pieces, minlength=len(boxes)) / size_m**2
     keep = fraction >= min_fraction
     cc, rr, fraction = cc[keep], rr[keep], fraction[keep]
     cx, cy = (cc + 0.5) * size_m, (rr + 0.5) * size_m

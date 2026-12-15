@@ -280,6 +280,23 @@ def burned_eval(p_by_set, cell, day, mask, burned):
     }
 
 
+def grid_document(grid: pd.DataFrame, size_m: int, grid_sha256: str) -> dict:
+    """Display grid for the browser: cell centres in WGS84; squares are drawn from them."""
+    codes = sorted(grid.municipality_code.unique())
+    return {
+        'schema_version': '1.0',
+        'cell_size_m': size_m,
+        'grid_sha256': grid_sha256,
+        'geometry': 'centros em WGS84 da grade UTM 22S; quadrados só para exibição',
+        'codes': codes,
+        'cell_id': grid.cell_id.tolist(),
+        'lon': grid.lon.round(5).tolist(),
+        'lat': grid.lat.round(5).tolist(),
+        'municipality': [codes.index(c) for c in grid.municipality_code],
+        'plantation_fraction_2025': grid.fraction_2025.round(2).fillna(-1).tolist(),
+    }
+
+
 def build(root: Path, size_m: int = DEFAULT_SIZE_M) -> dict:
     root = Path(root)
     log = lambda message: print(f'[{datetime.now():%H:%M:%S}] {message}', flush=True)  # noqa: E731
@@ -375,7 +392,7 @@ def build(root: Path, size_m: int = DEFAULT_SIZE_M) -> dict:
         'limitations': [
             'Detecção orbital não é incêndio confirmado; o alvo é a detecção do satélite de referência.',
             'Máscara MapBiomas renderizada em z10 (~143 m) para elegibilidade anual; grade a partir do mapa 2025.',
-            'Chuva ERA5-Land (reanálise) em nós de 0,5°, com 6 dias de defasagem de publicação.',
+            'Chuva ERA5 (reanálise, 0,25°) amostrada em nós de 0,5°, com 6 dias de defasagem de publicação; o ERA5-Land não traz precipitação no Open-Meteo.',
             'OpenStreetMap atual aplicado a dias passados (contexto retrospectivo).',
             'Poucos eventos por ano dentro das células: intervalos largos.',
             'Sem validação de campo; ocorrências locais não entram no treino.',
@@ -397,6 +414,8 @@ def build(root: Path, size_m: int = DEFAULT_SIZE_M) -> dict:
     for name, value in (('evaluation.json', evaluation), ('model.json', model)):
         atomic_json(value, archive / name)
         atomic_json(value, out / name)
+    grid_sha = hashlib.sha256((workdir(root, size_m) / 'grid.csv').read_bytes()).hexdigest()
+    atomic_json(grid_document(grid, size_m, grid_sha), out / 'grid.json')
     log(f'exported {exported}; winners: {winners or "none"}')
     return evaluation
 

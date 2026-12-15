@@ -17,10 +17,10 @@ def test_nodes_round_cell_centres_to_the_spacing():
     assert [nodes.node_id[i] for i in assignment] == ['-20.50,-51.50', '-21.00,-51.50', '-21.50,-52.00']
 
 
-def test_archive_url_requests_era5_land_daily_rain_in_local_time():
+def test_archive_url_requests_era5_daily_rain_in_local_time():
     url = archive_url([(-20.5, -51.5), (-21.0, -52.0)], '2025-01-01', '2025-01-31')
     assert url.startswith('https://archive-api.open-meteo.com/v1/archive?')
-    assert 'models=era5_land' in url and 'daily=precipitation_sum' in url
+    assert 'models=era5&' in url and 'daily=precipitation_sum' in url
     assert 'latitude=-20.5%2C-21.0' in url and 'timezone=America%2FCampo_Grande' in url
 
 
@@ -60,3 +60,9 @@ def test_fetch_rain_batches_nodes_and_caches(tmp_path):
     assert len(sources) == 2 and all(len(s['sha256']) == 64 for s in sources)
     again, _ = fetch_rain(tmp_path, nodes, '2025-01-01', '2025-01-01', batch=2, fetch=lambda *a, **k: 1 / 0)
     assert again.equals(frame)
+
+
+def test_a_node_that_comes_back_empty_is_an_error_not_a_dry_spell():
+    days = [f'2025-01-{d:02d}' for d in range(1, 32)]
+    with pytest.raises(ValueError, match='mostly empty'):
+        normalize([payload(days, [None] * 31)], ['n1'])

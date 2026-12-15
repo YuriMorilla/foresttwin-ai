@@ -22,7 +22,7 @@ CODES = tuple(item[0] for item in LOCATIONS)
 LOCAL_OFFSET = pd.Timedelta(hours=-4)  # America/Campo_Grande, without daylight saving since 2019
 ISSUE_HOUR_UTC = 4  # forecasts are issued at local midnight
 HORIZON = pd.Timedelta(hours=72)
-RAIN_LAG_DAYS = 6  # ERA5-Land reaches the archive about five days late
+RAIN_LAG_DAYS = 6  # ERA5 reaches the archive about five days late
 DRY_DAY_MM = 1.0
 DRY_DAYS_CAP = 60
 VEGETATION_LAG = pd.Timedelta(hours=24)

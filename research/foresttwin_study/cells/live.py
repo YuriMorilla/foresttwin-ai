@@ -1,7 +1,7 @@
 """Issue today's cell risk with the exported model and the same ``cell_features``.
 
 Writes ``public/runtime/cell-risk.json`` (ignored by Git). Inputs are only what
-has been collected by issue time: ERA5-Land up to the rain lag, Sentinel-2
+has been collected by issue time: ERA5 rain up to the lag, Sentinel-2
 scenes older than a day, and the INPE 30-day snapshot if its batches cover the
 last 72 h. A cell whose model features are missing gets ``null`` (abstention),
 never a guessed probability. The output is a model estimate of a future orbital

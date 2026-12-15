@@ -144,7 +144,7 @@ export type CellEvaluation = z.infer<typeof cellEvaluationSchema>;
 export const SET_LABELS: Record<string, string> = {
   calendar: 'Calendário + município',
   neighbors: '+ focos vizinhos',
-  rain: '+ chuva (ERA5-Land)',
+  rain: '+ chuva (ERA5)',
   vegetation: '+ vegetação (Sentinel-2)',
   landscape: '+ paisagem (plantio, estradas, cidades)',
   full: 'Todas as variáveis',

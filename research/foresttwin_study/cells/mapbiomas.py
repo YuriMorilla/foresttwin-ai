@@ -39,7 +39,7 @@ DEFAULT_ZOOM = 10
 class ClassLayer:
     subtheme: str
     legend: str
-    color: tuple[int, int, int]
+    color: tuple[int, int, int] | None  # None: one colour per request, whatever the legend uses
     description: str
 
 
@@ -52,7 +52,7 @@ COVERAGE_SILVICULTURE = ClassLayer(
 BURNED_MONTHLY = ClassLayer(
     'fogo-copia-1h7mac_monthly-433exq',
     'monthly-spzgsa',
-    (255, 51, 0),
+    None,
     'MapBiomas Fogo Coleção 5.1, área queimada mensal (valor do pixel = mês)',
 )
 
@@ -138,17 +138,22 @@ def class_mask(
         if pixels.shape != (256, 256, 4):
             raise ValueError('Invalid tile dimensions')
         valid = pixels[:, :, 3] > 0
-        if np.any(pixels[valid, :3] != layer.color):
+        colours = {tuple(int(v) for v in c) for c in np.unique(pixels[valid, :3], axis=0)}
+        expected = {layer.color} if layer.color is not None else None
+        if (expected is not None and colours - expected) or len(colours) > 1:
             raise ValueError('Tile contains other classes than the requested one')
-        return x, y, valid.astype('uint8'), digest
+        return x, y, valid.astype('uint8'), digest, colours
 
     coordinates = [(x, y) for x in range(xmin, xmax + 1) for y in range(ymin, ymax + 1)]
     mask = np.zeros(((ymax - ymin + 1) * 256, (xmax - xmin + 1) * 256), dtype='uint8')
-    digests = {}
+    digests, seen = {}, set()
     with ThreadPoolExecutor(max_workers=workers) as pool:
-        for x, y, pixels, digest in pool.map(one, coordinates):
+        for x, y, pixels, digest, colours in pool.map(one, coordinates):
+            seen |= colours
             mask[(y - ymin) * 256 : (y - ymin + 1) * 256, (x - xmin) * 256 : (x - xmin + 1) * 256] = pixels
             digests[f'{x}-{y}'] = digest
+    if len(seen) > 1:
+        raise ValueError('Tile contains other classes than the requested one (colours differ across tiles)')
     if index is None:
         index = {
             'layer': layer.subtheme,

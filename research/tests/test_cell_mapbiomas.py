@@ -47,7 +47,7 @@ def make_fetch(tiles, template='https://earthengine.googleapis.com/v1/x/tiles/{z
 
 
 def test_class_mask_mosaics_tiles_and_caches_by_hash(tmp_path):
-    color = BURNED_MONTHLY.color
+    color = (255, 51, 0)
     tiles = {(0, 0): png(color, [(0, 0)]), (1, 0): png(color, [(5, 7)]), (0, 1): png(), (1, 1): png()}
     fetch, calls = make_fetch(tiles)
     mask, affine, manifest = class_mask(tmp_path, BURNED_MONTHLY, 2024, 8, (0, 0, 1, 1), zoom=10, fetch=fetch)
@@ -81,3 +81,10 @@ def test_class_mask_rejects_unexpected_tile_provider(tmp_path):
 def test_layers_are_typed():
     assert isinstance(BURNED_MONTHLY, ClassLayer)
     assert COVERAGE_SILVICULTURE.color == (122, 89, 0)
+
+
+def test_a_layer_without_fixed_colour_still_needs_one_colour_per_request(tmp_path):
+    tiles = {(0, 0): png((255, 51, 0), [(0, 0)]), (1, 0): png((10, 10, 10), [(0, 0)])}
+    fetch, _ = make_fetch(tiles)
+    with pytest.raises(ValueError, match='other classes'):
+        class_mask(tmp_path, BURNED_MONTHLY, 2024, 3, (0, 0, 1, 0), zoom=10, fetch=fetch)

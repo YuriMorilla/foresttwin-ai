@@ -1,7 +1,10 @@
-"""Daily rain from ERA5-Land (reanalysis) via the Open-Meteo archive API.
+"""Daily rain from the ERA5 reanalysis via the Open-Meteo archive API.
 
-ERA5-Land is a model reanalysis, not a rain-gauge observation: the UI labels it
-"estimativa de modelo". Nodes are sampled on a coarse grid (default 0.5°) to
+The phase-2 request named CHIRPS or ERA5-Land. Open-Meteo returns no
+precipitation for ``era5_land`` (every value null, checked 2026-12-15) and
+CHIRPS ships only as global daily rasters, so the study uses ERA5 (0.25°),
+the same reanalysis family. It is a model reanalysis, not a rain-gauge
+observation: the UI labels it "estimativa de modelo". Nodes are sampled on a coarse grid (default 0.5°) to
 stay inside the free API budget; 7- and 30-day totals are smooth at that scale.
 The archive lags real time by about five days, so features use rain only up to
 ``RAIN_LAG_DAYS`` before the forecast day, in training and live alike.
@@ -24,6 +27,8 @@ from ..http import fetch_bytes
 HOST = 'archive-api.open-meteo.com'
 DEFAULT_SPACING_DEG = 0.5
 TIMEZONE = 'America/Campo_Grande'
+MODEL = 'era5'
+MIN_KNOWN_SHARE = 0.5  # a node with fewer known days than this is a broken request, not a gap
 
 
 def rain_nodes(grid: pd.DataFrame, spacing: float = DEFAULT_SPACING_DEG):
@@ -47,7 +52,7 @@ def archive_url(points: list[tuple[float, float]], start: str, end: str) -> str:
             'start_date': start,
             'end_date': end,
             'daily': 'precipitation_sum',
-            'models': 'era5_land',
+            'models': MODEL,
             'timezone': TIMEZONE,
         }
     )
@@ -65,6 +70,8 @@ def normalize(payloads: list[dict], node_ids: list[str]) -> pd.DataFrame:
         known = values[~np.isnan(values)]
         if known.size and (known.min() < 0 or known.max() > 500):
             raise ValueError('Precipitation out of range')
+        if len(values) >= 30 and np.mean(~np.isnan(values)) < MIN_KNOWN_SHARE:
+            raise ValueError(f'Rain node {node} came back mostly empty: wrong model or variable?')
         index = days if index is None else index
         if not days.equals(index):
             raise ValueError('Nodes returned different days')
@@ -99,7 +106,7 @@ def fetch_rain(
             raw = fetch(url, allowed_hosts=frozenset({HOST}), max_bytes=50_000_000, timeout=(15.0, 180.0), retries=3)
             digest = hashlib.sha256(raw).hexdigest()
             (cache / f'{digest}.raw.json').write_bytes(raw)
-            meta = {'url': url, 'sha256': digest, 'retrieved_at': datetime.now(UTC).isoformat(), 'source': 'ERA5-Land'}
+            meta = {'url': url, 'sha256': digest, 'retrieved_at': datetime.now(UTC).isoformat(), 'source': 'ERA5 (Open-Meteo archive)'}
             meta_path.write_text(json.dumps(meta), encoding='utf8')
         body = json.loads(raw)
         frames.append(normalize(body if isinstance(body, list) else [body], part.node_id.tolist()))
