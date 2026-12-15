@@ -160,7 +160,10 @@ def main():
     args = parser.parse_args()
     plan = build(args.repo_root.resolve())
     summary = [
-        {k: s[k] for k in ('source', 'budget_factor', 'cost_brl', 'reduction_brl', 'greedy_reduction_brl', 'solver_status')}
+        {
+            k: s[k]
+            for k in ('source', 'budget_factor', 'cost_brl', 'reduction_brl', 'greedy_reduction_brl', 'solver_status')
+        }
         for s in plan['scenarios']
     ]
     print(json.dumps({'totals': plan['totals'], 'scenarios': summary}, ensure_ascii=False, indent=1))
