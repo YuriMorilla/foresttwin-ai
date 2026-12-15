@@ -28,3 +28,27 @@ A verificação foi feita por grafo de imports a partir de `src/main.tsx` (está
 ### Impacto e rollback
 
 Nenhuma tela ativa muda. `@tanstack/react-query` e `msw` ficam sem uso no código ativo, mas continuam no `package.json` porque fazem parte da stack definida (PROJECT_MEMORY §12); removê-los é decisão de stack separada. Rollback: `git checkout legacy/fireops -- src/demo src/gateway ...` ou revert do commit de remoção.
+
+## 2. Máscara de silvicultura para exibição
+
+### Contexto
+
+`public/silviculture/mask.geojson` tinha 15,3 MB (1,75 MB gzip) versionados: 10.140 polígonos em escada de pixel, com coordenadas absolutas em precisão total de float. A máscara é uma amostragem visual de ~72 m, e as distâncias do manifesto já eram calculadas em Python sobre a geometria UTM completa, não sobre esse arquivo.
+
+### Decisão
+
+- O mapa passa a receber `public/silviculture/mask.topojson`: TopoJSON válido pela especificação, com coordenadas quantizadas em grade de 1e-5 grau (erro máximo ≈ 0,56 m) e arcos com codificação delta, um arco por anel. Tem 3,28 MB (−79%) e ~0,46 MB gzip.
+- O manifesto ganha `display_geometry` (url, formato, sha256, `derived_from_sha256`, quantização, erro máximo, finalidade) e mantém `geometry_sha256` da máscara completa. O navegador exige `derived_from_sha256 == geometry_sha256`, valida o SHA-256 dos bytes TopoJSON antes de decodificar e recusa topologias malformadas.
+- A máscara completa fica preservada localmente, por hash, em `research/data/silviculture/mask-<sha256>.geojson` (fora do Git, como os demais brutos). O original também continua no histórico do Git.
+- `--display-from-published` deriva a exibição sem rede e sem novo `as_of`. O `build` completo publica as duas coisas de forma determinística.
+- O carregamento continua sob demanda: só ocorre quando um mapa que mostra a camada é montado, depois do mapa e fora dos chunks iniciais.
+
+### Alternativas
+
+- Git LFS para o original: desnecessário, porque o original é reproduzível pelos tiles em cache e preservado localmente por hash.
+- PMTiles/vector tiles: exigiriam tippecanoe e a biblioteca `pmtiles`, dependências novas para um único recorte regional.
+- `topojson-client`: o decodificador próprio tem ~40 linhas, cobre só o que o gerador emite e é testado nos dois lados.
+
+### Rollback
+
+Reverter o commit restaura `mask.geojson` e o loader anterior. Nenhuma distância, contagem ou hash de fonte muda.
