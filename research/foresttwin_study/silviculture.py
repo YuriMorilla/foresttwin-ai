@@ -13,11 +13,9 @@ import hashlib
 import io
 import json
 import math
-import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
-from urllib.request import urlopen
 
 import numpy as np
 from PIL import Image
@@ -27,11 +25,16 @@ from rasterio.transform import from_origin
 from shapely.geometry import Point, box, mapping, shape
 from shapely.ops import transform, unary_union
 
-API = (
+from .http import fetch_bytes
+
+API_TEMPLATE = (
     'https://prd.plataforma.mapbiomas.org/api/v1/brazil/maps/map?'
     'subthemeKey=coverage_coverage-30m-droufo&legendKey=coverage-bypu14'
-    '&year=2025&pixelValue=9&tenantId=mapbiomas'
+    '&year={year}&pixelValue=9&tenantId=mapbiomas'
 )
+API = API_TEMPLATE.format(year=2025)
+ASSET_ID = 'projects/mapbiomas-public/assets/brazil/lulc/collection11/mapbiomas_brazil_collection11_coverage_v3'
+HOSTS = {'prd.plataforma.mapbiomas.org', 'earthengine.googleapis.com'}
 CONFIG = 'https://prd.plataforma.mapbiomas.org/api/v1/brazil/themes/subthemes/9782794d-9836-4de5-988a-46416ef9be06?tenantId=mapbiomas'
 ZOOM = 11
 WORLD = 20037508.342789244
@@ -192,36 +195,38 @@ def display_from_published(root: Path) -> dict:
     return publish_display(root, (output / 'mask.geojson').read_bytes(), artifact)
 
 
-def build(root: Path) -> dict:
-    snapshot_bytes = (root / 'public/study/ms-2025.json').read_bytes()
-    snapshot = json.loads(snapshot_bytes)
-    region = unary_union([shape(m['geometry']) for m in snapshot['municipalities']])
+def get_url(url: str, max_bytes: int = 5_000_000) -> bytes:
+    """HTTPS only, no redirects, hosts of the platform and of its tile provider (ADR0017)."""
+    return fetch_bytes(url, allowed_hosts=HOSTS, max_bytes=max_bytes, timeout=(15, 90), retries=2)
+
+
+def study_region(snapshot: dict):
+    return unary_union([shape(m['geometry']) for m in snapshot['municipalities']])
+
+
+def sample_mask(root: Path, year: int, region, *, fetch=get_url) -> dict:
+    """Class-9 tiles of one MapBiomas year over the study region, cached by hash."""
+    api = API_TEMPLATE.format(year=year)
     west, south, east, north = region.bounds
     xmin, ymin = tile_position(west - 0.12, north + 0.12)
     xmax, ymax = tile_position(east + 0.12, south - 0.12)
     cache = root / 'research/data/silviculture'
     cache.mkdir(parents=True, exist_ok=True)
-    with urlopen(CONFIG, timeout=90) as response:
-        config_bytes = response.read()
+    config_bytes = fetch(CONFIG)
     config = json.loads(config_bytes)['subtheme']
     asset = config['asset']
-    if config['key'] != 'coverage_coverage-30m-droufo' or asset['scale'] != 30 or 2025 not in asset['years']:
+    if config['key'] != 'coverage_coverage-30m-droufo' or asset['scale'] != 30 or year not in asset['years']:
         raise ValueError('MapBiomas source configuration changed')
-    if (
-        asset['assetId']
-        != 'projects/mapbiomas-public/assets/brazil/lulc/collection11/mapbiomas_brazil_collection11_coverage_v3'
-    ):
+    if asset['assetId'] != ASSET_ID:
         raise ValueError('Unexpected asset; review collection before rebuilding')
-    with urlopen(API, timeout=90) as response:
-        reply = response.read()
-    template = json.loads(reply)['url']
+    template = json.loads(fetch(api))['url']
     if not template.startswith('https://earthengine.googleapis.com/'):
         raise ValueError('Unexpected tile provider')
     raw = cache / 'raw'
     raw.mkdir(exist_ok=True)
     config_hash = hashlib.sha256(config_bytes).hexdigest()
     (raw / (config_hash + '.json')).write_bytes(config_bytes)
-    namespace = cache / hashlib.sha256((API + config_hash).encode()).hexdigest()[:16]
+    namespace = cache / hashlib.sha256((api + config_hash).encode()).hexdigest()[:16]
     namespace.mkdir(exist_ok=True)
     manifest = []
 
@@ -233,17 +238,7 @@ def build(root: Path) -> dict:
             data = (raw / (entry['sha256'] + '.png')).read_bytes()
         else:
             url = template.format(z=ZOOM, x=x, y=y)
-            for attempt in range(3):
-                try:
-                    with urlopen(url, timeout=90) as response:
-                        data = response.read(2_000_001)
-                    if len(data) > 2_000_000:
-                        raise ValueError('Oversized tile')
-                    break
-                except Exception:
-                    if attempt == 2:
-                        raise
-                    time.sleep(attempt + 1)
+            data = fetch(url, 2_000_000)
             entry = {
                 'x': x,
                 'y': y,
@@ -272,19 +267,42 @@ def build(root: Path) -> dict:
             mask[(y - ymin) * 256 : (y - ymin + 1) * 256, (x - xmin) * 256 : (x - xmin + 1) * 256] = pixels
             manifest.append(entry)
             if index % 20 == 0:
-                print(f'MapBiomas {index}/{len(coordinates)} tiles', flush=True)
+                print(f'MapBiomas {year}: {index}/{len(coordinates)} tiles', flush=True)
     pixel = 2 * WORLD / (2**ZOOM * 256)
     affine = from_origin(-WORLD + xmin * 256 * pixel, WORLD - ymin * 256 * pixel, pixel, pixel)
     # Remove redundant collinear pixel-edge vertices without changing the mask.
     mercator = unary_union(mask_geometries(mask, affine)).simplify(0, preserve_topology=True)
     if mercator.is_empty:
         raise ValueError('No silviculture pixels received')
+    return {
+        'api': api,
+        'asset_id': asset['assetId'],
+        'config_bytes': config_bytes,
+        'config_hash': config_hash,
+        'mask_shape': mask.shape,
+        'affine': affine,
+        'pixel': pixel,
+        'mercator': mercator,
+        'tiles': manifest,
+        'sample_resolution_m_approx': round(pixel * math.cos(math.radians((north + south) / 2)), 1),
+    }
+
+
+def build(root: Path) -> dict:
+    snapshot_bytes = (root / 'public/study/ms-2025.json').read_bytes()
+    snapshot = json.loads(snapshot_bytes)
+    region = study_region(snapshot)
+    sampled = sample_mask(root, 2025, region)
+    asset = {'assetId': sampled['asset_id']}
+    config_bytes, config_hash = sampled['config_bytes'], sampled['config_hash']
+    affine, pixel, mercator, manifest = sampled['affine'], sampled['pixel'], sampled['mercator'], sampled['tiles']
+    mask_shape = sampled['mask_shape']
     to_utm = Transformer.from_crs(3857, 32722, always_xy=True).transform
     to_wgs = Transformer.from_crs(3857, 4326, always_xy=True).transform
     point_utm = Transformer.from_crs(4326, 32722, always_xy=True).transform
     geometry_utm = transform(to_utm, mercator)
     extent_utm = transform(
-        to_utm, box(*[affine.c, affine.f - mask.shape[0] * pixel, affine.c + mask.shape[1] * pixel, affine.f])
+        to_utm, box(*[affine.c, affine.f - mask_shape[0] * pixel, affine.c + mask_shape[1] * pixel, affine.f])
     )
     detections = []
     for detection in snapshot['detections']:
@@ -319,7 +337,7 @@ def build(root: Path) -> dict:
         'class_code': 9,
         'data_origin': 'external',
         'as_of': datetime.now(timezone.utc).isoformat(),
-        'source_url': API,
+        'source_url': sampled['api'],
         'asset': asset['assetId'],
         'configuration_url': CONFIG,
         'configuration_sha256': config_hash,
@@ -328,7 +346,7 @@ def build(root: Path) -> dict:
         'geometry_sha256': hashlib.sha256(content).hexdigest(),
         'source_resolution_m': 30,
         'render_zoom': ZOOM,
-        'sample_resolution_m_approx': round(pixel * math.cos(math.radians((north + south) / 2)), 1),
+        'sample_resolution_m_approx': sampled['sample_resolution_m_approx'],
         'distance_method': 'sampled_class_mask_utm22s',
         'detections': detections,
         'caveat': 'Máscara renderizada da classe 9. Distância aproximada do centro do pixel INPE à máscara amostrada; não identifica espécie, proprietário ou dano. Contexto de 2025 obtido retrospectivamente.',
