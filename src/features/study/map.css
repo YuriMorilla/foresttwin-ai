@@ -167,6 +167,9 @@
   height: 10px;
   border: 1px solid var(--map-line);
 }
+.risk-key[data-level='0'] {
+  background: repeating-linear-gradient(45deg, var(--map-abstain) 0 2px, transparent 2px 5px);
+}
 .risk-key[data-level='1'] { background: var(--risk-1); }
 .risk-key[data-level='2'] { background: var(--risk-2); }
 .risk-key[data-level='3'] { background: var(--risk-3); }

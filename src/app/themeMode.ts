@@ -105,6 +105,7 @@ export const MAP_TOKENS = [
   '--map-forest',
   '--map-point',
   '--map-point-ring',
+  '--map-abstain',
   '--data-model',
   '--risk-1',
   '--risk-2',

@@ -21,7 +21,10 @@
     "build": "tsc --noEmit && vite build",
     "check:bundle": "node scripts/check-bundle.mjs",
     "runtime:fixtures": "node scripts/seed-runtime.mjs",
-    "research:forecast-v2": "uv run --project research --locked python -m foresttwin_study.forecast_v2 --repo-root ."
+    "research:forecast-v2": "uv run --project research --locked python -m foresttwin_study.forecast_v2 --repo-root .",
+    "research:cells:collect": "uv run --project research --locked python -m foresttwin_study.cells.collect --repo-root .",
+    "research:cells:train": "uv run --project research --locked python -m foresttwin_study.cells.training --repo-root .",
+    "monitor:cells": "uv run --project research --locked python -m foresttwin_study.cells.live --repo-root ."
   },
   "dependencies": {
     "@emotion/react": "^11.14.0",

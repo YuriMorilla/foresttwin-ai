@@ -29,7 +29,12 @@ test('o Mapa junta períodos e camadas; Decisão mantém o selo de simulado vis�
   await page.getByRole('link', { name: 'Decisão', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Decisão', level: 1 })).toBeVisible();
   await expect(page.getByText('Prioridades aqui são apoio à decisão, não ordens operacionais.')).toBeVisible();
-  await expect(page.getByText('Risco por célula ainda não publicado')).toBeVisible();
+  // The cell study is published; today's issue abstains everywhere because the INPE window is not covered.
+  await expect(page.getByText(/Conclusão do teste 2025:/)).toBeVisible();
+  await expect(page.getByText(/Nenhum conjunto de variáveis .* supera calendário \+ município/)).toBeVisible();
+  await expect(page.getByRole('table', { name: /Teste 2025 por célula/ }).getByRole('row')).toHaveCount(7);
+  await expect(page.getByText('Nenhuma célula com estimativa hoje: faltam dados de entrada.')).toBeVisible();
+  await expect(page.getByLabel('Mapa de risco por célula de plantio')).toHaveAttribute('data-cell-count', '12028');
   await page.getByRole('heading', { name: 'Vistorias de pegamento' }).scrollIntoViewIfNeeded();
   await expect(page.locator('.twin-sticky-badge')).toBeInViewport();
   await expect(page.locator('.twin-sticky-badge')).toContainText('simulado');

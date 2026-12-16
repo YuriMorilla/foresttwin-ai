@@ -12,3 +12,9 @@ export type WeatherPoint = {
 };
 /** Municipality → risk level 1–5, with the text the legend shows for each level. */
 export type Choropleth = { levels: Record<string, number>; legend: string[]; title: string };
+/**
+ * Plantation cells drawn as squares. ``level`` 1–5 is a fixed probability bin;
+ * 0 means the model abstained (an input was missing) and is drawn hatched-grey.
+ */
+export type CellFeature = { id: string; ring: [number, number][]; level: number };
+export type CellLayer = { cells: CellFeature[]; legend: string[]; title: string; abstainLabel: string };
