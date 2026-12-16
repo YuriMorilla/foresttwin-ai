@@ -102,10 +102,12 @@ it('does not expose source data when either document fails validation', async ()
   ).toBeNull();
 });
 
-it('shows another year with its role, coverage and file provenance, without the 2025-only contexts', async () => {
+it('shows another year with its role, coverage, file provenance and its own context state', async () => {
   const { default: y2024 } = await import('../../../public/study/years/ms-2024.json');
   vi.stubGlobal('fetch', async (url: string) =>
-    new Response(JSON.stringify(url.endsWith('ms-2025.json') ? snapshot : url.endsWith('ms-2024.json') ? y2024 : evaluation)));
+    url.includes('weather-')
+      ? new Response('', { status: 404 })
+      : new Response(JSON.stringify(url.endsWith('ms-2025.json') ? snapshot : url.endsWith('ms-2024.json') ? y2024 : evaluation)));
   const user = userEvent.setup();
   render(<StudyWorkspace year="2024" />);
   expect(await screen.findByText(`${y2024.detections.length} detecções no período`)).toBeTruthy();
@@ -114,7 +116,8 @@ it('shows another year with its role, coverage and file provenance, without the 
   await user.click(screen.getByText('Lista de detecções'));
   await user.click(screen.getAllByRole('button', { name: /^Selecionar detecção / })[0]);
   const selection = screen.getByRole('region', { name: 'Seleção do estudo' });
-  expect(within(selection).getByText(/Contexto meteorológico e de silvicultura só existe para 2025/)).toBeTruthy();
+  within(selection).getByRole('region', { name: 'Meteorologia da detecção' });
+  expect(await within(selection).findByText('O contexto de 2024 não foi publicado.')).toBeTruthy();
   await user.click(within(selection).getByText('Origem e detalhes do registro'));
   expect(within(selection).getByText(/arquivo anual de 2024/)).toBeTruthy();
 });
