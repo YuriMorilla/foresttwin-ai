@@ -104,7 +104,7 @@ test('weather failure leaves historical points usable and removed FireOps URLs r
   await page.route('**/weather/detections.json', (route) =>
     route.fulfill({ status: 503, body: '{}' }),
   );
-  await page.getByRole('button', { name: '2025', exact: true }).click();
+  await page.getByLabel('Ano').selectOption('2025');
   await page.getByText('Lista de detecções').click();
   await page
     .getByRole('button', { name: `Selecionar detecção ${point.detection_id}` })

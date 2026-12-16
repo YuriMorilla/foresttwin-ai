@@ -1,11 +1,18 @@
 export type Area = 'map' | 'forecast' | 'decision' | 'report';
-export type Period = '24h' | '7d' | '30d' | '2025';
+export type YearPeriod = '2021' | '2022' | '2023' | '2024' | '2025' | '2026';
+export type Period = '24h' | '7d' | '30d' | YearPeriod;
 export const PERIODS: { id: Period; label: string; hours: 24 | 168 | 720 | null }[] = [
   { id: '24h', label: '24 h', hours: 24 },
   { id: '7d', label: '7 dias', hours: 168 },
   { id: '30d', label: '30 dias', hours: 720 },
+  { id: '2026', label: '2026 (até hoje)', hours: null },
   { id: '2025', label: '2025', hours: null },
+  { id: '2024', label: '2024', hours: null },
+  { id: '2023', label: '2023', hours: null },
+  { id: '2022', label: '2022', hours: null },
+  { id: '2021', label: '2021', hours: null },
 ];
+export const isYear = (period: Period): period is YearPeriod => /^\d{4}$/.test(period);
 export type Route = { area: Area; period?: Period };
 export type ParsedRoute = { area: Area; period: Period; legacy: boolean };
 

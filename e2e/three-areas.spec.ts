@@ -13,7 +13,7 @@ test('o Mapa junta períodos e camadas; Decisão mantém o selo de simulado vis�
   await toolbar.getByRole('checkbox', { name: 'Detecções' }).uncheck();
   await expect(legend).not.toContainText('Detecções de calor');
 
-  await toolbar.getByRole('button', { name: '2025', exact: true }).click();
+  await toolbar.getByLabel('Ano').selectOption('2025');
   await expect(page).toHaveURL(/view=map&period=2025/);
   await expect(page.getByRole('heading', { name: 'Histórico de 2025' })).toBeVisible();
   const weather = toolbar.getByRole('checkbox', { name: 'Clima' });

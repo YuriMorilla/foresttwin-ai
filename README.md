@@ -2,7 +2,7 @@
 
 Monitor regional de detecções orbitais de foco de calor em Três Lagoas, Água Clara, Brasilândia, Inocência e Selvíria (MS). Integra detecções INPE, contexto de silvicultura MapBiomas e meteorologia GFS/INMET, e mantém uma previsão experimental de 72 h. São três áreas:
 
-- **Mapa** — o que aconteceu e o que está acontecendo: 24 h, 7 dias, 30 dias ou 2025, com camadas de detecções, clima e plantios.
+- **Mapa** — o que aconteceu e o que está acontecendo: 24 h, 7 dias, 30 dias ou um ano de 2021 a 2026 (até hoje), com camadas de detecções, clima e plantios.
 - **Previsão** — o que pode acontecer nas próximas 72 h, por município, com a comparação honesta contra a referência de calendário e a ficha do modelo (calibração por período com intervalos).
 - **Decisão** — o que fazer com isso: risco por célula de 1 km dentro dos plantios, valor exposto em R$ e ações de prevenção sob orçamento (estimativa/hipótese), reprodução de dias de 2025, registro de ocorrências de campo (CSV), relatório em PDF e a demonstração com dados simulados.
 
@@ -17,7 +17,7 @@ pnpm install --frozen-lockfile
 pnpm dev --host 127.0.0.1 --port 5173
 ```
 
-Abra http://127.0.0.1:5173/. O **Mapa** de 2025 funciona só com o frontend. Os períodos recentes do Mapa (`/?view=map&period=7d`) e a **Previsão** (`/?view=forecast`) leem snapshots que os coletores publicam em `public/runtime/` (fora do Git); sem coletor aparece um estado vazio. Para ver os últimos snapshots reais versionados como fixtures, execute `pnpm runtime:fixtures`. Os coletores (`pnpm monitor:inpe`, `pnpm monitor:forecast`, `pnpm monitor:point-weather`, `pnpm monitor:cells`) exigem `uv sync --project research --locked --python 3.13`. Para rodá-los em horários fixos, deixe `pnpm collect:schedule` aberto; o cabeçalho mostra há quanto tempo cada fonte foi atualizada e avisa se a última coleta falhou.
+Abra http://127.0.0.1:5173/. O **Mapa** de 2021 a 2025 funciona só com o frontend; 2026 (até hoje) vem de `pnpm collect:year`, que baixa os arquivos mensais e diários do INPE. Os períodos recentes do Mapa (`/?view=map&period=7d`) e a **Previsão** (`/?view=forecast`) leem snapshots que os coletores publicam em `public/runtime/` (fora do Git); sem coletor aparece um estado vazio. Para ver os últimos snapshots reais versionados como fixtures, execute `pnpm runtime:fixtures`. Os coletores (`pnpm monitor:inpe`, `pnpm monitor:forecast`, `pnpm monitor:point-weather`, `pnpm monitor:cells`) exigem `uv sync --project research --locked --python 3.13`. Para rodá-los em horários fixos, deixe `pnpm collect:schedule` aberto; o cabeçalho mostra há quanto tempo cada fonte foi atualizada e avisa se a última coleta falhou.
 
 ## Limitações
 

@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { loadStudy } from '../../study/loadStudy';
+import { loadStudy, loadYear, YearNotPublished } from '../../study/loadStudy';
+import type { StudyYear } from '../../study/yearSchema';
+import type { YearPeriod } from '../../app/routes';
 import { StudyMap } from './StudyMap';
 import type { MapLayers } from './mapLayers';
 import { SilvicultureInfo } from './Silviculture';
 import { DetectionWeather } from '../weather/DetectionWeather';
-import { monthlyCounts, studyCsv } from './studyData';
+import { monthlyCounts, studyCsv, type HistoryDetection, type HistorySource } from './studyData';
 import { downloadFile } from '../live/monitorData';
 import './study.css';
 import { PageSkeleton } from '../../app/Skeletons';
@@ -17,13 +19,28 @@ import { useToast } from '../../app/ui/Toast';
 import { DataBadge } from '../../app/ui/DataBadge';
 import CloseOutlined from '@mui/icons-material/CloseOutlined';
 
-type Bundle = Awaited<ReturnType<typeof loadStudy>>;
-export function StudyWorkspace({ initialDetectionId = null, layers }: { initialDetectionId?: string | null; layers?: MapLayers }) {
+type Bundle = Awaited<ReturnType<typeof loadStudy>> & { year: StudyYear | null };
+
+const ROLE_TEXT: Record<StudyYear['role'], string> = {
+  training: 'Ano de treino do modelo de previsão',
+  validation: 'Ano de validação do modelo (escolha de parâmetros)',
+  excluded: 'Ano auditado e excluído do treino e da avaliação',
+  test: 'Ano de teste do modelo',
+  outside_protocol: 'Fora do protocolo do modelo · arquivos mensais e diários do INPE, provisórios até o arquivo anual',
+};
+const KIND_TEXT: Record<string, string> = { annual: 'arquivo anual', monthly: 'arquivo mensal', daily: 'arquivo diário' };
+const dmy = (day: string) => day.split('-').reverse().join('/');
+
+/** History of one year on the map: 2025 is the study snapshot; other years are map-only slices (ADR0014). */
+export function StudyWorkspace({ initialDetectionId = null, layers, year = '2025' }: { initialDetectionId?: string | null; layers?: MapLayers; year?: YearPeriod }) {
   const [bundle, setBundle] = useState<Bundle | null>(null);
   const [error, setError] = useState(false);
+  const [unpublished, setUnpublished] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const [start, setStart] = useState('2025-01-01');
-  const [end, setEnd] = useState('2025-12-31');
+  const first = `${year}-01-01`;
+  const [last, setLast] = useState(`${year}-12-31`);
+  const [start, setStart] = useState(first);
+  const [end, setEnd] = useState(`${year}-12-31`);
   const [municipalityFilter, setMunicipalityFilter] = useState('');
   const [selected, setSelected] = useState<string | null>(null);
   const [forestOpen, setForestOpen] = useState(false);
@@ -31,24 +48,38 @@ export function StudyWorkspace({ initialDetectionId = null, layers }: { initialD
   const toast = useToast();
   useEffect(() => {
     let active = true;
-    loadStudy()
-      .then((value) => {
-        if (active) {
-          setBundle(value);
-          setError(false);
-        }
+    Promise.all([loadStudy(), year === '2025' ? Promise.resolve(null) : loadYear(Number(year))])
+      .then(([value, slice]) => {
+        if (!active) return;
+        const through = slice?.coverage.through ?? `${year}-12-31`;
+        setLast(through);
+        setEnd(through);
+        setBundle({ ...value, year: slice });
+        setError(false);
+        setUnpublished(false);
       })
-      .catch(() => {
-        if (active) {
-          setBundle(null);
-          setError(true);
-        }
+      .catch((reason) => {
+        if (!active) return;
+        setBundle(null);
+        setUnpublished(reason instanceof YearNotPublished);
+        setError(!(reason instanceof YearNotPublished));
       });
     return () => {
       active = false;
     };
-  }, [attempt]);
-  const snapshot = bundle?.snapshot;
+  }, [attempt, year]);
+  const base = bundle?.snapshot;
+  const slice = bundle?.year ?? null;
+  const snapshot = base && {
+    municipalities: base.municipalities,
+    caveats: base.caveats,
+    as_of: slice?.as_of ?? base.as_of,
+    build_id: slice?.sha256 ?? base.build_id,
+    detections: (slice?.detections ?? base.detections) as HistoryDetection[],
+    sources: (slice
+      ? [...slice.sources, ...base.sources.filter((s) => s.id === 'ibge-ms-2023')]
+      : base.sources) as HistorySource[],
+  };
   useEffect(() => {
     if (!initialDetectionId || !snapshot) return;
     const example = snapshot.detections.find((detection) => detection.id === initialDetectionId);
@@ -58,8 +89,8 @@ export function StudyWorkspace({ initialDetectionId = null, layers }: { initialD
     }
   }, [initialDetectionId, snapshot]);
   const validPeriod =
-    start >= '2025-01-01' &&
-    end <= '2025-12-31' &&
+    start >= first &&
+    end <= last &&
     start <= end &&
     !!start &&
     !!end;
@@ -103,15 +134,21 @@ export function StudyWorkspace({ initialDetectionId = null, layers }: { initialD
       setMunicipalityFilter(id);
   }
   function reset() {
-    setStart('2025-01-01');
-    setEnd('2025-12-31');
+    setStart(first);
+    setEnd(last);
     setMunicipalityFilter('');
     setSelected(null);
   }
   return (
     <main className="study-workspace history-workspace">
-      {initialDetectionId && <p className="historical-example" role="status">Exemplo histórico real · detecção orbital INPE de 2025 · não incluída no monitor recente.</p>}
-      {!bundle && !error && <PageSkeleton label="Carregando histórico… Validando fontes e observações." />}
+      {initialDetectionId && year === '2025' && <p className="historical-example" role="status">Exemplo histórico real · detecção orbital INPE de 2025 · não incluída no monitor recente.</p>}
+      {unpublished && (
+        <div className="study-state" role="status">
+          <h1>{year} ainda não foi coletado</h1>
+          <p>O ano corrente vem dos arquivos mensais e diários do INPE e fica fora do Git. Rode <code>pnpm collect:year</code> para publicá-lo.</p>
+        </div>
+      )}
+      {!bundle && !error && !unpublished && <PageSkeleton label="Carregando histórico… Validando fontes e observações." />}
       {!bundle && error && (
         <div className="study-state" role={error ? 'alert' : 'status'}>
           <h1>{error ? 'Histórico indisponível' : 'Carregando histórico…'}</h1>
@@ -137,14 +174,15 @@ export function StudyWorkspace({ initialDetectionId = null, layers }: { initialD
           <header className="history-head">
             <div className="history-title">
               <DataBadge kind="observation" />
-              <h1>Histórico de 2025</h1>
-              <p>Dados públicos de 2025 · INPE / IBGE · satélite de referência AQUA_M-T</p>
+              <h1>{slice?.status === 'partial_provisional' ? `${year} até ${dmy(last)}` : `Histórico de ${year}`}</h1>
+              <p>Dados públicos de {year} · INPE / IBGE · satélite de referência AQUA_M-T</p>
+              <p className="history-role">{ROLE_TEXT[slice?.role ?? 'test']}{slice?.status === 'partial_provisional' ? ' · ano parcial' : ''}. Este mapa só mostra os focos; não muda o modelo.</p>
             </div>
             <dl className="kpi-row" aria-label="Resumo do recorte">
               <div className="kpi">
                 <dt className="kpi-label">Detecções no recorte</dt>
                 <dd className="kpi-value">{validPeriod ? detections.length : '—'}</dd>
-                <dd className="kpi-change">de {snapshot.detections.length} em 2025</dd>
+                <dd className="kpi-change">de {snapshot.detections.length} em {year}{slice?.status === 'partial_provisional' ? ' até agora' : ''}</dd>
               </div>
               <div className="kpi">
                 <dt className="kpi-label">Municípios</dt>
@@ -157,26 +195,26 @@ export function StudyWorkspace({ initialDetectionId = null, layers }: { initialD
             <strong>{detectionCount}</strong> · {start.split('-').reverse().join('/')} a {end.split('-').reverse().join('/')} (UTC) · {municipalityFilter ? snapshot.municipalities.find((m) => m.code === municipalityFilter)?.name : 'cinco municípios do leste de MS'}
           </p>}
           <LimitationNotice>Uma detecção não confirma incêndio. Ausência de registros não confirma ausência de fogo.</LimitationNotice>
-          <FilterBar label="Filtros do histórico" active={Number(start !== '2025-01-01') + Number(end !== '2025-12-31') + Number(Boolean(municipalityFilter))}
+          <FilterBar label="Filtros do histórico" active={Number(start !== first) + Number(end !== last) + Number(Boolean(municipalityFilter))}
             actions={<>
               <Button size="small" variant="outlined" color="primary" startIcon={<FileDownloadOutlined sx={{ fontSize: 16 }} />} disabled={!detections.length}
                 onClick={() => {
-                  downloadFile(studyCsv(snapshot, detections), 'foresttwin-estudo-2025.csv', 'text/csv;charset=utf-8');
+                  downloadFile(studyCsv(snapshot, detections), `foresttwin-historico-${year}.csv`, 'text/csv;charset=utf-8');
                   toast({ severity: 'success', message: `CSV exportado · ${detections.length} ${detections.length === 1 ? 'linha' : 'linhas'}` });
                 }}>
                 Exportar CSV
               </Button>
-              {(start !== '2025-01-01' || end !== '2025-12-31' || municipalityFilter) && (
+              {(start !== first || end !== last || municipalityFilter) && (
                 <Button size="small" variant="text" color="inherit" className="study-reset-filter" onClick={reset}>Restaurar recorte completo</Button>
               )}
             </>}>
             <label>
               De (UTC)
-              <input type="date" min="2025-01-01" max="2025-12-31" value={start} onChange={(event) => period(event.target.value, setStart)} />
+              <input type="date" min={first} max={last} value={start} onChange={(event) => period(event.target.value, setStart)} />
             </label>
             <label>
               Até (UTC)
-              <input type="date" min="2025-01-01" max="2025-12-31" value={end} onChange={(event) => period(event.target.value, setEnd)} />
+              <input type="date" min={first} max={last} value={end} onChange={(event) => period(event.target.value, setEnd)} />
             </label>
             <label>
               Município
@@ -191,7 +229,7 @@ export function StudyWorkspace({ initialDetectionId = null, layers }: { initialD
                 ))}
               </select>
             </label>
-            {!validPeriod && <p role="alert" className="field-error">Escolha um intervalo válido dentro de 2025.</p>}
+            {!validPeriod && <p role="alert" className="field-error">Escolha um intervalo válido entre {dmy(first)} e {dmy(last)}.</p>}
           </FilterBar>
           <div className="history-evidence">
             <section className="study-geography" aria-label="Geografia regional">
@@ -260,14 +298,20 @@ export function StudyWorkspace({ initialDetectionId = null, layers }: { initialD
                         UTC
                       </strong>
                     </p>
-                    <DetectionWeather
-                      key={detection.id}
-                      detection={detection}
-                    />
-                    <details key={`forest-${detection.id}`} onToggle={(event) => setForestOpen(event.currentTarget.open)}>
-                      <summary>Contexto de silvicultura</summary>
-                      {forestOpen && <SilvicultureInfo detectionId={detection.id} />}
-                    </details>
+                    {year === '2025' ? (
+                      <>
+                        <DetectionWeather
+                          key={detection.id}
+                          detection={detection}
+                        />
+                        <details key={`forest-${detection.id}`} onToggle={(event) => setForestOpen(event.currentTarget.open)}>
+                          <summary>Contexto de silvicultura</summary>
+                          {forestOpen && <SilvicultureInfo detectionId={detection.id} />}
+                        </details>
+                      </>
+                    ) : (
+                      <p className="history-note">Contexto meteorológico e de silvicultura só existe para 2025.</p>
+                    )}
                   </>
                 )}
                 {municipality && (
@@ -294,7 +338,9 @@ export function StudyWorkspace({ initialDetectionId = null, layers }: { initialD
                       </p>
                       <p>
                         Publicação histórica individual desconhecida. O horário
-                        de obtenção representa a aquisição do arquivo anual.
+                        de obtenção representa a aquisição do{' '}
+                        {KIND_TEXT[selectedSource?.kind ?? 'annual'] ?? 'arquivo'}
+                        {selectedSource?.kind === 'daily' ? '' : ` de ${year}`}.
                       </p>
                       <p>
                         Município informado pelo INPE:{' '}

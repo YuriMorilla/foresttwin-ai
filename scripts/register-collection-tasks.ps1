@@ -35,7 +35,8 @@ $jobs = @(
   @{ Name = 'inpe'; Every = 10; Offset = 0 },
   @{ Name = 'forecast'; Every = 10; Offset = 3 },
   @{ Name = 'point_weather'; Every = 10; Offset = 6 },
-  @{ Name = 'cells'; Daily = '00:20' }
+  @{ Name = 'cells'; Daily = '00:20' },
+  @{ Name = 'year'; Daily = '06:40' }
 )
 foreach ($job in $jobs) {
   $action = New-ScheduledTaskAction -Execute $python `

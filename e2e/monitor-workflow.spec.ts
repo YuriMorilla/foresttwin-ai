@@ -68,7 +68,7 @@ test('filters, exports and reviews a detection, with navigation and mobile acces
     .selectOption('pending');
   await expect(page.getByRole('button', { name: /Água Clara.*TEST.*Em verificação/ })).toBeVisible();
   await page.getByRole('combobox', { name: 'Município', exact: true }).selectOption('');
-  await page.getByRole('button', { name: '2025', exact: true }).click();
+  await page.getByLabel('Ano').selectOption('2025');
   await expect(page).toHaveURL(/view=map&period=2025/);
   await page.goBack();
   await expect(page.getByRole('heading', { name: 'Detecções recentes', exact: true })).toBeVisible();

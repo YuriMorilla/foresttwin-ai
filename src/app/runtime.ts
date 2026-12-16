@@ -13,6 +13,9 @@ export const RUNTIME = {
   collectionStatus: '/runtime/collection-status.json',
 } as const;
 
+/** The current year so far (ADR0014); the closed years are versioned in /study/years/. */
+export const currentYearUrl = (year: number) => `/runtime/inpe-${year}.json`;
+
 export class SnapshotMissing extends Error {
   constructor(readonly url: string) {
     super(`Snapshot ainda não publicado: ${url}`);

@@ -51,8 +51,8 @@ def fetch_firms(bbox_wsen, date: str, *, days: int = 1, source: str = 'VIIRS_SNP
     key = os.environ.get('FIRMS_MAP_KEY', '').strip()
     if not key:
         raise FirmsUnavailable('FIRMS_MAP_KEY não definida: fonte VIIRS indisponível')
-    if not 1 <= days <= 10:
-        raise ValueError('FIRMS area API accepts 1 to 10 days')
+    if not 1 <= days <= 5:
+        raise ValueError('FIRMS area API accepts 1 to 5 days')
     try:
         payload = fetch(
             firms_url(key, source, bbox_wsen, days, date),
