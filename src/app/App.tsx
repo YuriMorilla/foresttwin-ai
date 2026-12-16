@@ -1,18 +1,21 @@
-import { lazy, Suspense, useEffect, useState, type MouseEvent } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { CssBaseline, ThemeProvider } from '@mui/material';
 import { StudyWorkspace } from '../features/study/StudyWorkspace';
 import { RecentWeather } from '../features/study/WeatherResults';
 import { theme } from './theme';
-import { WorkspaceHeader } from './WorkspaceHeader';
+import { AppHeader, type Area } from './AppHeader';
+import { PageSkeleton } from './Skeletons';
+import { ToastProvider } from './ui/Toast';
+import '@fontsource-variable/inter';
+import './tokens.css';
 import './app.css';
-import './polish.css';
 
 const LiveMonitor = lazy(() => import('../features/live/LiveMonitor')
   .then(({ LiveMonitor }) => ({ default: LiveMonitor })));
 const TwinWorkspace = lazy(() => import('../features/twin/TwinWorkspace')
   .then(({ TwinWorkspace }) => ({ default: TwinWorkspace })));
 
-type Mode = 'live' | 'study' | 'twin' | 'forecast';
+type Mode = Area;
 function currentMode(): Mode {
   const view = new URLSearchParams(window.location.search).get('view');
   if (view === null) return 'study';
@@ -43,8 +46,7 @@ export default function App() {
     return () => window.removeEventListener('popstate', sync);
   }, []);
   const [historicalExampleId, setHistoricalExampleId] = useState<string | null>(null);
-  function navigate(value: string, detectionId?: string) {
-    if (value !== 'study' && value !== 'live' && value !== 'twin') return;
+  function navigate(value: Mode, detectionId?: string) {
     const url = new URL(window.location.href);
     url.searchParams.set('view', value);
     url.hash = '';
@@ -62,34 +64,31 @@ export default function App() {
   useEffect(() => {
     window.dispatchEvent(new Event('resize'));
   }, [mode]);
-  function follow(event: MouseEvent<HTMLAnchorElement>, destination: 'study' | 'twin') {
-    if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-    event.preventDefault();
-    if (destination !== mode) navigate(destination);
-  }
-  const selector = <nav className="app-presentation-nav" aria-label="Áreas da apresentação">
-    <a href="?view=study" aria-current={mode === 'study' ? 'page' : undefined} onClick={(e) => follow(e, 'study')}>Histórico</a>
-    <a href="?view=twin" aria-current={mode === 'twin' ? 'page' : undefined} onClick={(e) => follow(e, 'twin')}>Laboratório</a>
-  </nav>;
   return (
     <ThemeProvider theme={theme}>
       <CssBaseline />
-      {mode === 'study' ? (
-        <StudyWorkspace modeSelector={selector} initialDetectionId={historicalExampleId} />
-      ) : mode === 'twin' ? (
-        <Suspense fallback={<p role="status">Carregando laboratório…</p>}>
-          <TwinWorkspace modeSelector={selector} />
-        </Suspense>
-      ) : (
-        <main className="regional-monitor">
-          <WorkspaceHeader title={mode === 'forecast' ? 'Previsão · modo técnico' : 'Monitor · modo técnico'} selector={selector} />
-          <Suspense fallback={<p role="status">Carregando monitor…</p>}>
-            <LiveMonitor key={mode} initialTab={mode === 'forecast' ? 'forecast' : 'detections'} onOpenHistoricalExample={(id) => navigate('study', id)}>
-              <RecentWeather />
-            </LiveMonitor>
-          </Suspense>
-        </main>
-      )}
+      <ToastProvider>
+      <div className="app-shell">
+        <AppHeader area={mode} onNavigate={(area) => navigate(area)} />
+        <div className="app-main">
+          {mode === 'study' ? (
+            <StudyWorkspace initialDetectionId={historicalExampleId} />
+          ) : mode === 'twin' ? (
+            <Suspense fallback={<PageSkeleton label="Carregando laboratório…" />}>
+              <TwinWorkspace />
+            </Suspense>
+          ) : (
+            <main className="regional-monitor">
+              <Suspense fallback={<PageSkeleton label="Carregando monitor…" />}>
+                <LiveMonitor key={mode} initialTab={mode === 'forecast' ? 'forecast' : 'detections'} onOpenHistoricalExample={(id) => navigate('study', id)}>
+                  <RecentWeather />
+                </LiveMonitor>
+              </Suspense>
+            </main>
+          )}
+        </div>
+      </div>
+      </ToastProvider>
     </ThemeProvider>
   );
 }

@@ -4,6 +4,7 @@ import type { Feature, Point } from 'geojson';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { loadStudy } from '../../study/loadStudy';
+import { mapPalette, useMapPalette } from '../../app/themeMode';
 
 export const reference: Feature<Point, { label: string }> = {
   type: 'Feature',
@@ -19,8 +20,11 @@ export function ReferenceMap() {
   const container = useRef<HTMLDivElement>(null);
   const detail = useRef<HTMLDetailsElement>(null);
   const [failed, setFailed] = useState(false);
+  const mapRef = useRef<maplibre.Map | null>(null);
+  const palette = useMapPalette();
   useEffect(() => {
     if (!container.current) return;
+    const initialPalette = mapPalette();
     const [longitude, latitude] = reference.geometry.coordinates;
     const coordinates: [number, number] = [longitude, latitude];
     let map: maplibre.Map;
@@ -29,7 +33,7 @@ export function ReferenceMap() {
       map = new maplibre.Map({
         container: container.current, center: coordinates, zoom: 8.7,
         style: { version: 8, sources: {}, layers: [
-          { id: 'background', type: 'background', paint: { 'background-color': '#142f32' } },
+          { id: 'background', type: 'background', paint: { 'background-color': initialPalette['--map-bg'] } },
         ] },
       });
     } catch {
@@ -37,6 +41,7 @@ export function ReferenceMap() {
       return;
     }
     let active = true;
+    mapRef.current = map;
     map.addControl(new maplibre.NavigationControl({ showCompass: false }));
     const marker = document.createElement('button');
     marker.type = 'button';
@@ -60,11 +65,20 @@ export function ReferenceMap() {
           })),
         } });
         map.addLayer({ id: 'twin-context', type: 'fill', source: 'twin-municipalities',
-          paint: { 'fill-color': '#2d5550', 'fill-outline-color': '#789e8e' } });
+          paint: { 'fill-color': mapPalette()['--map-land'], 'fill-outline-color': mapPalette()['--map-line'] } });
       }).catch(() => { /* The reference pin is available without the municipal context. */ });
     });
-    return () => { active = false; map.remove(); };
+    return () => { active = false; mapRef.current = null; map.remove(); };
   }, []);
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map?.isStyleLoaded()) return;
+    map.setPaintProperty('background', 'background-color', palette['--map-bg']);
+    if (map.getLayer('twin-context')) {
+      map.setPaintProperty('twin-context', 'fill-color', palette['--map-land']);
+      map.setPaintProperty('twin-context', 'fill-outline-color', palette['--map-line']);
+    }
+  }, [palette]);
 
   return (
     <section className="twin-card twin-reference" aria-label="Referência histórica">

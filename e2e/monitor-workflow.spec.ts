@@ -1,4 +1,4 @@
-import { expect, test } from './test';
+import { closePanel, expect, openPanel, test } from './test';
 import { readFile } from 'node:fs/promises';
 import actual from '../tests/fixtures/runtime/inpe.json' with { type: 'json' };
 
@@ -81,9 +81,11 @@ test('filters, exports and reviews a detection, with navigation and mobile acces
     ),
   ).toBe(true);
   phase = 'expired';
+  await closePanel(page, 'Contexto regional');
   await page.getByRole('button', { name: 'Recarregar dados publicados' }).click();
   await expect(page.getByLabel('Mapa regional do monitor INPE')).toHaveAttribute('data-detection-count', '0');
   await page.reload();
+  await openPanel(page, 'Contexto regional');
   const queue = page.getByRole('region', { name: 'Casos pendentes' });
   await queue.getByRole('button', { name: /Água Clara.*Fora da janela atual/ }).click();
   const detail = page.getByRole('region', { name: 'Revisão local da detecção' });
@@ -93,6 +95,7 @@ test('filters, exports and reviews a detection, with navigation and mobile acces
   await expect(detail).toContainText(detection.sha256);
 
   phase = 'offline';
+  // Offline there is no snapshot: local cases render in the page, without the side panel.
   await page.reload();
   await queue.getByRole('button', { name: /Água Clara/ }).click();
   await detail.getByLabel('Responsável pelo relato').fill('Operador de teste');

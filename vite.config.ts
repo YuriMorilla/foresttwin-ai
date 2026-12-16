@@ -13,6 +13,41 @@ const vendorGroups: Array<[string, RegExp]> = [
 
 export default defineConfig({
   plugins: [react()],
+  // Pre-bundle the MUI subpaths the lazy screens reach, so the dev server does
+  // not discover them on first navigation and reload the page mid-test.
+  // Keep the icon list in step with the @mui/icons-material imports in src/.
+  optimizeDeps: {
+    include: [
+      '@mui/material',
+      'maplibre-gl',
+      '@mui/icons-material/ChevronRight',
+      '@mui/icons-material/CloseOutlined',
+      '@mui/icons-material/DarkModeOutlined',
+      '@mui/icons-material/FileDownloadOutlined',
+      '@mui/icons-material/FirstPage',
+      '@mui/icons-material/InfoOutlined',
+      '@mui/icons-material/KeyboardArrowDown',
+      '@mui/icons-material/KeyboardArrowUp',
+      '@mui/icons-material/LastPage',
+      '@mui/icons-material/LightModeOutlined',
+      '@mui/icons-material/PlaceOutlined',
+      '@mui/icons-material/RefreshOutlined',
+      '@mui/icons-material/SettingsBrightnessOutlined',
+      '@mui/icons-material/TuneOutlined',
+      '@mui/icons-material/ZoomOutMapOutlined',
+    ],
+  },
+  // Transform the lazy screens at startup so the first visit (and parallel e2e
+  // workers on a cold server) does not wait on on-demand compilation.
+  server: {
+    warmup: {
+      clientFiles: [
+        './src/features/live/LiveMonitor.tsx',
+        './src/features/study/StudyMapCanvas.tsx',
+        './src/features/twin/TwinWorkspace.tsx',
+      ],
+    },
+  },
   build: {
     manifest: true,
     // Only the lazy MapLibre chunk and its worker exceed 500 kB; see check-bundle.

@@ -4,6 +4,8 @@ import { z } from 'zod';
 import { displayTime } from './monitorData';
 import { ForecastStudy } from './ForecastStudy';
 import { ForecastV2Study } from './ForecastV2Study';
+import { DataBadge } from '../../app/ui/DataBadge';
+import PlaceOutlined from '@mui/icons-material/PlaceOutlined';
 
 const timestamp = z.string().datetime({ offset: true });
 const score = z.number().min(0).max(1).nullable();
@@ -207,6 +209,7 @@ export function ForecastPanel({
   return (
     <section aria-label="Previsões de detecção orbital em 72 horas">
       <span className="eyebrow">Modelo experimental · avaliação contínua</span>
+      <DataBadge kind="model" />
       <h2>Previsão experimental de 72 horas</h2>
       {(data || error) && !hasCurrent && <p role="status">Nenhuma previsão vigente</p>}
       <p className="forecast-caution">
@@ -250,7 +253,7 @@ export function ForecastPanel({
                   className="text-button"
                   onClick={() => onLocate(row.municipality_code)}
                 >
-                  Localizar ↗
+                  <PlaceOutlined sx={{ fontSize: 16 }} aria-hidden="true" /> Localizar
                 </button>}
               </div>
               <strong className="forecast-probability">

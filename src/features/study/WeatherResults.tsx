@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { z } from 'zod';
+import { PanelSkeleton } from '../../app/Skeletons';
 
 export { RecentWeather } from '../live/RecentWeather';
 
@@ -23,7 +24,7 @@ export function WeatherExperiment() {
   return <section aria-label="Experimento meteorológico"><h2>Meteorologia e previsão de detecções</h2>
     <p>Comparação exploratória com séries históricas reais INMET. Teste independente prospectivo reservado para 2027.</p>
     {error && <p role="alert">Experimento meteorológico indisponível.</p>}
-    {!data && !error && <p>Carregando avaliação meteorológica…</p>}
+    {!data && !error && <PanelSkeleton label="Carregando avaliação meteorológica…" rows={4} />}
     {data && <><p>{data.conclusion.text}</p><p>{data.sample_count.toLocaleString('pt-BR')} linhas · corte e variáveis anteriores ao horizonte de 72 horas.</p>
       {(['temporal_test', 'spatial_test'] as const).map(split => <div key={split}><h3>{split === 'temporal_test' ? 'Teste temporal · 2025' : 'Três Lagoas e região · 2025'}</h3>
         <p>Melhora de AP e Brier ao acrescentar meteorologia {data.conclusion.weather_improves_calendar[split] ? 'observada nesta análise' : 'não demonstrada nesta análise'}.</p>

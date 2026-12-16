@@ -1,3 +1,4 @@
+import './map.css';
 import { lazy, Suspense } from 'react';
 import type { StudyMapProps } from './StudyMapCanvas';
 
@@ -19,8 +20,8 @@ export function StudyMap(props: StudyMapProps) {
     <Suspense
       fallback={
         <div className="study-map-shell">
-          <div className="map-loading" role="status">
-            Carregando mapa regional…
+          <div className="map-loading" role="status" aria-label="Carregando mapa regional…">
+            <span className="visually-hidden">Carregando mapa regional…</span>
           </div>
         </div>
       }

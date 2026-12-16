@@ -14,6 +14,8 @@
     "research:weather": "uv run --project research --locked python -m foresttwin_study.weather --repo-root .",
     "research:silviculture": "uv run --project research --locked python -m foresttwin_study.silviculture --repo-root .",
     "test": "vitest run",
+    "test:e2e": "playwright test --grep-invert @visual",
+    "test:visual": "playwright test --grep @visual",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "build": "tsc --noEmit && vite build",
@@ -24,6 +26,8 @@
   "dependencies": {
     "@emotion/react": "^11.14.0",
     "@emotion/styled": "^11.14.1",
+    "@fontsource-variable/inter": "^5.3.2",
+    "@mui/icons-material": "9.4.0",
     "@mui/material": "^9.4.0",
     "@tanstack/react-query": "^5.103.2",
     "maplibre-gl": "^6.11.2",
