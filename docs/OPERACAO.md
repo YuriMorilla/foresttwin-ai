@@ -88,6 +88,15 @@ pnpm collect:year
 
 Baixa os arquivos mensais do INPE de 2026 e os diários depois do último dia do mensal, filtra o satélite de referência AQUA_M-T nos cinco municípios e grava `public/runtime/inpe-2026.json` (fora do Git). Na primeira vez são algumas centenas de MB; depois só o mês corrente e os meses ainda não assentados (menos de 45 dias após o fim). O agendador roda isso todo dia às 06:40 (job `year`). Os anos fechados 2021–2024 estão versionados em `public/study/years/`; para refazê-los, `pnpm collect:years-archive`.
 
+### Clima e silvicultura das detecções de outros anos
+
+```powershell
+pnpm collect:year-context
+pnpm research:year-context
+```
+
+O primeiro gera o contexto das detecções de 2026 (`public/runtime/weather-2026.json`, com o hash em `public/runtime/weather-manifest.json`, fora do Git); o agendador roda isso todo dia às 07:10 (job `year_context`), depois do job `year`. O segundo refaz 2021–2024 (`public/study/years/weather-<ano>.json`, versionados, com o hash em `public/study/years/weather-manifest.json`) e também 2026; precisa de rasterio e pillow para amostrar as máscaras MapBiomas de 2020–2023. Clima: 25 horas até a hora UTC da passagem, ERA5 (arquivo Open-Meteo) nos períodos fechados e GFS (Open-Meteo) nos últimos 7 dias, que o ERA5 ainda não cobre. Silvicultura: distância à máscara MapBiomas classe 9 do ano anterior. Falha de consulta vira "indisponível" com o motivo, nunca zero (ADR 0017).
+
 ### Focos VIIRS (NASA FIRMS) no Mapa
 
 ```powershell

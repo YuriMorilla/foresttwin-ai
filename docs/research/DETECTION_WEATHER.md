@@ -31,3 +31,7 @@ uv run --project research --locked pytest research/tests -q
 ## Coleta verificada em 2026-12-02 UTC
 
 Foram obtidos 85/85 registros completos: 2.125 posições horárias e 10.625 valores. Primeiras obtenções entre `2026-12-02T01:58:22.383460Z` e `2026-12-02T01:59:15.837839Z`. Distância máxima entre ponto solicitado e coordenada de grade retornada: 7.222,1 m. O snapshot inicial ocupa 370.990 bytes. Uma segunda execução conferiu os brutos e manteve 85/85 completos sem novas consultas. São resultados de cobertura desta coleta, sem garantia de disponibilidade futura da fonte ou validação de campo.
+
+## Outros anos (ADR 0017)
+
+As detecções de 2021–2024 e de 2026 têm o mesmo contexto de 25 horas, mas de outra fonte: reanálise ERA5 do arquivo histórico do Open-Meteo nos períodos fechados e GFS da API de previsão nos últimos 7 dias. Por isso os valores não são comparáveis com 2025 (previsões GFS arquivadas) nem entre si. A silvicultura usa a máscara MapBiomas do ano anterior. Arquivos: `public/study/years/weather-<ano>.json` e `public/runtime/weather-2026.json`, com hash nos manifestos; comando `pnpm research:year-context`.
