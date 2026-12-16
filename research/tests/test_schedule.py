@@ -85,3 +85,11 @@ def test_viirs_job_runs_every_half_hour_and_is_map_only():
     viirs = JOBS['viirs']
     assert viirs.module == 'foresttwin_study.firms_recent'
     assert viirs.every == 30
+
+
+def test_current_year_context_runs_after_the_year_refresh():
+    context = JOBS['year_context']
+    assert context.module == 'foresttwin_study.year_context'
+    slot = context.slot(datetime(2026, 12, 15, 12, 0, tzinfo=UTC))
+    assert (slot.hour, slot.minute) == (7, 10)
+    assert (slot.hour, slot.minute) > JOBS['year'].daily

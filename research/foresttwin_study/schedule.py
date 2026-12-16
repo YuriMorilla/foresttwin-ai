@@ -73,6 +73,14 @@ JOBS: dict[str, Job] = {
     'year': Job(
         'Detecções do ano corrente (INPE mensal e diário)', 'foresttwin_study.map_years', (), 60 * 60, daily=(6, 40)
     ),
+    # Weather (ERA5/GFS) and MapBiomas context of the current year's detections (ADR0017).
+    'year_context': Job(
+        'Clima e silvicultura das detecções do ano corrente',
+        'foresttwin_study.year_context',
+        (),
+        30 * 60,
+        daily=(7, 10),
+    ),
 }
 
 _URL_QUERY = re.compile(r'(https?://[^\s?#]+)\?[^\s]*')

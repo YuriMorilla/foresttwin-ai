@@ -37,6 +37,7 @@ $jobs = @(
   @{ Name = 'point_weather'; Every = 10; Offset = 6 },
   @{ Name = 'cells'; Daily = '00:20' },
   @{ Name = 'year'; Daily = '06:40' },
+  @{ Name = 'year_context'; Daily = '07:10' },
   @{ Name = 'viirs'; Every = 30; Offset = 9 }
 )
 foreach ($job in $jobs) {
