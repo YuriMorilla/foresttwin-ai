@@ -32,7 +32,7 @@ export function MapArea({ period, historicalExampleId, onPeriod, onOpenHistorica
   const hours = PERIODS.find((item) => item.id === period)?.hours ?? null;
   const points = hours === null ? null : weatherPoints(weather.data);
   const weatherNote = hours === null
-    ? 'Clima só nos períodos recentes; nos anos, só as detecções de 2025 têm contexto meteorológico.'
+    ? 'Camada Clima só nos períodos recentes; nos anos, o clima de cada detecção aparece ao abri-la.'
     : weather.missing ? 'Clima não publicado: coletor parado.'
       : weather.error ? 'Falha ao consultar o clima.'
         : null;

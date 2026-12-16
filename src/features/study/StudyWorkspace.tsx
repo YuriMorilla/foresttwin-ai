@@ -6,6 +6,7 @@ import { StudyMap } from './StudyMap';
 import type { MapLayers } from './mapLayers';
 import { SilvicultureInfo } from './Silviculture';
 import { DetectionWeather } from '../weather/DetectionWeather';
+import { YearDetectionContext } from './YearContext';
 import { monthlyCounts, studyCsv, type HistoryDetection, type HistorySource } from './studyData';
 import { downloadFile } from '../live/monitorData';
 import './study.css';
@@ -310,7 +311,7 @@ export function StudyWorkspace({ initialDetectionId = null, layers, year = '2025
                         </details>
                       </>
                     ) : (
-                      <p className="history-note">Contexto meteorológico e de silvicultura só existe para 2025.</p>
+                      slice && <YearDetectionContext key={detection.id} year={slice.year} sliceSha256={slice.sha256} detection={detection} />
                     )}
                   </>
                 )}

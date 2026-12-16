@@ -244,13 +244,16 @@ function History({ record }: { record: DetectionWeatherRecord }) {
   );
 }
 
-function Evidence({ record }: { record: DetectionWeatherRecord }) {
+export type WeatherModel = 'gfs_global' | 'era5';
+const SOURCE_LABEL: Record<WeatherModel, string> = { gfs_global: 'Open-Meteo · NOAA GFS', era5: 'Open-Meteo · ECMWF ERA5' };
+
+function Evidence({ record, model }: { record: DetectionWeatherRecord; model: WeatherModel }) {
   return (
     <details className="dw-evidence">
       <summary>Fonte e rastreabilidade</summary>
       <dl>
         <dt>Origem / natureza</dt>
-        <dd>external · model_estimate · gfs_global</dd>
+        <dd>external · model_estimate · {model}</dd>
         <dt>Coordenadas solicitadas</dt>
         <dd>
           {record.latitude.toFixed(6)}, {record.longitude.toFixed(6)}
@@ -272,7 +275,7 @@ function Evidence({ record }: { record: DetectionWeatherRecord }) {
         <dt>Consulta preservada</dt>
         <dd>
           <a href={record.source_url} target="_blank" rel="noreferrer">
-            Open-Meteo · NOAA GFS
+            {SOURCE_LABEL[model]}
           </a>
           <span className="dw-source-url">{record.source_url}</span>
         </dd>
@@ -287,9 +290,9 @@ function Evidence({ record }: { record: DetectionWeatherRecord }) {
   );
 }
 
-function download(record: DetectionWeatherRecord) {
+function download(record: DetectionWeatherRecord, model: WeatherModel) {
   const url = URL.createObjectURL(
-    new Blob(['\uFEFF', detectionWeatherCsv(record)], {
+    new Blob(['\uFEFF', detectionWeatherCsv(record, model)], {
       type: 'text/csv;charset=utf-8',
     }),
   );
@@ -298,6 +301,85 @@ function download(record: DetectionWeatherRecord) {
   anchor.download = `meteorologia-${record.detection_id.replace(/[^a-zA-Z0-9_-]/g, '_')}.csv`;
   anchor.click();
   window.setTimeout(() => URL.revokeObjectURL(url), 0);
+}
+
+/** One record: values at the passage hour, the 24 hours before, evidence and CSV. */
+export function WeatherBody({
+  record,
+  model,
+  onRetry,
+}: {
+  record: DetectionWeatherRecord;
+  model: WeatherModel;
+  onRetry?: () => void;
+}) {
+  const sample: WeatherSample | undefined = record.series.find(
+    (entry) => Date.parse(entry.at) === Date.parse(record.hour_at),
+  );
+  const rain = precipitation24h(record);
+  return (
+    <>
+    {record.status === 'unavailable' ? (
+      <div className="dw-message" role="status">
+        <strong>Dados meteorológicos indisponíveis nesta passagem</strong>
+        <p>{record.error}</p>
+        {onRetry && (
+          <button type="button" onClick={onRetry}>
+            Tentar novamente
+          </button>
+        )}
+      </div>
+    ) : (
+      <>
+        {record.status === 'partial' && (
+          <p className="dw-partial" role="status">
+            Cobertura parcial · lacunas permanecem indisponíveis.
+          </p>
+        )}
+        <div className="dw-cards">
+          <div aria-label="Temperatura na hora da passagem">
+            <span>Temperatura</span>
+            <strong>{value(sample?.temperature_c, '°C')}</strong>
+          </div>
+          <div aria-label="Umidade relativa na hora da passagem">
+            <span>Umidade relativa</span>
+            <strong>{value(sample?.humidity_pct, '%')}</strong>
+          </div>
+          <div aria-label="Vento na hora da passagem">
+            <span>Vento</span>
+            <strong>{value(sample?.wind_kmh, 'km/h')}</strong>
+            <small>{windDirection(sample?.wind_direction_deg)}</small>
+          </div>
+          <div aria-label="Chuva nas 24 horas anteriores">
+            <span>Chuva · 24 horas</span>
+            <strong>{value(rain, 'mm')}</strong>
+            <small>
+              {rain === null
+                ? 'Exige 24 leituras completas'
+                : 'Soma das 24 horas anteriores'}
+            </small>
+          </div>
+        </div>
+        <p className="dw-description">
+          Às {utc(record.hour_at)}, o modelo estima temperatura de{' '}
+          {value(sample?.temperature_c, '°C')}, umidade de{' '}
+          {value(sample?.humidity_pct, '%')} e vento de{' '}
+          {value(sample?.wind_kmh, 'km/h')}. Chuva acumulada nas 24 horas:{' '}
+          {value(rain, 'mm')}.
+        </p>
+        <History record={record} />
+      </>
+    )}
+    <Evidence record={record} model={model} />
+    <button
+      className="dw-download"
+      type="button"
+      onClick={() => download(record, model)}
+    >
+      Baixar CSV meteorológico
+    </button>
+    </>
+  );
 }
 
 type LoadState = {
@@ -356,10 +438,6 @@ export function DetectionWeather({
     if (loaded) container.current?.scrollIntoView?.({ block: 'start' });
   }, [key, loaded]);
   const record = current.record;
-  const sample: WeatherSample | undefined = record?.series.find(
-    (entry) => Date.parse(entry.at) === Date.parse(record.hour_at),
-  );
-  const rain = record ? precipitation24h(record) : null;
   function retry() {
     setState({ key, status: 'loading' });
     setRevision((revision) => revision + 1);
@@ -419,63 +497,7 @@ export function DetectionWeather({
             Hora UTC truncada para baixo, sem interpolação para o instante
             orbital.
           </p>
-          {record.status === 'unavailable' ? (
-            <div className="dw-message" role="status">
-              <strong>Dados meteorológicos indisponíveis nesta passagem</strong>
-              <p>{record.error}</p>
-              <button type="button" onClick={retry}>
-                Tentar novamente
-              </button>
-            </div>
-          ) : (
-            <>
-              {record.status === 'partial' && (
-                <p className="dw-partial" role="status">
-                  Cobertura parcial · lacunas permanecem indisponíveis.
-                </p>
-              )}
-              <div className="dw-cards">
-                <div aria-label="Temperatura na hora da passagem">
-                  <span>Temperatura</span>
-                  <strong>{value(sample?.temperature_c, '°C')}</strong>
-                </div>
-                <div aria-label="Umidade relativa na hora da passagem">
-                  <span>Umidade relativa</span>
-                  <strong>{value(sample?.humidity_pct, '%')}</strong>
-                </div>
-                <div aria-label="Vento na hora da passagem">
-                  <span>Vento</span>
-                  <strong>{value(sample?.wind_kmh, 'km/h')}</strong>
-                  <small>{windDirection(sample?.wind_direction_deg)}</small>
-                </div>
-                <div aria-label="Chuva nas 24 horas anteriores">
-                  <span>Chuva · 24 horas</span>
-                  <strong>{value(rain, 'mm')}</strong>
-                  <small>
-                    {rain === null
-                      ? 'Exige 24 leituras completas'
-                      : 'Soma das 24 horas anteriores'}
-                  </small>
-                </div>
-              </div>
-              <p className="dw-description">
-                Às {utc(record.hour_at)}, o modelo estima temperatura de{' '}
-                {value(sample?.temperature_c, '°C')}, umidade de{' '}
-                {value(sample?.humidity_pct, '%')} e vento de{' '}
-                {value(sample?.wind_kmh, 'km/h')}. Chuva acumulada nas 24 horas:{' '}
-                {value(rain, 'mm')}.
-              </p>
-              <History record={record} />
-            </>
-          )}
-          <Evidence record={record} />
-          <button
-            className="dw-download"
-            type="button"
-            onClick={() => download(record)}
-          >
-            Baixar CSV meteorológico
-          </button>
+          <WeatherBody record={record} model="gfs_global" onRetry={retry} />
         </>
       )}
     </section>

@@ -57,7 +57,7 @@ function allowedSource(value: string): boolean {
   }
 }
 
-const sampleSchema = z
+export const weatherSampleSchema = z
   .object({
     at: instant,
     temperature_c: z.number().min(-90).max(65).nullable(),
@@ -87,7 +87,7 @@ const recordSchema = z
     grid_latitude: latitude.nullable(),
     grid_longitude: longitude.nullable(),
     error: z.string().min(1).nullable(),
-    series: z.array(sampleSchema).max(25),
+    series: z.array(weatherSampleSchema).max(25),
   })
   .strict()
   .superRefine((record, ctx) => {
@@ -278,7 +278,7 @@ function csvCell(value: string | number | null): string {
   return /[",\r\n]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe;
 }
 
-export function detectionWeatherCsv(record: DetectionWeatherRecord): string {
+export function detectionWeatherCsv(record: DetectionWeatherRecord, model: 'gfs_global' | 'era5' = 'gfs_global'): string {
   const headers = [
     'detection_id',
     'latitude',
@@ -311,7 +311,7 @@ export function detectionWeatherCsv(record: DetectionWeatherRecord): string {
       record.hour_at,
       'external',
       'model_estimate',
-      'gfs_global',
+      model,
       record.status,
       sample?.at ?? null,
       ...weatherKeys.map((key) => sample?.[key] ?? null),
