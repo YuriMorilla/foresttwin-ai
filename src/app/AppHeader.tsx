@@ -4,7 +4,7 @@ import DarkModeOutlined from '@mui/icons-material/DarkModeOutlined';
 import LightModeOutlined from '@mui/icons-material/LightModeOutlined';
 import SettingsBrightnessOutlined from '@mui/icons-material/SettingsBrightnessOutlined';
 import { useThemeChoice, type ThemeChoice } from './themeMode';
-import { STATE_TEXT, useSourceStatus } from './useSourceStatus';
+import { useSourceStatus } from './useSourceStatus';
 
 import type { Area } from './routes';
 export type { Area } from './routes';
@@ -41,7 +41,7 @@ function SourceStatus() {
               <i aria-hidden="true" />
               <span className="source-status-label">{source.label}</span>
               <span className="source-status-short" aria-hidden="true">{source.short}</span>
-              <span className="source-status-text">{STATE_TEXT[source.state]}</span>
+              <span className="source-status-text">{source.text}</span>
             </span>
           </Tooltip>
         </li>

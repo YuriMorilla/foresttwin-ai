@@ -6,6 +6,8 @@ import { ForecastStudy } from './ForecastStudy';
 import { ForecastV2Study } from './ForecastV2Study';
 import { DataBadge } from '../../app/ui/DataBadge';
 import PlaceOutlined from '@mui/icons-material/PlaceOutlined';
+import { calibrationInterval, LIVE_SET } from '../forecast/modelCardData';
+import { useForecastEvaluation } from '../forecast/ModelCard';
 
 const timestamp = z.string().datetime({ offset: true });
 const score = z.number().min(0).max(1).nullable();
@@ -202,6 +204,21 @@ export function useForecast() {
   return { data, error, missing, clock, current };
 }
 
+/** What happened in 2025 to hours forecast in the same tenth: the uncertainty around one probability. */
+function ObservedRange({ probability }: { probability: number | null }) {
+  const { evaluation } = useForecastEvaluation();
+  if (probability === null || !evaluation) return null;
+  const range = calibrationInterval(probability, evaluation.metrics.test[LIVE_SET].calibration);
+  const p = (v: number) => `${Math.round(v * 1000) / 10}%`.replace('.', ',');
+  return (
+    <p className="forecast-interval">
+      {range
+        ? `Em 2025, horas previstas entre ${p(range.lower)} e ${p(range.upper)} tiveram detecção em ${p(range.observed)} dos casos (IC 95% ${p(range.low)} a ${p(range.high)}).`
+        : 'Faixa sem horas suficientes em 2025 para estimar a incerteza.'}
+    </p>
+  );
+}
+
 export function ForecastPanel({
   forecast,
   onLocate,
@@ -270,6 +287,7 @@ export function ForecastPanel({
               <strong className="forecast-probability">
                 {percent(row.probability)}
               </strong>
+              <ObservedRange probability={row.probability} />
               <p>Referência sazonal {percent(row.baseline_probability)}</p>
               <p>
                 Emitida {displayTime(row.as_of)}

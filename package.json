@@ -24,7 +24,9 @@
     "research:forecast-v2": "uv run --project research --locked python -m foresttwin_study.forecast_v2 --repo-root .",
     "research:cells:collect": "uv run --project research --locked python -m foresttwin_study.cells.collect --repo-root .",
     "research:cells:train": "uv run --project research --locked python -m foresttwin_study.cells.training --repo-root .",
-    "monitor:cells": "uv run --project research --locked python -m foresttwin_study.cells.live --repo-root ."
+    "monitor:cells": "uv run --project research --locked python -m foresttwin_study.cells.live --repo-root .",
+    "collect:schedule": "uv run --project research --locked python -m foresttwin_study.schedule --repo-root . loop",
+    "collect:status": "uv run --project research --locked python -m foresttwin_study.schedule --repo-root . status"
   },
   "dependencies": {
     "@emotion/react": "^11.14.0",

@@ -3,8 +3,8 @@
 Monitor regional de detecções orbitais de foco de calor em Três Lagoas, Água Clara, Brasilândia, Inocência e Selvíria (MS). Integra detecções INPE, contexto de silvicultura MapBiomas e meteorologia GFS/INMET, e mantém uma previsão experimental de 72 h. São três áreas:
 
 - **Mapa** — o que aconteceu e o que está acontecendo: 24 h, 7 dias, 30 dias ou 2025, com camadas de detecções, clima e plantios.
-- **Previsão** — o que pode acontecer nas próximas 72 h, por município, com a comparação honesta contra a referência de calendário.
-- **Decisão** — o que fazer com isso: risco por célula de 1 km dentro dos plantios e a demonstração com dados simulados.
+- **Previsão** — o que pode acontecer nas próximas 72 h, por município, com a comparação honesta contra a referência de calendário e a ficha do modelo (calibração por período com intervalos).
+- **Decisão** — o que fazer com isso: risco por célula de 1 km dentro dos plantios, reprodução de dias de 2025, registro de ocorrências de campo (CSV), relatório em PDF e a demonstração com dados simulados.
 
 > **Detecção orbital não confirma incêndio, dano ou área queimada.** Dado simulado (Demonstração, na área Decisão) não é validação de campo.
 
@@ -17,7 +17,7 @@ pnpm install --frozen-lockfile
 pnpm dev --host 127.0.0.1 --port 5173
 ```
 
-Abra http://127.0.0.1:5173/. O **Mapa** de 2025 funciona só com o frontend. Os períodos recentes do Mapa (`/?view=map&period=7d`) e a **Previsão** (`/?view=forecast`) leem snapshots que os coletores publicam em `public/runtime/` (fora do Git); sem coletor aparece um estado vazio. Para ver os últimos snapshots reais versionados como fixtures, execute `pnpm runtime:fixtures`. Os coletores (`pnpm monitor:inpe`, `pnpm monitor:forecast`, `pnpm monitor:point-weather`, `pnpm monitor:cells`) exigem `uv sync --project research --locked --python 3.13`.
+Abra http://127.0.0.1:5173/. O **Mapa** de 2025 funciona só com o frontend. Os períodos recentes do Mapa (`/?view=map&period=7d`) e a **Previsão** (`/?view=forecast`) leem snapshots que os coletores publicam em `public/runtime/` (fora do Git); sem coletor aparece um estado vazio. Para ver os últimos snapshots reais versionados como fixtures, execute `pnpm runtime:fixtures`. Os coletores (`pnpm monitor:inpe`, `pnpm monitor:forecast`, `pnpm monitor:point-weather`, `pnpm monitor:cells`) exigem `uv sync --project research --locked --python 3.13`. Para rodá-los em horários fixos, deixe `pnpm collect:schedule` aberto; o cabeçalho mostra há quanto tempo cada fonte foi atualizada e avisa se a última coleta falhou.
 
 ## Limitações
 
@@ -27,6 +27,7 @@ Abra http://127.0.0.1:5173/. O **Mapa** de 2025 funciona só com o frontend. Os 
 - Arquivos históricos não provam disponibilidade individual no passado. Contextualizar o tempo após uma detecção não valida previsão de fogo.
 - Meteorologia GFS é estimativa de grade, não medição de estação nem explicação causal. Resposta INMET vazia é indisponibilidade, nunca chuva zero.
 - O risco por célula de plantio é experimental, para detecção orbital em 72 h. **Nenhum conjunto de variáveis (focos vizinhos, chuva ERA5, vegetação Sentinel-2, paisagem OSM, completo) superou calendário + município no teste 2025** com IC 95% em AP e Brier; com 118 células-dia positivas em 3,4 milhões, os intervalos são largos e nenhuma das 10 ou 50 células de maior chance por dia teve detecção ([ADR 0011](docs/adr/0011-plantation-cell-risk.md)). O VIIRS do FIRMS só funciona com chave própria e não entra no modelo.
+- Ocorrências de campo ficam só no navegador, servem para validação e não entram no treino; poucas ocorrências não permitem concluir nada sobre acurácia. O relatório em PDF é exploratório e não autoriza ação operacional.
 - A Demonstração da área Decisão usa telemetria simulada e um talhão fictício; o selo "Dados simulados" fica sempre visível.
 - O clima no Mapa é estimativa GFS nas sedes municipais, só nos períodos recentes.
 - Não há autenticação, tenancy, despacho, entrega externa de alertas ou prontidão para produção. A coleta contínua depende de processos e computador ligados.

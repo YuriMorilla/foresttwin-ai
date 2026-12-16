@@ -10,6 +10,7 @@ export const RUNTIME = {
   forecast: '/runtime/forecast-live.json',
   detectionWeather: '/runtime/detection-weather.json',
   cellRisk: '/runtime/cell-risk.json',
+  collectionStatus: '/runtime/collection-status.json',
 } as const;
 
 export class SnapshotMissing extends Error {

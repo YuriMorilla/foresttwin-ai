@@ -6,6 +6,7 @@ import { LimitationNotice } from '../../app/ui/LimitationNotice';
 import { SidePanel } from '../../app/ui/SidePanel';
 import { DataBadge } from '../../app/ui/DataBadge';
 import { forecastChoropleth } from './forecastMap';
+import { ModelCard } from './ModelCard';
 import '../study/map.css';
 import '../live/live.css';
 import '../live/panels.css';
@@ -71,6 +72,7 @@ export function ForecastArea() {
             </div>
           </SidePanel>
         </div>
+        <ModelCard />
       </section>
     </main>
   );

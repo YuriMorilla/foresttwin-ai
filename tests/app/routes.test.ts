@@ -25,3 +25,9 @@ it('writes the canonical search, keeping the historical example parameters', () 
   expect(routeSearch('?view=live&detection=abc', { area: 'map', period: '7d' })).toBe('?view=map&period=7d');
   expect(routeSearch('?view=map&period=7d', { area: 'forecast' })).toBe('?view=forecast');
 });
+
+it('opens the printable report with its area and period', () => {
+  expect(parseRoute('?view=report&area=all&from=2025-08-01&to=2025-08-31')).toMatchObject({ area: 'report', legacy: false });
+  expect(routeSearch('?view=report&area=5008305&from=2025-08-01&to=2025-08-31&x=1', { area: 'report' }))
+    .toBe('?view=report&area=5008305&from=2025-08-01&to=2025-08-31');
+});

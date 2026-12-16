@@ -12,6 +12,8 @@ import './app.css';
 
 const ForecastArea = lazy(() => import('../features/forecast/ForecastArea')
   .then(({ ForecastArea }) => ({ default: ForecastArea })));
+const ReportView = lazy(() => import('../features/report/ReportView')
+  .then(({ ReportView }) => ({ default: ReportView })));
 const DecisionArea = lazy(() => import('../features/decision/DecisionArea')
   .then(({ DecisionArea }) => ({ default: DecisionArea })));
 
@@ -66,6 +68,10 @@ export default function App() {
             ) : state.area === 'forecast' ? (
               <Suspense fallback={<PageSkeleton label="Carregando previsão…" />}>
                 <ForecastArea />
+              </Suspense>
+            ) : state.area === 'report' ? (
+              <Suspense fallback={<PageSkeleton label="Preparando relatório…" />}>
+                <ReportView />
               </Suspense>
             ) : (
               <Suspense fallback={<PageSkeleton label="Carregando decisão…" />}>

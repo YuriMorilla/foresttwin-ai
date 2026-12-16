@@ -202,6 +202,20 @@ kbd,
   border-radius: 1px;
   background: var(--status-error);
 }
+.source-status [data-state='failed'] i {
+  /* Triangle-ish: a failed collection, distinct from stale and missing. */
+  width: 0;
+  height: 0;
+  border-radius: 0;
+  background: transparent;
+  border-left: 5px solid transparent;
+  border-right: 5px solid transparent;
+  border-bottom: 9px solid var(--status-error);
+}
+.source-status [data-state='failed'] .source-status-text {
+  color: var(--danger-text);
+  font-weight: 600;
+}
 .source-status-short {
   display: none;
 }
@@ -317,6 +331,16 @@ a > svg.MuiSvgIcon-root,
 .data-badge[data-kind='simulated'] i {
   background: repeating-linear-gradient(45deg, var(--data-simulated) 0 2px, transparent 2px 4px);
   border: 1px solid var(--data-simulated);
+}
+
+.data-badge[data-kind='field'] i {
+  background: var(--data-field);
+  border-radius: 1px;
+  transform: rotate(45deg);
+}
+.data-badge[data-kind='hypothesis'] i {
+  border: 2px dashed var(--data-hypothesis);
+  background: transparent;
 }
 
 /* KPI cards */
