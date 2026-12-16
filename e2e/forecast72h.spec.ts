@@ -22,9 +22,9 @@ test('continuous72h view preserves real issuance, horizon and reliability states
     if (row.status === 'abstained') expect(row.probability).toBeNull();
     else expect(row.probability).toBeGreaterThanOrEqual(0);
   }
-  await expect(
-    page.getByRole('heading', { name: 'Confiabilidade acompanhada' }),
-  ).toBeAttached();
+  // No issuance in the fixture was evaluated yet: the reliability block waits for one.
+  await expect(page.getByRole('heading', { name: 'Confiabilidade acompanhada' })).toHaveCount(0);
+  await expect(page.getByText(/nenhuma avaliada ainda/)).toBeVisible();
   if (snapshot.model) {
     await page
       .getByText('Teste histórico da confiabilidade', { exact: true })
@@ -61,7 +61,7 @@ test('continuous72h view preserves real issuance, horizon and reliability states
   const lastHorizon = Math.max(...snapshot.forecasts.map((row: { horizon_end: string }) => Date.parse(row.horizon_end)));
   await page.clock.setFixedTime(new Date(lastHorizon));
   await page.reload();
-  await expect(page.getByText('Nenhuma previsão vigente')).toBeVisible();
+  await expect(page.getByText(/^Nenhuma previsão vigente/)).toBeVisible();
   await expect(page.locator('.forecast-probability')).toHaveCount(0);
-  await expect(page.getByRole('heading', { name: 'Confiabilidade acompanhada' })).toBeVisible();
+  await expect(page.locator('.forecast-reference')).toHaveCount(5);
 });

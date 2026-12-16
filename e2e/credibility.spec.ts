@@ -28,6 +28,7 @@ test('registro de ocorrências exporta CSV e avisa que não entra no treino', as
 
 test('Previsão mostra o model card e a calibração por split', async ({ page }) => {
   await page.goto('/?view=forecast');
+  await page.getByText('Ficha do modelo e calibração', { exact: true }).click();
   const card = page.getByRole('region', { name: 'Ficha do modelo' });
   await card.getByRole('heading', { name: 'Ficha do modelo' }).scrollIntoViewIfNeeded();
   for (const title of ['Finalidade', 'Dados', 'Limites', 'Onde falha']) {

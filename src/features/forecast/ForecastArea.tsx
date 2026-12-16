@@ -5,8 +5,10 @@ import { useRegionalGeography } from '../live/useMonitor';
 import { LimitationNotice } from '../../app/ui/LimitationNotice';
 import { SidePanel } from '../../app/ui/SidePanel';
 import { DataBadge } from '../../app/ui/DataBadge';
-import { forecastChoropleth } from './forecastMap';
 import { ModelCard } from './ModelCard';
+import { forecastView, useCalendarReference, viewChoropleth } from './forecastView';
+import { CollectionAlert } from './CollectionAlert';
+import { ageText, useSourceStatus } from '../../app/useSourceStatus';
 import '../study/map.css';
 import '../live/live.css';
 import '../live/panels.css';
@@ -18,8 +20,21 @@ export function ForecastArea() {
   const forecast = useForecast();
   const { geography, geographyError } = useRegionalGeography();
   const [selected, setSelected] = useState<string | null>(null);
-  const issued = forecast.current.filter((row) => row.status === 'issued');
-  const choropleth = forecastChoropleth(forecast.current);
+  const { calendar } = useCalendarReference();
+  const sources = useSourceStatus();
+  const municipalities = geography?.municipalities.map((m) => ({ code: m.code, name: m.name }))
+    ?? calendar?.codes.map((code) => ({ code, name: code }))
+    ?? [];
+  const view = forecastView({
+    rows: forecast.data?.forecasts ?? null,
+    missing: forecast.missing,
+    error: forecast.error,
+    clock: forecast.clock,
+    municipalities,
+    calendar,
+  });
+  const issued = view.municipalities.filter((m) => m.shown.kind === 'model').length;
+  const choropleth = viewChoropleth(view);
   return (
     <main className="regional-monitor forecast-area">
       <section className="live-monitor" aria-label="Previsão experimental de 72 horas">
@@ -36,12 +51,21 @@ export function ForecastArea() {
           com intervalo de confiança que exclua zero. A estimativa é de detecção
           orbital, não de incêndio confirmado.
         </LimitationNotice>
+        {(view.state === 'expired' || view.state === 'missing' || view.state === 'error') && (
+          <CollectionAlert
+            state={view.state}
+            lastIssuedAge={view.lastIssuedAt ? ageText(Date.parse(view.lastIssuedAt), forecast.clock) : null}
+            sources={sources}
+          />
+        )}
         <div className="live-workspace">
           <section className="live-geography" aria-label="Mapa da previsão">
             <div className="live-map-title">
               <span>Três Lagoas e região</span>
               <span>
-                {issued.length} de 5 municípios com estimativa vigente
+                {view.state === 'current'
+                  ? `${issued} de ${view.municipalities.length} municípios com estimativa vigente`
+                  : 'Referência de calendário · sem clima'}
               </span>
             </div>
             {geography && (
@@ -68,11 +92,14 @@ export function ForecastArea() {
           </section>
           <SidePanel className="live-panel" label="Previsões por município" title="Previsões" revealKey={selected} openOnPhone>
             <div className="live-panel-content">
-              <ForecastPanel forecast={forecast} onLocate={setSelected} />
+              <ForecastPanel forecast={forecast} view={view} onLocate={setSelected} />
             </div>
           </SidePanel>
         </div>
-        <ModelCard />
+        <details className="model-card-details">
+          <summary>Ficha do modelo e calibração</summary>
+          <ModelCard />
+        </details>
       </section>
     </main>
   );

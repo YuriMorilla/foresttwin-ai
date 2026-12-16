@@ -8,6 +8,7 @@ import { DataBadge } from '../../app/ui/DataBadge';
 import PlaceOutlined from '@mui/icons-material/PlaceOutlined';
 import { calibrationInterval, LIVE_SET } from '../forecast/modelCardData';
 import { useForecastEvaluation } from '../forecast/ModelCard';
+import type { ForecastViewState, MunicipalityView } from '../forecast/forecastView';
 
 const timestamp = z.string().datetime({ offset: true });
 const score = z.number().min(0).max(1).nullable();
@@ -219,183 +220,221 @@ function ObservedRange({ probability }: { probability: number | null }) {
   );
 }
 
+const percent = (value: number | null) =>
+  value === null
+    ? 'Sem estimativa'
+    : `${(100 * value).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`;
+const metric = (value: number | null) =>
+  value === null ? 'Ainda indefinido' : value.toFixed(4);
+const MONTHS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+
+type Row = ForecastSnapshot['forecasts'][number];
+
+function Inputs({ row, modelVersion }: { row: Row; modelVersion: string | undefined }) {
+  return (
+    <details>
+      <summary>Entradas e qualidade</summary>
+      <p>Qualidade {reason(row.quality.status)}</p>
+      <p>
+        Entradas meteorológicas usadas: temperatura, umidade relativa
+        e velocidade do vento.
+      </p>
+      {row.inputs.inpe?.batches?.some(
+        (batch) => batch.coverage_kind === 'target_scoped_interval_censoring',
+      ) && (
+        <p>
+          Há um lote com datas incompletas. Sua utilização nesta
+          contagem foi limitada aos registros comprovadamente
+          pertinentes ao satélite, à região e à janela do alvo.
+          Registros ambíguos bloqueiam a emissão. A evidência
+          acompanha a exportação.
+        </p>
+      )}
+      {row.reason_codes.map((code) => (
+        <p key={code}>{reason(code)}</p>
+      ))}
+      {row.inputs.weather && (
+        <p>
+          Meteorologia válida{' '}
+          {displayTime(row.inputs.weather.valid_at)} · recebida{' '}
+          {displayTime(row.inputs.weather.available_at)}
+        </p>
+      )}
+      {row.inputs.inpe && (
+        <p>
+          {row.inputs.inpe.count === null
+            ? 'Contagem indisponível'
+            : `${row.inputs.inpe.count} detecções recentes da referência`}{' '}
+          · {row.inputs.inpe.covered_batches}/
+          {row.inputs.inpe.expected_batches} lotes cobertos
+          <br />
+          Janela {displayTime(row.inputs.inpe.window_start)} a{' '}
+          {displayTime(row.inputs.inpe.window_end)}
+        </p>
+      )}
+      <p>
+        Faixas e disponibilidade das entradas são registradas com a
+        previsão. Confirmação de incêndio depende de evidência de
+        campo.
+      </p>
+      <p className="live-hash">
+        Previsão {row.id}
+        <br />
+        Modelo {modelVersion ?? 'indisponível'}
+      </p>
+    </details>
+  );
+}
+
+function MunicipalityCard({ municipality, modelVersion, clock, onLocate }: {
+  municipality: MunicipalityView<Row>;
+  modelVersion: string | undefined;
+  clock: number;
+  onLocate?: (municipality: string) => void;
+}) {
+  const { shown, last } = municipality;
+  return (
+    <article className={`forecast-card${shown.kind === 'calendar' ? ' forecast-card--calendar' : ''}`}>
+      <div className="panel-heading">
+        <h3>{municipality.name}</h3>
+        {onLocate && <button className="text-button" onClick={() => onLocate(municipality.code)}>
+          <PlaceOutlined sx={{ fontSize: 16 }} aria-hidden="true" /> Localizar
+        </button>}
+      </div>
+      {shown.kind === 'calendar' ? (
+        <>
+          <strong className="forecast-reference">
+            {shown.probability === null ? 'Sem referência' : percent(shown.probability)}
+          </strong>
+          <DataBadge kind="model">Referência de calendário · sem clima</DataBadge>
+          <p>
+            {shown.probability === null
+              ? 'O modelo publicado não pôde ser lido; não há número a mostrar.'
+              : `Fração das janelas de 72 h de ${MONTHS[new Date(clock).getUTCMonth()]} com detecção no treino. É igual para os cinco municípios e não usa meteorologia nem focos recentes.`}
+          </p>
+          {last && (
+            <p className="forecast-expired">
+              Última emissão do modelo: {percent(last.probability)} · emitida {last.age}, vencida em{' '}
+              {displayTime(last.horizonEnd)}
+            </p>
+          )}
+        </>
+      ) : (
+        <>
+          <strong className="forecast-probability">
+            {shown.kind === 'model' ? percent(shown.probability) : 'Sem estimativa'}
+          </strong>
+          {shown.kind === 'model' && <ObservedRange probability={shown.probability} />}
+          {shown.kind === 'model'
+            ? <p>Referência sazonal {percent(shown.row.baseline_probability)}</p>
+            : <p>Referência de calendário {percent(shown.calendar)}</p>}
+          <p>
+            Emitida {displayTime(shown.row.as_of)}
+            <br />
+            Horizonte até {displayTime(shown.row.horizon_end)} · Brasília
+          </p>
+          {shown.kind === 'abstained' && (
+            <p className="source-warn">Dados insuficientes para emitir estimativa.</p>
+          )}
+          <Inputs row={shown.row} modelVersion={modelVersion} />
+        </>
+      )}
+    </article>
+  );
+}
+
 export function ForecastPanel({
   forecast,
+  view,
   onLocate,
 }: {
   forecast: ForecastState;
+  view: { state: ForecastViewState; municipalities: MunicipalityView<Row>[] };
   onLocate?: (municipality: string) => void;
 }) {
-  const { data, error, missing, clock, current } = forecast;
-  const percent = (value: number | null) =>
-    value === null
-      ? 'Sem estimativa'
-      : `${(100 * value).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`;
-  const metric = (value: number | null) =>
-    value === null ? 'Ainda indefinido' : value.toFixed(4);
-  const hasCurrent = current.some((row) => row.status === 'issued');
+  const { data, error, clock } = forecast;
+  const scored = data?.reliability.scored_count ?? 0;
   return (
     <section aria-label="Previsões de detecção orbital em 72 horas">
       <span className="eyebrow">Modelo experimental · avaliação contínua</span>
       <DataBadge kind="model" />
       <h2>Previsão experimental de 72 horas</h2>
-      {(data || error) && !hasCurrent && <p role="status">Nenhuma previsão vigente</p>}
-      <p className="forecast-caution">
-        Uso experimental. A confiabilidade prospectiva ainda está em avaliação.
-        Consulte também a comparação com calendário no teste histórico.
-      </p>
-      <p>
-        Chance de ao menos uma detecção orbital do satélite de referência em
-        cada município. Meteorologia e detecções recentes compõem a estimativa.
-      </p>
+      {view.state === 'loading' && (
+        <div className="forecast-skeleton" role="status" aria-label="Consultando previsões…" />
+      )}
+      {view.state !== 'loading' && view.state !== 'current' && (
+        <p role="status">
+          Nenhuma previsão vigente. Abaixo, a referência de calendário para as próximas 72 h.
+        </p>
+      )}
       {error && (
         <p role="alert">
           Previsões indisponíveis ou contrato inválido. Valores anteriores
           abaixo, quando disponíveis.
         </p>
       )}
-      {missing && (
-        <p role="status">
-          Nenhuma previsão publicada ainda. O worker{' '}
-          <code>pnpm monitor:forecast</code> publica as previsões em
-          public/runtime/, fora do Git.
+      {data && (
+        <p className="weather-time">
+          Painel atualizado {displayTime(data.generated_at)} · Brasília.
+          Emissões horárias condicionadas à qualidade das entradas.
         </p>
       )}
-      {!data && !error && !missing && <p role="status">Consultando previsões…</p>}
+      {view.municipalities.map((municipality) => (
+        <MunicipalityCard
+          key={municipality.code}
+          municipality={municipality}
+          modelVersion={data?.model?.version}
+          clock={clock}
+          onLocate={onLocate}
+        />
+      ))}
+      {data && scored === 0 && (
+        <p className="forecast-pending">
+          {data.reliability.issued_count} previsões emitidas, nenhuma avaliada ainda: a confiabilidade
+          acompanhada aparece quando as primeiras janelas de 72 h fecharem com cobertura completa.
+        </p>
+      )}
+      {data && scored > 0 && (
+        <section className="forecast-reliability">
+          <h3>Confiabilidade acompanhada</h3>
+          <p>
+            {data.reliability.issued_count} emitidas ·{' '}
+            {data.reliability.scored_count} avaliadas ·{' '}
+            {data.reliability.pending_count} aguardando desfecho ·{' '}
+            {data.reliability.unscorable_count} sem cobertura para avaliação.
+          </p>
+          <table>
+            <thead>
+              <tr>
+                <th>Métrica</th>
+                <th>Modelo</th>
+                <th>Sazonal</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th>Brier ↓</th>
+                <td>{metric(data.reliability.model.brier)}</td>
+                <td>{metric(data.reliability.baseline.brier)}</td>
+              </tr>
+              <tr>
+                <th>AP ↑</th>
+                <td>{metric(data.reliability.model.average_precision)}</td>
+                <td>{metric(data.reliability.baseline.average_precision)}</td>
+              </tr>
+            </tbody>
+          </table>
+          <p>
+            Janelas sobrepostas exigem análise por blocos temporais. Medidas
+            ainda indefinidas permanecem visíveis.
+          </p>
+          {data.reliability.reason_codes.map((code) => (
+            <p key={code}>{reason(code)}</p>
+          ))}
+        </section>
+      )}
       {data && (
         <>
-          {clock - Date.parse(data.generated_at) > 90 * 60000 && (
-            <p role="alert">
-              Emissor desatualizado. Verifique o processo de previsão.
-            </p>
-          )}
-          <p className="weather-time">
-            Painel atualizado {displayTime(data.generated_at)} · Brasília.
-            Emissões horárias condicionadas à qualidade das entradas.
-          </p>
-          {current.map((row) => (
-            <article className="forecast-card" key={row.id}>
-              <div className="panel-heading">
-                <h3>{row.municipality_name}</h3>
-                {onLocate && <button
-                  className="text-button"
-                  onClick={() => onLocate(row.municipality_code)}
-                >
-                  <PlaceOutlined sx={{ fontSize: 16 }} aria-hidden="true" /> Localizar
-                </button>}
-              </div>
-              <strong className="forecast-probability">
-                {percent(row.probability)}
-              </strong>
-              <ObservedRange probability={row.probability} />
-              <p>Referência sazonal {percent(row.baseline_probability)}</p>
-              <p>
-                Emitida {displayTime(row.as_of)}
-                <br />
-                Horizonte até {displayTime(row.horizon_end)} · Brasília
-              </p>
-              {row.status === 'abstained' && (
-                <p className="source-warn">
-                  Dados insuficientes para emitir estimativa.
-                </p>
-              )}
-              <details>
-                <summary>Entradas e qualidade</summary>
-                <p>Qualidade {reason(row.quality.status)}</p>
-                <p>
-                  Entradas meteorológicas usadas: temperatura, umidade relativa
-                  e velocidade do vento.
-                </p>
-                {row.inputs.inpe?.batches?.some(
-                  (batch) =>
-                    batch.coverage_kind === 'target_scoped_interval_censoring',
-                ) && (
-                  <p>
-                    Há um lote com datas incompletas. Sua utilização nesta
-                    contagem foi limitada aos registros comprovadamente
-                    pertinentes ao satélite, à região e à janela do alvo.
-                    Registros ambíguos bloqueiam a emissão. A evidência
-                    acompanha a exportação.
-                  </p>
-                )}
-                {row.reason_codes.map((code) => (
-                  <p key={code}>{reason(code)}</p>
-                ))}
-                {row.inputs.weather && (
-                  <p>
-                    Meteorologia válida{' '}
-                    {displayTime(row.inputs.weather.valid_at)} · recebida{' '}
-                    {displayTime(row.inputs.weather.available_at)}
-                  </p>
-                )}
-                {row.inputs.inpe && (
-                  <p>
-                    {row.inputs.inpe.count === null
-                      ? 'Contagem indisponível'
-                      : `${row.inputs.inpe.count} detecções recentes da referência`}{' '}
-                    · {row.inputs.inpe.covered_batches}/
-                    {row.inputs.inpe.expected_batches} lotes cobertos
-                    <br />
-                    Janela {displayTime(row.inputs.inpe.window_start)} a{' '}
-                    {displayTime(row.inputs.inpe.window_end)}
-                  </p>
-                )}
-                <p>
-                  Faixas e disponibilidade das entradas são registradas com a
-                  previsão. Confirmação de incêndio depende de evidência de
-                  campo.
-                </p>
-                <p className="live-hash">
-                  Previsão {row.id}
-                  <br />
-                  Modelo {data.model?.version ?? 'indisponível'}
-                </p>
-              </details>
-            </article>
-          ))}
-          <section className="forecast-reliability">
-            <h3>Confiabilidade acompanhada</h3>
-            <p>
-              {data.reliability.issued_count} emitidas ·{' '}
-              {data.reliability.scored_count} avaliadas ·{' '}
-              {data.reliability.pending_count} aguardando desfecho ·{' '}
-              {data.reliability.unscorable_count} sem cobertura para avaliação.
-            </p>
-            {data.reliability.scored_count === 0 && (
-              <p>
-                As primeiras previsões precisam completar 72 horas e a margem de
-                recebimento das observações para serem avaliadas.
-              </p>
-            )}
-            <table>
-              <thead>
-                <tr>
-                  <th>Métrica</th>
-                  <th>Modelo</th>
-                  <th>Sazonal</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <th>Brier ↓</th>
-                  <td>{metric(data.reliability.model.brier)}</td>
-                  <td>{metric(data.reliability.baseline.brier)}</td>
-                </tr>
-                <tr>
-                  <th>AP ↑</th>
-                  <td>{metric(data.reliability.model.average_precision)}</td>
-                  <td>{metric(data.reliability.baseline.average_precision)}</td>
-                </tr>
-              </tbody>
-            </table>
-            <p>
-              Janelas sobrepostas exigem análise por blocos temporais. Medidas
-              ainda indefinidas permanecem visíveis.
-            </p>
-            {data.reliability.reason_codes.map((code) => (
-              <p key={code}>{reason(code)}</p>
-            ))}
-          </section>
           <p>
             <a href={RUNTIME.forecast} target="_blank" rel="noreferrer">
               Baixar emissões registradas (inclui históricas) e avaliação

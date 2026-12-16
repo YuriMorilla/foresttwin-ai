@@ -2,7 +2,18 @@ import { useEffect, useState } from 'react';
 import { fetchSnapshot, RUNTIME, SnapshotMissing } from './runtime';
 
 export type SourceState = 'ok' | 'stale' | 'failed' | 'missing' | 'error' | 'loading';
-export type SourceStatus = { id: string; label: string; short: string; state: SourceState; text: string; detail: string };
+export type SourceStatus = {
+  id: string;
+  label: string;
+  short: string;
+  state: SourceState;
+  text: string;
+  detail: string;
+  /** Age of the published snapshot ('há 14 dias'), when there is one. */
+  age: string | null;
+  /** The scheduler's last error message, when the last collection failed. */
+  error: string | null;
+};
 
 const STALE_AFTER_MS = 3 * 3600_000;
 const SOURCES = [
@@ -50,13 +61,15 @@ export function describeSource(label: string, stamp: number | null, job: JobStat
     return {
       state: 'failed' as const,
       text: STATE_TEXT.failed,
+      age,
+      error: job?.message || null,
       detail: `${label}: a última coleta falhou às ${clock(job!.last_failure_at!)}`
         + `${job?.message ? ` (${job.message})` : ''}; ${age ? `dados de ${age}` : 'sem dados publicados'}.`,
     };
   }
-  if (stamp === null) return { state: 'error' as const, text: STATE_TEXT.error, detail: `${label}: ${STATE_TEXT.error}` };
+  if (stamp === null) return { state: 'error' as const, text: STATE_TEXT.error, detail: `${label}: ${STATE_TEXT.error}`, age: null, error: null };
   const state = now - stamp > STALE_AFTER_MS ? 'stale' as const : 'ok' as const;
-  return { state, text: age!, detail: `${label}: ${STATE_TEXT[state]}, ${age}` };
+  return { state, text: age!, detail: `${label}: ${STATE_TEXT[state]}, ${age}`, age, error: null };
 }
 
 function stampOf(document: unknown, field: string): number | null {
@@ -87,7 +100,7 @@ export function useSourceStatus(): SourceStatus[] {
           } catch (error) {
             if (job?.last_failure_at) return [source.id, describeSource(source.label, null, job, Date.now())] as const;
             const state: SourceState = error instanceof SnapshotMissing ? 'missing' : 'error';
-            return [source.id, { state, text: STATE_TEXT[state], detail: `${source.label}: ${STATE_TEXT[state]}` }] as const;
+            return [source.id, { state, text: STATE_TEXT[state], detail: `${source.label}: ${STATE_TEXT[state]}`, age: null, error: null }] as const;
           }
         }),
       );
@@ -101,7 +114,12 @@ export function useSourceStatus(): SourceStatus[] {
     };
   }, []);
   return SOURCES.map((source) => {
-    const status = statuses[source.id] ?? { state: 'loading' as const, text: STATE_TEXT.loading, detail: `${source.label}: ${STATE_TEXT.loading}` };
+    const status = statuses[source.id] ?? { state: 'loading' as const, text: STATE_TEXT.loading, detail: `${source.label}: ${STATE_TEXT.loading}`, age: null, error: null };
     return { id: source.id, label: source.label, short: source.short, ...status };
   });
+}
+
+/** Sources the stopped-collection card names: anything not fresh, once checked. */
+export function stoppedSources(sources: SourceStatus[]): SourceStatus[] {
+  return sources.filter((source) => source.state !== 'ok' && source.state !== 'loading');
 }
