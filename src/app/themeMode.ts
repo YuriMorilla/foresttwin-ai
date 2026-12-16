@@ -72,6 +72,27 @@ export function useThemeChoice() {
   return { choice, choose };
 }
 
+const SRGB = /^color\(srgb\s+([\d.e+-]+)\s+([\d.e+-]+)\s+([\d.e+-]+)(?:\s*\/\s*([\d.e+-]+%?))?\s*\)$/i;
+
+/**
+ * Chromium serialises resolved color-mix() as `color(srgb r g b)`, which MapLibre's
+ * style validator rejects; convert that form to rgb()/rgba(). Other CSS Color 4
+ * spaces fall back, since converting them would need gamut mapping.
+ */
+export function toMapColor(value: string, fallback = 'transparent'): string {
+  const color = value.trim();
+  if (!color) return fallback;
+  if (!/^color\(/i.test(color)) return color;
+  const match = SRGB.exec(color);
+  if (!match) return fallback;
+  const channel = (raw: string) => Math.round(Math.min(1, Math.max(0, Number(raw))) * 255);
+  const [r, g, b] = [match[1], match[2], match[3]].map(channel);
+  if ([r, g, b].some(Number.isNaN)) return fallback;
+  if (match[4] === undefined) return `rgb(${r}, ${g}, ${b})`;
+  const alpha = match[4].endsWith('%') ? Number(match[4].slice(0, -1)) / 100 : Number(match[4]);
+  return Number.isFinite(alpha) ? `rgba(${r}, ${g}, ${b}, ${Math.min(1, Math.max(0, alpha))})` : fallback;
+}
+
 let probe: CanvasRenderingContext2D | null | undefined;
 /** Resolve a CSS custom property (including color-mix) to a color MapLibre can parse. */
 export function tokenColor(name: string, fallback = 'transparent'): string {
@@ -90,10 +111,10 @@ export function tokenColor(name: string, fallback = 'transparent'): string {
       probe = null;
     }
   }
-  if (!probe) return computed || fallback;
+  if (!probe) return toMapColor(computed, fallback);
   probe.fillStyle = fallback;
   probe.fillStyle = computed;
-  return String(probe.fillStyle);
+  return toMapColor(String(probe.fillStyle), fallback);
 }
 
 export const MAP_TOKENS = [
@@ -103,6 +124,9 @@ export const MAP_TOKENS = [
   '--map-line',
   '--map-line-selected',
   '--map-forest',
+  '--map-forest-line',
+  '--map-urban',
+  '--map-urban-line',
   '--map-point',
   '--map-point-ring',
   '--map-abstain',
