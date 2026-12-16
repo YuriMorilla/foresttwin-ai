@@ -11,7 +11,7 @@ for (const width of [320, 390, 1440]) {
     });
     await page.setViewportSize({ width, height: 844 });
     await page.goto('/');
-    await expect(page).toHaveTitle('ForestTwin AI');
+    await expect(page).toHaveTitle('ForestTwin');
     await expect(page.getByRole('heading', { name: 'Histórico de 2025' })).toBeVisible();
     await expect(page.getByText('85 detecções no período', { exact: true })).toBeVisible();
     await expect(page.getByRole('navigation', { name: 'Áreas da apresentação' }).getByRole('link')).toHaveText(['Mapa', 'Previsão', 'Decisão']);

@@ -131,7 +131,7 @@ export function ReportView() {
       ) : (
         <article className="report" aria-label="Relatório de risco">
           <header>
-            <p className="report-eyebrow">ForestTwin AI · relatório exploratório</p>
+            <p className="report-eyebrow">ForestTwin · relatório exploratório</p>
             <h1>{report.areaName}</h1>
             <p>Período de {date(params.from)} a {date(params.to)} · gerado em {when(generatedAt)} (horário de Campo Grande)</p>
           </header>
