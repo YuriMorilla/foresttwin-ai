@@ -7,6 +7,7 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import './map.css';
 import type { StudySnapshot } from '../../study/studySchema';
 import { useSilviculture } from './Silviculture';
+import { PLANTATION_MIN_ZOOM, plantationVisibleAt, useUrban } from './urban';
 import { mapPalette, useMapPalette, type MapPalette } from '../../app/themeMode';
 import { DEFAULT_LAYERS, type CellLayer, type Choropleth, type MapLayers, type ViirsPoint, type WeatherPoint } from './mapLayers';
 import ZoomOutMapOutlined from '@mui/icons-material/ZoomOutMapOutlined';
@@ -125,6 +126,9 @@ function paintMap(instance: LibreMap, palette: MapPalette, choropleth: boolean) 
   set('study-points', 'circle-stroke-color', palette['--map-point-ring']);
   set('study-point-selection', 'circle-stroke-color', palette['--map-line-selected']);
   set('study-silviculture', 'fill-color', palette['--map-forest']);
+  set('study-silviculture-line', 'line-color', palette['--map-forest-line']);
+  set('study-urban', 'fill-color', palette['--map-urban']);
+  set('study-urban-line', 'line-color', palette['--map-urban-line']);
 }
 export function StudyMapCanvas({
   snapshot,
@@ -150,6 +154,8 @@ export function StudyMapCanvas({
   if (layers.silviculture && !requestedSilviculture) setRequestedSilviculture(true);
   const { data: silviculture, error: silvicultureError } = useSilviculture(requestedSilviculture);
   const [silvicultureReady, setSilvicultureReady] = useState(false);
+  const { data: urban } = useUrban();
+  const [zoom, setZoom] = useState(7);
   const palette = useMapPalette();
   const regionBounds = useRef<maplibre.LngLatBounds | null>(null);
   useEffect(() => {
@@ -287,7 +293,9 @@ export function StudyMapCanvas({
         },
       });
       instance.fitBounds(bounds, { padding: 42, duration: 0 });
+      setZoom(instance.getZoom());
     });
+    instance.on('zoomend', () => setZoom(instance.getZoom()));
     instance.on('click', (event) => {
       const weather = instance.getLayoutProperty('study-weather', 'visibility') !== 'none'
         ? instance.queryRenderedFeatures(event.point, { layers: ['study-weather'] })[0]
@@ -435,22 +443,57 @@ export function StudyMapCanvas({
         type: 'geojson',
         data: silviculture.geometry,
       });
+      // Under the urban layer, so towns stay readable; from a legible zoom only (ADR0016).
+      const below = instance.getLayer('study-urban') ? 'study-urban' : 'study-lines';
       instance.addLayer(
         {
           id: 'study-silviculture',
           type: 'fill',
           source: 'study-silviculture',
-          paint: { 'fill-color': palette['--map-forest'], 'fill-opacity': 0.55 },
+          minzoom: PLANTATION_MIN_ZOOM,
+          paint: { 'fill-color': palette['--map-forest'], 'fill-opacity': 0.35 },
         },
-        'study-lines',
+        below,
+      );
+      instance.addLayer(
+        {
+          id: 'study-silviculture-line',
+          type: 'line',
+          source: 'study-silviculture',
+          minzoom: PLANTATION_MIN_ZOOM + 1,
+          paint: { 'line-color': palette['--map-forest-line'], 'line-width': 0.6, 'line-opacity': 0.8 },
+        },
+        below,
       );
     }
-    instance.setLayoutProperty(
-      'study-silviculture',
-      'visibility',
-      showSilviculture ? 'visible' : 'none',
-    );
+    for (const id of ['study-silviculture', 'study-silviculture-line'])
+      instance.setLayoutProperty(id, 'visibility', showSilviculture ? 'visible' : 'none');
   }, [ready, silviculture, showSilviculture]);
+  useEffect(() => {
+    const instance = map.current;
+    if (!ready || !urban || !instance || instance.getSource('study-urban')) return;
+    instance.addSource('study-urban', { type: 'geojson', data: urban.geometry });
+    instance.addLayer(
+      { id: 'study-urban', type: 'fill', source: 'study-urban', paint: { 'fill-color': palette['--map-urban'], 'fill-opacity': 0.7 } },
+      'study-lines',
+    );
+    instance.addLayer(
+      { id: 'study-urban-line', type: 'line', source: 'study-urban', paint: { 'line-color': palette['--map-urban-line'], 'line-width': 0.8 } },
+      'study-lines',
+    );
+    // Seat names as DOM labels: the style has no glyph server. Decorative; names are in the lists.
+    const markers = urban.manifest.seats.map((seat) => {
+      const label = document.createElement('span');
+      label.className = 'map-seat-label';
+      label.textContent = seat.name;
+      label.setAttribute('aria-hidden', 'true');
+      return new maplibre.Marker({ element: label, anchor: 'left', offset: [8, 0] })
+        .setLngLat([seat.longitude, seat.latitude])
+        .addTo(instance);
+    });
+    return () => markers.forEach((marker) => marker.remove());
+    // palette only seeds the first paint; paintMap keeps it in step afterwards.
+  }, [ready, urban]);
   useEffect(() => {
     if (ready && map.current) paintMap(map.current, palette, Boolean(choropleth));
   }, [ready, palette, choropleth]);
@@ -467,6 +510,7 @@ export function StudyMapCanvas({
         aria-label={ariaLabel}
         data-render-ready={ready}
         data-silviculture-ready={silvicultureReady}
+        data-urban-ready={Boolean(urban && ready)}
         data-municipality-count={snapshot.municipalities.length}
         data-detection-count={detections.length}
         data-cell-count={cells?.cells.length ?? 0}
@@ -540,8 +584,20 @@ export function StudyMapCanvas({
         {layers.silviculture && (
           <span>
             <i className="silviculture-key" />
-            Plantios · MapBiomas 2025
-            {silvicultureError ? ' · indisponível' : !silviculture ? ' · carregando' : ''}
+            Plantio · MapBiomas 2025 · ~30 m
+            {silvicultureError
+              ? ' · indisponível'
+              : !silviculture
+                ? ' · carregando'
+                : !plantationVisibleAt(zoom)
+                  ? ' · aproxime o mapa para ver'
+                  : ''}
+          </span>
+        )}
+        {urban && (
+          <span>
+            <i className="urban-key" aria-hidden="true" />
+            Área urbana · IBGE 2019 + OSM
           </span>
         )}
         {layers.silviculture && (
