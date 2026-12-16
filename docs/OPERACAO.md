@@ -80,6 +80,14 @@ pnpm collect:schedule
 
 Roda os coletores em horários fixos de Campo Grande (INPE, meteorologia/previsão e contexto das detecções a cada 10 min; células às 00:20) e grava o resultado de cada execução em `public/runtime/collection-status.json`. `pnpm collect:status` mostra esse arquivo. Uma execução avulsa: `uv run --project research --locked python -m foresttwin_study.schedule --repo-root . run inpe`. Para não depender de um terminal aberto, rode você mesmo `powershell -ExecutionPolicy Bypass -File scripts/register-collection-tasks.ps1` (registra tarefas no Agendador do Windows; `-Remove` as apaga). Uma falha não apaga snapshots; o cabeçalho mostra "coleta falhou" com hora e mensagem.
 
+### Coletar tudo uma vez agora
+
+```powershell
+pnpm collect:now
+```
+
+Roda cada coletor do agendador uma vez, em ordem (INPE, meteorologia e previsão, contexto das detecções, VIIRS, ano corrente, contexto do ano, células), mostra uma linha por fonte (`ok`, `falhou` ou `expirou`, duração e erro) e grava cada resultado em `public/runtime/collection-status.json`. Uma falha não interrompe as outras; o comando termina com erro se alguma falhar. Para rodar só algumas: `pnpm collect:now --jobs inpe,forecast`. É o comando que o cartão "Coleta parada" da Previsão oferece para copiar (ADR 0018). Sem `FIRMS_MAP_KEY`, a fonte VIIRS falha e as demais seguem. Os jobs diários (ano corrente, contexto do ano e células) podem levar vários minutos.
+
 ### Anos no Mapa (2021 a 2026)
 
 ```powershell
