@@ -6,7 +6,7 @@ Decisão e protocolo: [ADR 0011](../adr/0011-plantation-cell-risk.md). Artefatos
 
 - **Pergunta:** chance de pelo menos uma **detecção orbital** do satélite de referência do INPE cair em uma célula de 1 km de plantio nas próximas 72 h.
 - **O que não é:** incêndio confirmado, área queimada ou dano.
-- **Área:** 12.028 células com pelo menos 10% de silvicultura (MapBiomas 2025, classe 9), com centro nos cinco municípios do estudo.
+- **Área:** 12.009 células com pelo menos 10% de silvicultura (MapBiomas 2025, classe 9), com centro nos cinco municípios do estudo e no máximo 5% de área urbanizada (IBGE 2019 + OSM; 19 células saíram pelo [ADR 0016](../adr/0016-plantation-display-urban-exclusion.md)).
 - **Emissão:** uma por dia, à meia-noite local.
 - **Divisão temporal:** treino em 2021–2022, validação em 2023 e teste em 2025.
 
@@ -37,36 +37,36 @@ Decisão e protocolo: [ADR 0011](../adr/0011-plantation-cell-risk.md). Artefatos
 
 ## Resultado do teste 2025
 
-- **Linhas de teste:** 3.399.807 células-dia com todas as variáveis, das quais 118 positivas (prevalência de 0,0035%).
-- **Linhas de validação:** 2.986.116, das quais 69 positivas.
+- **Linhas de teste:** 3.393.704 células-dia com todas as variáveis, das quais 118 positivas (prevalência de 0,0035%).
+- **Linhas de validação:** 2.980.372, das quais 69 positivas.
 - **Intervalos:** bootstrap pareado em blocos de 14 dias, 200 réplicas.
 
 | Variáveis | AP | Brier | Δ AP vs calendário (IC 95%) | Δ Brier vs calendário (IC 95%) | Veredito |
 |---|---|---|---|---|---|
-| Calendário + município | 4,1 × 10⁻⁵ | 3,47 × 10⁻⁵ | referência | referência | — |
-| + focos vizinhos (exportado) | 4,1 × 10⁻⁵ | 3,47 × 10⁻⁵ | −9,9 × 10⁻⁶ a 3,1 × 10⁻⁶ | −7,2 × 10⁻⁹ a −2,2 × 10⁻⁹ | parcial |
-| + chuva (ERA5) | 4,0 × 10⁻⁵ | 3,47 × 10⁻⁵ | −1,8 × 10⁻⁵ a 9,2 × 10⁻⁶ | −1,4 × 10⁻⁹ a −6,5 × 10⁻¹⁰ | parcial |
-| + vegetação (Sentinel-2) | 4,3 × 10⁻⁵ | 3,47 × 10⁻⁵ | −3,0 × 10⁻⁶ a 1,2 × 10⁻⁵ | 3,7 × 10⁻¹¹ a 1,7 × 10⁻¹⁰ | indistinguível |
-| + paisagem (plantio, estradas, cidades) | 3,6 × 10⁻⁵ | 3,47 × 10⁻⁵ | −4,4 × 10⁻⁵ a 4,4 × 10⁻⁵ | −3,4 × 10⁻¹⁰ a 5,5 × 10⁻¹⁰ | indistinguível |
-| Todas as variáveis | 4,9 × 10⁻⁴ | 3,47 × 10⁻⁵ | −1,0 × 10⁻⁵ a 8,8 × 10⁻³ | −6,4 × 10⁻⁹ a −8,5 × 10⁻¹⁰ | parcial |
+| Calendário + município | 4,1 × 10⁻⁵ | 3,48 × 10⁻⁵ | referência | referência | — |
+| + focos vizinhos | 9,6 × 10⁻⁴ | 3,48 × 10⁻⁵ | −6,8 × 10⁻⁶ a 5,1 × 10⁻² | −2,2 × 10⁻⁹ a 3,7 × 10⁻¹⁰ | indistinguível |
+| + chuva (ERA5) | 6,5 × 10⁻⁵ | 3,48 × 10⁻⁵ | −4,7 × 10⁻⁶ a 1,2 × 10⁻⁴ | −9,3 × 10⁻⁹ a −2,4 × 10⁻⁹ | parcial |
+| + vegetação (Sentinel-2) | 4,3 × 10⁻⁵ | 3,48 × 10⁻⁵ | −3,0 × 10⁻⁶ a 1,2 × 10⁻⁵ | 4,2 × 10⁻¹¹ a 1,8 × 10⁻¹⁰ | indistinguível |
+| + paisagem (plantio, estradas, cidades; exportado) | 3,6 × 10⁻⁵ | 3,48 × 10⁻⁵ | −4,5 × 10⁻⁵ a 4,6 × 10⁻⁵ | −3,3 × 10⁻¹⁰ a 5,9 × 10⁻¹⁰ | indistinguível |
+| Todas as variáveis | 3,9 × 10⁻⁴ | 3,48 × 10⁻⁵ | −1,0 × 10⁻⁵ a 8,8 × 10⁻³ | −4,2 × 10⁻⁹ a −9,7 × 10⁻¹⁰ | parcial |
 
 **Conclusão:**
 - **Nenhum conjunto de variáveis supera calendário + município** no teste 2025 com IC 95% excluindo zero em AP e em Brier ao mesmo tempo.
 - **"Parcial":** só o Brier melhorou, por diferenças da ordem de 10⁻⁹. Isso vem de baixar a média das probabilidades, não de ordenar melhor as células.
-- **AP do conjunto completo:** é maior no ponto, mas o intervalo inclui zero. Na validação ele foi o pior (AP 3,1 × 10⁻⁵ contra 6,5 × 10⁻⁵ do calendário).
-- **Orçamento:** nos orçamentos de 10 e de 50 células por dia, nenhuma célula selecionada teve detecção nas 72 h seguintes.
+- **AP de focos vizinhos e do completo:** é maior no ponto, mas o intervalo inclui zero. Na validação o completo foi o pior (AP 3,1 × 10⁻⁵ contra 6,5 × 10⁻⁵ do calendário).
+- **Orçamento:** em 359 dias, as 10 células de maior chance por dia do conjunto exportado (paisagem) não tiveram nenhuma detecção nas 72 h seguintes; as 50, 3 detecções em 17.950 escolhas. O calendário teve 0 nos dois orçamentos.
 
-O conjunto exportado (focos vizinhos) foi escolhido pela AP de validação, antes de ver o teste. O teste de 2025 já tinha sido examinado nos estudos municipais, por isso o resultado é exploratório.
+O conjunto exportado (paisagem) foi escolhido pela AP de validação, antes de ver o teste. Até o ADR 0016 era focos vizinhos: tirar 19 células urbanas mudou a amostra de treino e o C escolhido, e a AP de validação de focos vizinhos caiu de 9,0 × 10⁻⁵ para 5,2 × 10⁻⁵. Com todos empatados com o calendário, essa escolha é instável. O teste de 2025 já tinha sido examinado nos estudos municipais, por isso o resultado é exploratório.
 
 **Regularização.**
 - **Grade de C:** 10⁻⁴ a 10, escolhido pela AP de validação.
-- **Borda da grade:** o vencedor ficou na borda em focos vizinhos (C = 10⁻⁴), paisagem e completo (C = 10).
+- **Borda da grade:** o vencedor ficou na borda em chuva (C = 10⁻⁴), focos vizinhos, vegetação, paisagem e completo (C = 10).
 - **Leitura:** com 69 positivos na validação, a escolha de C é pouco informativa.
 
 **Rótulo secundário (área queimada mapeada no mês).**
 - Avaliado por célula × mês, com a emissão do primeiro dia do mês, porque emissões posteriores já veriam a queda de NDVI após a queima.
 - No teste foram 113.643 células-mês, das quais 73 com área queimada.
-- AP: calendário 4,6 × 10⁻⁴; completo 4,8 × 10⁻³; os demais conjuntos entre 4,6 e 7,8 × 10⁻⁴.
+- AP: calendário 4,6 × 10⁻⁴; completo 4,1 × 10⁻³; focos vizinhos 2,0 × 10⁻³; os demais entre 4,5 e 8,1 × 10⁻⁴.
 - É só ordenação, sem intervalo e sem ser o alvo do modelo. Não é incêndio confirmado.
 
 ## Limitações

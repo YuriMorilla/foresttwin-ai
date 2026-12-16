@@ -20,6 +20,10 @@ As distâncias são **aproximadas**, em metros, do centro do pixel INPE à másc
 
 Os 85 registros do snapshot possuem uma distância. Nesta extração, 40 centros caem dentro da máscara amostrada e nenhuma distância precisou ser censurada pela borda do recorte. Esses números descrevem sobreposição cartográfica, sem validação em campo.
 
+## Conferência com a resolução fina (ADR 0016)
+
+Em 2026-12-16 a máscara (zoom 11, ~72 m) foi comparada com os tiles da mesma fonte em zoom 13 (~18 m, que mostram os pixels nativos de 30 m) em 4.000 pontos sorteados na caixa −51,85 a −51,60 de longitude e −20,90 a −20,70 de latitude, ao redor de Três Lagoas: fração de plantio 24,2% contra 24,05%, concordância de 98,9%. Não há plantio no raio de 2 km do centro de Três Lagoas em nenhuma das duas. Dos 89,4 km² de área urbanizada (IBGE 2019 + OSM residencial) na região, 0,07 km² caem na máscara. O GeoTIFF nativo não foi usado porque o download direto do MapBiomas está suspenso e o Earth Engine exige conta. No mapa a camada é translúcida e aparece só a partir do zoom 9, sob as áreas urbanas.
+
 ## Reprodução
 
 ```powershell

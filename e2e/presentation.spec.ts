@@ -31,7 +31,7 @@ for (const width of [320, 390, 1440]) {
     expect(requestedMask).toBe(false);
     await closePanel(page, 'Detalhes do recorte');
     await page.getByRole('checkbox', { name: 'Plantios' }).check();
-    await expect(page.getByText(/MapBiomas 2025 · indisponível/)).toBeVisible();
+    await expect(page.getByText(/MapBiomas 2025 · ~30 m · indisponível/)).toBeVisible();
     await expect(map).toHaveAttribute('data-detection-count', '1');
     const pending = page.waitForEvent('download');
     await page.getByRole('button', { name: 'Exportar CSV' }).click();

@@ -12,6 +12,7 @@
     "monitor:forecast": "uv run --project research --locked python -m foresttwin_study.forecast_live --watch",
     "research:forecast": "uv run --project research --locked python -m foresttwin_study.forecast_training --repo-root .",
     "research:weather": "uv run --project research --locked python -m foresttwin_study.weather --repo-root .",
+    "research:urban": "uv run --project research --locked python -m foresttwin_study.urban --repo-root .",
     "research:silviculture": "uv run --project research --locked python -m foresttwin_study.silviculture --repo-root .",
     "test": "vitest run",
     "test:e2e": "playwright test --grep-invert @visual",

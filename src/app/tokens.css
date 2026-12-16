@@ -133,6 +133,9 @@
   --map-line: var(--neutral-400);
   --map-line-selected: var(--brand-700);
   --map-forest: var(--brand-500);
+  --map-forest-line: var(--brand-700);
+  --map-urban: var(--neutral-300);
+  --map-urban-line: var(--neutral-500);
   --map-point: var(--data-observation);
   --map-point-ring: var(--neutral-0);
   --map-abstain: var(--neutral-300);
@@ -176,6 +179,9 @@
   --map-line: var(--neutral-500);
   --map-line-selected: var(--brand-100);
   --map-forest: color-mix(in srgb, var(--brand-500) 70%, var(--brand-100));
+  --map-forest-line: var(--brand-100);
+  --map-urban: var(--neutral-600);
+  --map-urban-line: var(--neutral-400);
   --map-point-ring: var(--neutral-900);
   --map-abstain: var(--neutral-600);
 }

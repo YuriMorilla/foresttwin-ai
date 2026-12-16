@@ -161,9 +161,26 @@
 .silviculture-key {
   width: 12px;
   height: 10px;
+  border: 1px solid var(--map-forest-line);
   border-radius: 2px;
-  background: var(--map-forest);
-  opacity: 0.75;
+  background: color-mix(in srgb, var(--map-forest) 35%, transparent);
+}
+.urban-key {
+  width: 12px;
+  height: 10px;
+  border: 1px solid var(--map-urban-line);
+  border-radius: 2px;
+  background: var(--map-urban);
+}
+.map-seat-label {
+  padding: 1px 6px;
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--surface) 85%, transparent);
+  color: var(--text);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
 }
 .map-key-title {
   font-size: var(--text-xs);
