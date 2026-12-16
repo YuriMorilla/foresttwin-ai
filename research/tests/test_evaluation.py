@@ -1,4 +1,5 @@
 """Behavioral guards for retrospective evaluation, never field validation."""
+
 import json
 
 import numpy as np
@@ -19,14 +20,25 @@ def panel():
                     region = i >= 6
                     if region and year != 2025:
                         continue
-                    split = ('spatial_test' if region else 'temporal_test') if year == 2025 else (
-                        'validation' if year == 2023 else 'train')
-                    rows.append({'municipality_code': str(5000000 + i), 'as_of': instant,
-                                 'label_fire_detection_72h': int((i + day + month) % 4 == 0),
-                                 'month': month, 'day_of_year': instant.dayofyear,
-                                 'day_of_week': instant.dayofweek, 'area_m2': (i + 1) * 1e8,
-                                 'centroid_longitude': -55 + i * .4,
-                                 'centroid_latitude': -23 + i * .3, 'split': split})
+                    split = (
+                        ('spatial_test' if region else 'temporal_test')
+                        if year == 2025
+                        else ('validation' if year == 2023 else 'train')
+                    )
+                    rows.append(
+                        {
+                            'municipality_code': str(5000000 + i),
+                            'as_of': instant,
+                            'label_fire_detection_72h': int((i + day + month) % 4 == 0),
+                            'month': month,
+                            'day_of_year': instant.dayofyear,
+                            'day_of_week': instant.dayofweek,
+                            'area_m2': (i + 1) * 1e8,
+                            'centroid_longitude': -55 + i * 0.4,
+                            'centroid_latitude': -23 + i * 0.3,
+                            'split': split,
+                        }
+                    )
     result = pd.DataFrame(rows)
     result.attrs = {'region_ids': ['5000006', '5000007'], 'dataset_version': 'fixture-v1'}
     return result
@@ -45,7 +57,7 @@ def test_baseline_uses_train_only(panel):
     january = panel.loc[(panel.split == 'train') & (panel.month == 1)]
     expected = (int(january.label_fire_detection_72h.sum()) + 1) / (len(january) + 2)
     assert report.baseline['month_probabilities']['1'] == pytest.approx(expected)
-    assert report.baseline['month_probabilities']['2'] == .5
+    assert report.baseline['month_probabilities']['2'] == 0.5
 
 
 def test_validation_selects_setting_without_test_labels(panel):
@@ -75,7 +87,9 @@ def test_temporal_and_spatial_metrics_are_separate(panel):
             assert sum(metrics['confusion_matrix'].values()) == metrics['sample_count']
             assert sum(bin['sample_count'] for bin in metrics['calibration']) == metrics['sample_count']
             assert sum(r['sample_count'] for r in report.errors[split][kind]['by_month']) == metrics['sample_count']
-            assert sum(r['sample_count'] for r in report.errors[split][kind]['by_municipality']) == metrics['sample_count']
+            assert (
+                sum(r['sample_count'] for r in report.errors[split][kind]['by_municipality']) == metrics['sample_count']
+            )
 
 
 @pytest.mark.parametrize('empty', [False, True])
@@ -94,15 +108,18 @@ def test_single_class_reports_unavailable_metric(panel, empty):
 
 def test_top_five_budget_is_stable():
     # Equal scores must use a reproducible code tie-break, independent of row order.
-    frame = pd.DataFrame({'municipality_code': ['h', 'f', 'b', 'g', 'd', 'e', 'a', 'c'] * 2,
-                          'as_of': [pd.Timestamp('2025-01-01', tz='UTC')] * 8 +
-                                   [pd.Timestamp('2025-01-02', tz='UTC')] * 8,
-                          'probability': [.5] * 16})
+    frame = pd.DataFrame(
+        {
+            'municipality_code': ['h', 'f', 'b', 'g', 'd', 'e', 'a', 'c'] * 2,
+            'as_of': [pd.Timestamp('2025-01-01', tz='UTC')] * 8 + [pd.Timestamp('2025-01-02', tz='UTC')] * 8,
+            'probability': [0.5] * 16,
+        }
+    )
     chosen = top_five_budget(frame)
     assert frame.loc[chosen, 'municipality_code'].tolist() == ['b', 'd', 'e', 'a', 'c'] * 2
     shuffled = frame.sample(frac=1, random_state=9)
     assert set(shuffled.loc[top_five_budget(shuffled)].index) == set(frame.loc[chosen].index)
-    frame.loc[frame.municipality_code == 'h', 'probability'] = .9
+    frame.loc[frame.municipality_code == 'h', 'probability'] = 0.9
     assert set(frame.loc[top_five_budget(frame), 'municipality_code']) == {'a', 'b', 'c', 'd', 'h'}
 
 
@@ -112,8 +129,10 @@ def test_budget_is_statewide_then_separate_by_split(panel):
         selected = [row for row in report.predictions if row[f'{kind}_budget_selected']]
         by_day = pd.DataFrame(selected).groupby('as_of').size()
         assert by_day.tolist() == [5] * 9
-        assert sum(report.metrics[split][kind]['budget']['selected_count']
-                   for split in ('temporal_test', 'spatial_test')) == 45
+        assert (
+            sum(report.metrics[split][kind]['budget']['selected_count'] for split in ('temporal_test', 'spatial_test'))
+            == 45
+        )
 
 
 def test_baseline_metrics_match_hand_checked_probabilities(panel):
@@ -124,8 +143,9 @@ def test_baseline_metrics_match_hand_checked_probabilities(panel):
     assert metric['sample_count'] == 18
     assert metric['positive_count'] == 5
     assert metric['pr_auc'] == pytest.approx((1 / 5) * (1 / 6) + (4 / 5) * (5 / 18))
-    assert metric['brier'] == pytest.approx(((1 - 11 / 38) ** 2 + 5 * (11 / 38) ** 2 +
-                                            4 * (1 - 9 / 38) ** 2 + 8 * (9 / 38) ** 2) / 18)
+    assert metric['brier'] == pytest.approx(
+        ((1 - 11 / 38) ** 2 + 5 * (11 / 38) ** 2 + 4 * (1 - 9 / 38) ** 2 + 8 * (9 / 38) ** 2) / 18
+    )
     assert metric['confusion_matrix'] == {'tn': 0, 'fp': 13, 'fn': 0, 'tp': 5}
 
 
@@ -165,13 +185,20 @@ def test_coefficient_export_reproduces_probabilities(panel):
     report = evaluate(panel, HASHES)
     model = serialize_model_coefficients(report)
     first = report.predictions[0]
-    row = panel.loc[(panel.municipality_code == first['municipality_code']) &
-                    (panel.as_of == pd.Timestamp(first['as_of']))].iloc[0]
-    x = np.array([np.sin(2 * np.pi * row.day_of_year / 365.25),
-                  np.cos(2 * np.pi * row.day_of_year / 365.25),
-                  np.sin(2 * np.pi * row.day_of_week / 7),
-                  np.cos(2 * np.pi * row.day_of_week / 7),
-                  np.log(row.area_m2), row.centroid_longitude, row.centroid_latitude])
+    row = panel.loc[
+        (panel.municipality_code == first['municipality_code']) & (panel.as_of == pd.Timestamp(first['as_of']))
+    ].iloc[0]
+    x = np.array(
+        [
+            np.sin(2 * np.pi * row.day_of_year / 365.25),
+            np.cos(2 * np.pi * row.day_of_year / 365.25),
+            np.sin(2 * np.pi * row.day_of_week / 7),
+            np.cos(2 * np.pi * row.day_of_week / 7),
+            np.log(row.area_m2),
+            row.centroid_longitude,
+            row.centroid_latitude,
+        ]
+    )
     z = (x - np.array(model['scaler_mean'])) / np.array(model['scaler_scale'])
     score = model['intercept'] + z @ np.array(model['coefficients'])
     assert 1 / (1 + np.exp(-score)) == pytest.approx(first['model_probability'])

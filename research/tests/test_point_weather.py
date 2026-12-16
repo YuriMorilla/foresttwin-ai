@@ -1,29 +1,41 @@
 """Point/time association and preserved evidence for orbital weather context."""
-from datetime import UTC, datetime, timedelta
+
 import hashlib
 import json
+from datetime import UTC, datetime, timedelta
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
 from foresttwin_study import point_weather as weather
 
-
-DETECTION = {'id': 'point-a', 'latitude': -20.11423, 'longitude': -52.85905,
-             'observed_at': '2025-01-05T17:49:00Z'}
+DETECTION = {'id': 'point-a', 'latitude': -20.11423, 'longitude': -52.85905, 'observed_at': '2025-01-05T17:49:00Z'}
 NOW = datetime(2026, 12, 2, 2, tzinfo=UTC)
 
 
 def payload():
-    times = [(datetime(2025, 1, 4, 17, tzinfo=UTC) + timedelta(hours=i)).strftime('%Y-%m-%dT%H:%M')
-             for i in range(25)]
-    return {'latitude': -20.125, 'longitude': -52.875, 'utc_offset_seconds': 0,
-            'hourly_units': {'time': 'iso8601', 'temperature_2m': '°C',
-                'relative_humidity_2m': '%', 'wind_speed_10m': 'km/h',
-                'wind_direction_10m': '°', 'precipitation': 'mm'},
-            'hourly': {'time': times, 'temperature_2m': [30.] * 25,
-                'relative_humidity_2m': [45.] * 25, 'wind_speed_10m': [12.] * 25,
-                'wind_direction_10m': [90.] * 25, 'precipitation': [99.] + [1.] * 24}}
+    times = [(datetime(2025, 1, 4, 17, tzinfo=UTC) + timedelta(hours=i)).strftime('%Y-%m-%dT%H:%M') for i in range(25)]
+    return {
+        'latitude': -20.125,
+        'longitude': -52.875,
+        'utc_offset_seconds': 0,
+        'hourly_units': {
+            'time': 'iso8601',
+            'temperature_2m': '°C',
+            'relative_humidity_2m': '%',
+            'wind_speed_10m': 'km/h',
+            'wind_direction_10m': '°',
+            'precipitation': 'mm',
+        },
+        'hourly': {
+            'time': times,
+            'temperature_2m': [30.0] * 25,
+            'relative_humidity_2m': [45.0] * 25,
+            'wind_speed_10m': [12.0] * 25,
+            'wind_direction_10m': [90.0] * 25,
+            'precipitation': [99.0] + [1.0] * 24,
+        },
+    }
 
 
 def prepare(root, detections=None):
@@ -51,8 +63,14 @@ def test_missing_hours_and_nulls_are_retained_without_interpolation():
     result = weather.normalize(data, DETECTION)
     assert result['status'] == 'partial'
     assert result['series'][0]['temperature_c'] is None
-    assert result['series'][3] == {'at': '2025-01-04T20:00:00Z', 'temperature_c': None,
-        'humidity_pct': None, 'wind_kmh': None, 'wind_direction_deg': None, 'precipitation_mm': None}
+    assert result['series'][3] == {
+        'at': '2025-01-04T20:00:00Z',
+        'temperature_c': None,
+        'humidity_pct': None,
+        'wind_kmh': None,
+        'wind_direction_deg': None,
+        'precipitation_mm': None,
+    }
 
 
 @pytest.mark.parametrize('mutation', ['units', 'duplicate', 'grid', 'offset', 'length', 'minute', 'nonfinite'])
@@ -114,8 +132,10 @@ def test_collect_preserves_raw_and_first_retrieval_and_refuses_corrupt_cache(tmp
     assert record['sha256'] == hashlib.sha256(raw).hexdigest()
     raw_path = tmp_path / 'research/data/detection-weather/raw' / (record['sha256'] + '.json')
     assert raw_path.read_bytes() == raw
+
     def no_network(url):
         pytest.fail('The verified immutable request cache must be reused')
+
     second = weather.collect(tmp_path, now=NOW + timedelta(minutes=10), fetch=no_network)
     assert second['records'][0] == record
     raw_path.write_bytes(b'corrupted')
@@ -126,16 +146,19 @@ def test_collect_preserves_raw_and_first_retrieval_and_refuses_corrupt_cache(tmp
 
 def test_failures_are_visible_and_not_retried_every_watch_iteration(tmp_path):
     prepare(tmp_path)
+
     def unavailable(url):
         raise OSError('HTTP 503')
+
     first = weather.collect(tmp_path, now=NOW, fetch=unavailable)
     record = first['records'][0]
     assert record['status'] == 'unavailable'
     assert record['sha256'] is None
     assert record['series'] == []
     assert '503' in record['error']
-    second = weather.collect(tmp_path, now=NOW + timedelta(minutes=2),
-        fetch=lambda url: pytest.fail('Failed records need a retry cooldown'))
+    second = weather.collect(
+        tmp_path, now=NOW + timedelta(minutes=2), fetch=lambda url: pytest.fail('Failed records need a retry cooldown')
+    )
     assert second['records'] == first['records']
     third = weather.collect(tmp_path, now=NOW + timedelta(hours=7), fetch=lambda url: json.dumps(payload()).encode())
     assert third['records'][0]['status'] == 'available'
@@ -144,11 +167,15 @@ def test_failures_are_visible_and_not_retried_every_watch_iteration(tmp_path):
 def test_watch_adds_live_identity_and_prunes_expired_live_only(tmp_path):
     prepare(tmp_path)
     weather.collect(tmp_path, now=NOW, fetch=lambda url: json.dumps(payload()).encode())
-    path = tmp_path / 'public/live/inpe.json'
-    path.parent.mkdir(parents=True)
+    path = tmp_path / 'public/runtime/inpe.json'
+    path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps({'detections': [dict(DETECTION, id='live-b')]}), encoding='utf8')
     second = weather.collect(tmp_path, now=NOW + timedelta(minutes=2), fetch=lambda url: json.dumps(payload()).encode())
     assert [r['detection_id'] for r in second['records']] == ['live-b', 'point-a']
+    historical = json.loads((tmp_path / 'public/weather/detections.json').read_text(encoding='utf8'))
+    runtime = json.loads((tmp_path / 'public/runtime/detection-weather.json').read_text(encoding='utf8'))
+    assert [r['detection_id'] for r in historical['records']] == ['point-a']
+    assert [r['detection_id'] for r in runtime['records']] == ['live-b']
     path.write_text('{"detections": []}', encoding='utf8')
     third = weather.collect(tmp_path, now=NOW + timedelta(minutes=4), fetch=lambda url: json.dumps(payload()).encode())
     assert [r['detection_id'] for r in third['records']] == ['point-a']
@@ -162,8 +189,11 @@ def test_partial_response_is_retried_after_cooldown_and_raw_versions_survive(tmp
     first_raw = json.dumps(partial).encode()
     first = weather.collect(tmp_path, now=NOW, fetch=lambda url: first_raw)
     assert first['records'][0]['status'] == 'partial'
-    second = weather.collect(tmp_path, now=NOW + timedelta(minutes=2),
-        fetch=lambda url: pytest.fail('Partial data needs the same retry cooldown'))
+    second = weather.collect(
+        tmp_path,
+        now=NOW + timedelta(minutes=2),
+        fetch=lambda url: pytest.fail('Partial data needs the same retry cooldown'),
+    )
     assert second['records'] == first['records']
     third = weather.collect(tmp_path, now=NOW + timedelta(hours=7), fetch=lambda url: json.dumps(payload()).encode())
     assert third['records'][0]['status'] == 'available'
@@ -181,14 +211,23 @@ def test_repeated_partial_bytes_keep_first_metadata_and_latest_attempt_cooldown(
     first = weather.collect(tmp_path, now=NOW, fetch=lambda url: raw)
     second = weather.collect(tmp_path, now=NOW + timedelta(hours=7), fetch=lambda url: raw)
     assert second['records'][0]['retrieved_at'] == first['records'][0]['retrieved_at']
-    third = weather.collect(tmp_path, now=NOW + timedelta(hours=7, minutes=2),
-        fetch=lambda url: pytest.fail('The latest attempt must control cooldown'))
+    third = weather.collect(
+        tmp_path,
+        now=NOW + timedelta(hours=7, minutes=2),
+        fetch=lambda url: pytest.fail('The latest attempt must control cooldown'),
+    )
     assert third['records'] == second['records']
 
 
 def test_first_retrieval_clock_is_after_response_completes(tmp_path):
-    result, metadata = weather.acquire(tmp_path, weather.source_url(DETECTION, NOW), DETECTION,
-        NOW, lambda url: json.dumps(payload()).encode(), clock=lambda: NOW + timedelta(seconds=8))
+    result, metadata = weather.acquire(
+        tmp_path,
+        weather.source_url(DETECTION, NOW),
+        DETECTION,
+        NOW,
+        lambda url: json.dumps(payload()).encode(),
+        clock=lambda: NOW + timedelta(seconds=8),
+    )
     assert metadata['retrieved_at'] == '2026-12-02T02:00:08Z'
     assert result['status'] == 'available'
 
@@ -206,15 +245,63 @@ def test_invalid_received_payload_keeps_hash_and_attempt_evidence(tmp_path):
 def test_invalid_payload_carries_complete_retrieval_time_and_hash(tmp_path):
     raw = b'{"unexpected":"invalid"}'
     with pytest.raises(ValueError) as error:
-        weather.acquire(tmp_path, weather.source_url(DETECTION, NOW), DETECTION, NOW,
-            lambda url: raw, clock=lambda: NOW + timedelta(seconds=10))
+        weather.acquire(
+            tmp_path,
+            weather.source_url(DETECTION, NOW),
+            DETECTION,
+            NOW,
+            lambda url: raw,
+            clock=lambda: NOW + timedelta(seconds=10),
+        )
     assert error.value.weather_sha256 == hashlib.sha256(raw).hexdigest()
     assert error.value.weather_retrieved_at == '2026-12-02T02:00:10Z'
 
 
-@pytest.mark.parametrize('url', ['http://api.open-meteo.com/v1/forecast',
-    'https://evil.example/v1/forecast', 'https://user@api.open-meteo.com/v1/forecast',
-    'https://api.open-meteo.com:444/v1/forecast', 'https://api.open-meteo.com/other'])
+@pytest.mark.parametrize(
+    'url',
+    [
+        'http://api.open-meteo.com/v1/forecast',
+        'https://evil.example/v1/forecast',
+        'https://user@api.open-meteo.com/v1/forecast',
+        'https://api.open-meteo.com:444/v1/forecast',
+        'https://api.open-meteo.com/other',
+    ],
+)
 def test_transport_refuses_unapproved_urls_before_network(url):
     with pytest.raises(ValueError):
         weather.get_url(url)
+
+
+def test_versioned_historical_snapshot_is_not_rewritten_when_records_are_unchanged(tmp_path):
+    prepare(tmp_path)
+    weather.collect(tmp_path, now=NOW, fetch=lambda url: json.dumps(payload()).encode())
+    historical = tmp_path / 'public/weather/detections.json'
+    before = historical.read_bytes()
+    weather.collect(
+        tmp_path, now=NOW + timedelta(minutes=2), fetch=lambda url: pytest.fail('available records are cached')
+    )
+    assert historical.read_bytes() == before
+    runtime = json.loads((tmp_path / 'public/runtime/detection-weather.json').read_text(encoding='utf8'))
+    assert runtime['records'] == []
+    assert runtime['generated_at'] == '2026-12-02T02:02:00Z'
+
+
+def test_live_records_left_in_an_old_combined_snapshot_move_to_runtime(tmp_path):
+    prepare(tmp_path)
+    first = weather.collect(tmp_path, now=NOW, fetch=lambda url: json.dumps(payload()).encode())
+    old_live = dict(first['records'][0], detection_id='live-b')
+    historical = tmp_path / 'public/weather/detections.json'
+    combined = json.loads(historical.read_text(encoding='utf8'))
+    combined['records'].append(old_live)
+    historical.write_text(json.dumps(combined), encoding='utf8')
+    live = tmp_path / 'public/runtime/inpe.json'
+    live.parent.mkdir(parents=True, exist_ok=True)
+    live.write_text(json.dumps({'detections': [dict(DETECTION, id='live-b')]}), encoding='utf8')
+    weather.collect(
+        tmp_path,
+        now=NOW + timedelta(minutes=2),
+        fetch=lambda url: pytest.fail('the migrated live record is reused, not refetched'),
+    )
+    assert [r['detection_id'] for r in json.loads(historical.read_text(encoding='utf8'))['records']] == ['point-a']
+    runtime = json.loads((tmp_path / 'public/runtime/detection-weather.json').read_text(encoding='utf8'))
+    assert [r['detection_id'] for r in runtime['records']] == ['live-b']

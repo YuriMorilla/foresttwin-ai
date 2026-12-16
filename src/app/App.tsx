@@ -1,13 +1,14 @@
 import { lazy, Suspense, useEffect, useState, type MouseEvent } from 'react';
 import { CssBaseline, ThemeProvider } from '@mui/material';
 import { StudyWorkspace } from '../features/study/StudyWorkspace';
-import { LiveMonitor } from '../features/live/LiveMonitor';
 import { RecentWeather } from '../features/study/WeatherResults';
 import { theme } from './theme';
 import { WorkspaceHeader } from './WorkspaceHeader';
 import './app.css';
 import './polish.css';
 
+const LiveMonitor = lazy(() => import('../features/live/LiveMonitor')
+  .then(({ LiveMonitor }) => ({ default: LiveMonitor })));
 const TwinWorkspace = lazy(() => import('../features/twin/TwinWorkspace')
   .then(({ TwinWorkspace }) => ({ default: TwinWorkspace })));
 
@@ -82,9 +83,11 @@ export default function App() {
       ) : (
         <main className="regional-monitor">
           <WorkspaceHeader title={mode === 'forecast' ? 'Previsão · modo técnico' : 'Monitor · modo técnico'} selector={selector} />
-          <LiveMonitor key={mode} initialTab={mode === 'forecast' ? 'forecast' : 'detections'} onOpenHistoricalExample={(id) => navigate('study', id)}>
-            <RecentWeather />
-          </LiveMonitor>
+          <Suspense fallback={<p role="status">Carregando monitor…</p>}>
+            <LiveMonitor key={mode} initialTab={mode === 'forecast' ? 'forecast' : 'detections'} onOpenHistoricalExample={(id) => navigate('study', id)}>
+              <RecentWeather />
+            </LiveMonitor>
+          </Suspense>
         </main>
       )}
     </ThemeProvider>

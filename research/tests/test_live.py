@@ -11,8 +11,9 @@ from foresttwin_study.live import backfill_slots, ingest, initialize, parse, rec
 
 @pytest.fixture
 def region():
-    return gpd.GeoDataFrame({'CD_MUN': ['5000203'], 'NM_MUN': ['Água Clara']},
-                            geometry=[box(-53, -22, -51, -19)], crs=4326)
+    return gpd.GeoDataFrame(
+        {'CD_MUN': ['5000203'], 'NM_MUN': ['Água Clara']}, geometry=[box(-53, -22, -51, -19)], crs=4326
+    )
 
 
 def test_duplicates_first_retrieval_and_recovery(region):
@@ -75,16 +76,15 @@ def test_recent_snapshot_deduplicates_and_reports_partial_coverage(region):
     assert doc['coverage']['end'] == doc['batches'][0]['slot']
     assert len(doc['detections']) == 1
     detection = doc['detections'][0]
-    assert detection['id'] == hashlib.sha256(
-        b'AQUA_M-T|2026-12-01T12:00:00+00:00|-20.0|-52.0'
-    ).hexdigest()
+    assert detection['id'] == hashlib.sha256(b'AQUA_M-T|2026-12-01T12:00:00+00:00|-20.0|-52.0').hexdigest()
     assert detection['satellite'] == 'AQUA_M-T'
     assert detection['observed_at'] == '2026-12-01T12:00:00Z'
     assert detection['available_at'] == first
     assert detection['first_obtained_at'] == first
     assert len(detection['source_refs']) == 2
     assert {source['slot'] for source in detection['source_refs']} == {
-        doc['batches'][0]['slot'], doc['batches'][1]['slot']
+        doc['batches'][0]['slot'],
+        doc['batches'][1]['slot'],
     }
     assert doc['generated_at'] == '2026-12-04T12:00:00Z'
     assert doc['last_attempt_at'] == second
@@ -105,5 +105,5 @@ def test_backfill_slots_are_explicit_bounded_and_skip_known_versions(region):
     assert pending[0] == seven_days[0]
     assert pending[-1] == seven_days[-2]
     assert seven_days[-1] not in pending
-    with pytest.raises(ValueError, match="limited to 7 or 30"):
+    with pytest.raises(ValueError, match='limited to 7 or 30'):
         backfill_slots(db, now, 31)

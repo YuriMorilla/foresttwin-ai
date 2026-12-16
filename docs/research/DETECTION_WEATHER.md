@@ -20,7 +20,7 @@ Em `research/data/detection-weather/`, `raw/<sha256>.json` conserva bytes origin
 
 Respostas completas são reutilizadas. Respostas parciais ou indisponíveis são tentadas novamente após seis horas, com novas versões preservadas e sem renovar a primeira obtenção dos mesmos bytes. O relógio da tentativa mais recente determina o intervalo de repetição. Transporte permite somente os dois hosts HTTPS, sem redirecionamentos, até 5 MB, timeout de 25 s e até duas repetições adicionais para HTTP 429. Há no máximo duas consultas paralelas.
 
-O modo contínuo lê novamente o histórico e `public/live/inpe.json` a cada 120 s. A publicação contém os 85 pontos históricos e os IDs do snapshot INPE corrente; detecções recentes que saem da janela deixam o JSON público para evitar crescimento ilimitado. Brutos, hashes, metadata e tentativas permanecem no disco. O worker depende do processo e computador ligados. Falha meteorológica não altera nem confirma uma detecção orbital.
+O modo contínuo lê novamente o histórico e `public/runtime/inpe.json` a cada 120 s. Os 85 pontos históricos ficam versionados em `public/weather/detections.json` e só são regravados quando mudam; os IDs do snapshot INPE corrente vão para `public/runtime/detection-weather.json`, fora do Git; detecções recentes que saem da janela deixam o JSON público para evitar crescimento ilimitado. Brutos, hashes, metadata e tentativas permanecem no disco. O worker depende do processo e computador ligados. Falha meteorológica não altera nem confirma uma detecção orbital.
 
 ```powershell
 uv run --project research --locked python -m foresttwin_study.point_weather --repo-root .

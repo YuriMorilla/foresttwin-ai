@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import actual from '../../../public/live/weather.json';
+import actual from '../../fixtures/runtime/weather.json';
 import {
   modelIsCurrent,
   weatherSchema,

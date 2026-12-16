@@ -1,18 +1,29 @@
-from concurrent.futures import ThreadPoolExecutor
-from datetime import UTC, datetime
 import hashlib
 import io
 import json
 import threading
+from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime
+
 import pytest
+
 from foresttwin_study import weather_recent
 from foresttwin_study.weather_recent import normalize
 
 
 def test_missing_measurement_is_not_dry_weather_and_future_is_excluded():
-    rows = [{'CD_ESTACAO': 'A704', 'DT_MEDICAO': '2026-11-29', 'HR_MEDICAO': '1200',
-             'CHUVA': '-9999', 'TEM_INS': '33.1', 'UMD_INS': '22', 'VEN_VEL': None},
-            {'CD_ESTACAO': 'A704', 'DT_MEDICAO': '2026-11-30', 'HR_MEDICAO': '1200'}]
+    rows = [
+        {
+            'CD_ESTACAO': 'A704',
+            'DT_MEDICAO': '2026-11-29',
+            'HR_MEDICAO': '1200',
+            'CHUVA': '-9999',
+            'TEM_INS': '33.1',
+            'UMD_INS': '22',
+            'VEN_VEL': None,
+        },
+        {'CD_ESTACAO': 'A704', 'DT_MEDICAO': '2026-11-30', 'HR_MEDICAO': '1200'},
+    ]
     result = normalize(rows, 'A704', datetime(2026, 11, 29, 13, tzinfo=UTC))
     assert len(result) == 1
     assert result[0]['rain_mm'] is None
@@ -28,24 +39,48 @@ NOW = datetime(2026, 12, 1, 12, tzinfo=UTC)
 
 
 def model_response():
-    return {'latitude': -20.75, 'longitude': -51.68, 'utc_offset_seconds': 0,
-            'current_units': {'time': 'iso8601', 'interval': 'seconds', 'temperature_2m': '°C',
-                              'relative_humidity_2m': '%', 'precipitation': 'mm',
-                              'wind_speed_10m': 'km/h', 'wind_direction_10m': '°'},
-            'current': {'time': '2026-12-01T12:00', 'interval': 900,
-                        'temperature_2m': 31.2, 'relative_humidity_2m': 52,
-                        'precipitation': 0, 'wind_speed_10m': 14.2, 'wind_direction_10m': 220}}
+    return {
+        'latitude': -20.75,
+        'longitude': -51.68,
+        'utc_offset_seconds': 0,
+        'current_units': {
+            'time': 'iso8601',
+            'interval': 'seconds',
+            'temperature_2m': '°C',
+            'relative_humidity_2m': '%',
+            'precipitation': 'mm',
+            'wind_speed_10m': 'km/h',
+            'wind_direction_10m': '°',
+        },
+        'current': {
+            'time': '2026-12-01T12:00',
+            'interval': 900,
+            'temperature_2m': 31.2,
+            'relative_humidity_2m': 52,
+            'precipitation': 0,
+            'wind_speed_10m': 14.2,
+            'wind_direction_10m': 220,
+        },
+    }
 
 
 def test_model_current_keeps_units_and_validity_separate_from_retrieval():
     result = weather_recent.normalize_model(model_response(), NOW)
-    assert result == {'valid_at': NOW.isoformat(), 'temperature_c': 31.2, 'humidity_pct': 52,
-                      'precipitation_mm': 0, 'precipitation_interval_s': 900,
-                      'wind_kmh': 14.2, 'wind_direction_deg': 220}
+    assert result == {
+        'valid_at': NOW.isoformat(),
+        'temperature_c': 31.2,
+        'humidity_pct': 52,
+        'precipitation_mm': 0,
+        'precipitation_interval_s': 900,
+        'wind_kmh': 14.2,
+        'wind_direction_deg': 220,
+    }
 
 
-@pytest.mark.parametrize('change', ['missing_current', 'empty', 'null', 'unit', 'stale', 'future',
-                                   'missing_field', 'boolean', 'nan', 'bad_interval'])
+@pytest.mark.parametrize(
+    'change',
+    ['missing_current', 'empty', 'null', 'unit', 'stale', 'future', 'missing_field', 'boolean', 'nan', 'bad_interval'],
+)
 def test_model_current_rejects_unusable_or_mislabelled_values(change):
     payload = model_response()
     if change == 'missing_current':
@@ -108,10 +143,14 @@ def test_identical_concurrent_responses_publish_one_complete_blob_and_two_attemp
                 raise AssertionError('The second attempt did not return while the first writer was paused')
         return handle
 
-    first = {'source_url': 'https://api.open-meteo.com/v1/forecast?latitude=-20',
-             'retrieved_at': '2026-12-01T12:00:01+00:00'}
-    second = {'source_url': 'https://api.open-meteo.com/v1/forecast?latitude=-21',
-              'retrieved_at': '2026-12-01T12:00:02+00:00'}
+    first = {
+        'source_url': 'https://api.open-meteo.com/v1/forecast?latitude=-20',
+        'retrieved_at': '2026-12-01T12:00:01+00:00',
+    }
+    second = {
+        'source_url': 'https://api.open-meteo.com/v1/forecast?latitude=-21',
+        'retrieved_at': '2026-12-01T12:00:02+00:00',
+    }
 
     def first_attempt():
         nonlocal first_thread
@@ -136,7 +175,8 @@ def test_identical_concurrent_responses_publish_one_complete_blob_and_two_attemp
     assert {file.name for file in tmp_path.iterdir()} == {target.name, journal.name}
     assert target.read_bytes() == payload
     assert [json.loads(line) for line in journal.read_text(encoding='utf8').splitlines()] == [
-        {**second, 'sha256': digest}, {**first, 'sha256': digest},
+        {**second, 'sha256': digest},
+        {**first, 'sha256': digest},
     ]
 
 
@@ -146,8 +186,11 @@ def test_existing_divergent_blob_is_preserved_and_the_failure_is_recorded(tmp_pa
     target = tmp_path / f'{digest}.json'
     corrupt_bytes = b'partial content from an earlier failed process'
     target.write_bytes(corrupt_bytes)
-    attempt = {'source_url': 'https://api.open-meteo.com/v1/forecast',
-               'retrieved_at': '2026-12-01T12:00:01+00:00', 'status': 'available'}
+    attempt = {
+        'source_url': 'https://api.open-meteo.com/v1/forecast',
+        'retrieved_at': '2026-12-01T12:00:01+00:00',
+        'status': 'available',
+    }
 
     with pytest.raises(ValueError, match='Hash bruto meteorológico divergente'):
         weather_recent.persist_attempt(tmp_path, payload, attempt.copy())
@@ -168,8 +211,10 @@ def test_failed_refresh_preserves_last_known_without_resetting_retrieval_clock(t
     monkeypatch.setattr(weather_recent, 'get', lambda path: b'')
     monkeypatch.setattr(weather_recent, 'get_url', lambda url: raw)
     initial = weather_recent.collect(tmp_path, now=NOW)
+
     def failed(url):
         raise OSError('source unavailable')
+
     monkeypatch.setattr(weather_recent, 'get_url', failed)
     later = datetime(2026, 12, 1, 16, tzinfo=UTC)
     snapshot = weather_recent.collect(tmp_path, now=later)
@@ -189,10 +234,12 @@ def test_failed_refresh_does_not_trust_an_unverifiable_previous_value(tmp_path, 
     monkeypatch.setattr(weather_recent, 'get_url', lambda url: raw)
     initial = weather_recent.collect(tmp_path, now=NOW)
     initial['model_locations'][-1]['temperature_c'] = 99
-    output = tmp_path / 'public/live/weather.json'
+    output = tmp_path / 'public/runtime/weather.json'
     output.write_text(json.dumps(initial), encoding='utf8')
+
     def failed(url):
         raise OSError('source unavailable')
+
     monkeypatch.setattr(weather_recent, 'get_url', failed)
     entry = weather_recent.collect(tmp_path, now=NOW)['model_locations'][-1]
     assert entry['status'] == 'unavailable'
@@ -201,7 +248,7 @@ def test_failed_refresh_does_not_trust_an_unverifiable_previous_value(tmp_path, 
 
 @pytest.mark.parametrize('prior', [[], {'model_locations': None}])
 def test_invalid_previous_snapshot_cannot_prevent_explicit_failure(tmp_path, monkeypatch, prior):
-    output = tmp_path / 'public/live/weather.json'
+    output = tmp_path / 'public/runtime/weather.json'
     output.parent.mkdir(parents=True)
     output.write_text(json.dumps(prior), encoding='utf8')
     monkeypatch.setattr(weather_recent, 'get', lambda path: b'[]')
@@ -218,16 +265,30 @@ def test_malformed_station_response_does_not_hide_model_alternative(tmp_path, mo
     assert all(entry['status'] == 'available' for entry in snapshot['model_locations'])
 
 
-@pytest.mark.parametrize('url', ['http://api.open-meteo.com/v1/forecast',
-                               'https://evil.invalid/v1/forecast',
-                               'https://api.open-meteo.com@evil.invalid/v1/forecast',
-                               'https://api.open-meteo.com:444/v1/forecast'])
+@pytest.mark.parametrize(
+    'url',
+    [
+        'http://api.open-meteo.com/v1/forecast',
+        'https://evil.invalid/v1/forecast',
+        'https://api.open-meteo.com@evil.invalid/v1/forecast',
+        'https://api.open-meteo.com:444/v1/forecast',
+    ],
+)
 def test_network_rejects_untrusted_urls_before_fetch(url):
     with pytest.raises(ValueError):
         weather_recent.get_url(url)
+
+
 def test_timestamp_without_any_measurement_is_not_station_availability():
     from datetime import UTC, datetime
-    from foresttwin_study.weather_recent import normalize
-    assert normalize([{'CD_ESTACAO': 'A704', 'DT_MEDICAO': '2026-12-01',
-                       'HR_MEDICAO': '1200'}], 'A704', datetime(2026, 12, 1, 13, tzinfo=UTC)) == []
 
+    from foresttwin_study.weather_recent import normalize
+
+    assert (
+        normalize(
+            [{'CD_ESTACAO': 'A704', 'DT_MEDICAO': '2026-12-01', 'HR_MEDICAO': '1200'}],
+            'A704',
+            datetime(2026, 12, 1, 13, tzinfo=UTC),
+        )
+        == []
+    )

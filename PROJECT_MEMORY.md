@@ -195,6 +195,8 @@ A URL base será fornecida por VITE_FIREOPS_API_URL.
 
 A resposta da API é validada por Zod antes de entrar na aplicação.
 
+Atualização 2026-12-14 (ADR0008): o código dessa abstração (FireOpsGateway, adaptadores demo/HTTP e contrato `OperationalMap`) saiu do branch ativo e está preservado sem alterações no branch `legacy/fireops`. A rota `GET /v1/operational-map` continua planejada; ao implementá-la, o desenho anterior pode ser recuperado como ponto de partida.
+
 O frontend não deve enviar tenant_id como uma informação confiável. O backend deve derivar o tenant a partir da identidade autenticada.
 
 ## 10. Validações temporais e geoespaciais
@@ -646,9 +648,9 @@ O objetivo da próxima IA deve ser evoluir o ForestTwin por pequenas fatias vert
 
 ADR 0003 acrescenta Monitor regional INPE, consulta recente INMET, camada pública MapBiomas e experimento meteorológico exploratório. O bundle original Estudo MS é preservado. Consulte código/artefatos e relatórios atuais antes de citar números novos.
 
-`foresttwin_study.live` coleta lotes oficiais de dez minutos para os cinco municípios, preserva bytes e tentativas em SQLite local, publica `public/live/inpe.json` atomicamente e recupera lacunas nas últimas 24h. A UI mostra idade/cobertura/erros e oferece diário de revisão local exportável com identidade autodeclarada. A execução contínua depende do processo worker e computador ligados. Isso não fornece autenticação, entrega externa de alertas, operação multi-tenant ou validação de campo.
+`foresttwin_study.live` coleta lotes oficiais de dez minutos para os cinco municípios, preserva bytes e tentativas em SQLite local, publica `public/runtime/inpe.json` atomicamente (fora do Git desde ADR0008 §3) e recupera lacunas nas últimas 24h. A UI mostra idade/cobertura/erros e oferece diário de revisão local exportável com identidade autodeclarada. A execução contínua depende do processo worker e computador ligados. Isso não fornece autenticação, entrega externa de alertas, operação multi-tenant ou validação de campo.
 
-`weather_recent` consulta estações INMET reais e publica `public/live/weather.json`. Respostas vazias são indisponibilidade, nunca chuva zero. Na implementação, a API recente retornou HTTP204 para as três estações consultadas. Não apresentar essa consulta como leitura meteorológica disponível.
+`weather_recent` consulta estações INMET reais e publica `public/runtime/weather.json`. Respostas vazias são indisponibilidade, nunca chuva zero. Na implementação, a API recente retornou HTTP204 para as três estações consultadas. Não apresentar essa consulta como leitura meteorológica disponível.
 
 `silviculture` obtém tiles oficiais da plataforma MapBiomas classe9/2025. A máscara local é uma amostragem visual de aproximadamente72m; distâncias projetadas se referem a essa máscara e centros de pixels. Limites originais de talhão, espécie, proprietário e dano continuam desconhecidos.
 
@@ -684,7 +686,7 @@ Apresentação amplia a leitura e permite sair com Esc. Impressão inclui os tr�
 
 ## 29. Interface focada e contexto meteorológico por detecção
 
-Pedido posterior do usuário em2026-12-01 substitui a interface da seção28: retirar a aba FireOps e os controles de apresentação/método/resultados, pois fará slides externos. ADR0006 formaliza duas áreas ativas: Monitor regional e Histórico de detecções. Links operations caem no monitor; VITE_FIREOPS_API_URL não seleciona interface antiga. Código legado de contratos e artefatos científicos/brutos permanecem; não reativar essa aba sem instrução do usuário.
+Pedido posterior do usuário em2026-12-01 substitui a interface da seção28: retirar a aba FireOps e os controles de apresentação/método/resultados, pois fará slides externos. ADR0006 formaliza duas áreas ativas: Monitor regional e Histórico de detecções. Links operations caem no monitor; VITE_FIREOPS_API_URL não seleciona interface antiga. Artefatos científicos/brutos permanecem. Por instrução do usuário em2026-12-14 (ADR0008), o código legado de contratos FireOps saiu do branch ativo e ficou preservado no branch `legacy/fireops`; não reativar essa aba sem instrução do usuário.
 
 Selecionar uma detecção mostra contexto GFS nas coordenadas solicitadas e na hora UTC truncada para baixo da passagem. Não usa a meteorologia atual para explicar2025 nem substitui o ponto pela sede municipal. Temperatura, umidade, vento/direção, precipitação e série de25registros horários até a hora da passagem são estimativas de grade. Chuva24h exige as24leituras horárias anteriores completas; faltas são null. Fonte, primeira obtenção, coordenadas retornadas e SHA-256 ficam acessíveis, com CSV. Não inferir causa, incêndio confirmado, perigo validado ou melhoria preditiva a partir desse contexto.
 

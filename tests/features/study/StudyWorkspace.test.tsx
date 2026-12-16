@@ -10,9 +10,6 @@ import { StudyWorkspace } from '../../../src/features/study/StudyWorkspace';
 vi.mock('../../../src/features/study/StudyMap', () => ({
   StudyMap: () => null,
 }));
-vi.mock('../../../src/features/map/OperationalMapCanvas', () => ({
-  OperationalMapCanvas: () => null,
-}));
 beforeEach(() => {
   window.history.replaceState(null, '', '/?view=operations');
 });

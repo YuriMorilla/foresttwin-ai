@@ -1,11 +1,11 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './test';
 import { readFile } from 'node:fs/promises';
 
 for (const width of [320, 390, 1440]) {
   test(`apresentação abre no Histórico e mantém recorte, CSV e navegação a ${width}px`, async ({ page }) => {
     test.setTimeout(60_000);
     let requestedMask = false;
-    await page.route('**/silviculture/mask.geojson', (route) => {
+    await page.route('**/silviculture/mask.topojson', (route) => {
       requestedMask = true;
       return route.fulfill({ status: 503 });
     });

@@ -1,12 +1,10 @@
-import { expect, test } from '@playwright/test';
+import snapshot from '../tests/fixtures/runtime/forecast-live.json' with { type: 'json' };
+import { expect, test } from './test';
 
 test('continuous72h view preserves real issuance, horizon and reliability states', async ({
   page,
 }, info) => {
   test.setTimeout(60000);
-  const response = await page.request.get('/forecast/live.json');
-  expect(response.ok()).toBe(true);
-  const snapshot = await response.json();
   await page.clock.setFixedTime(new Date(Date.parse(snapshot.generated_at) + 1000));
   await page.goto('/?view=forecast');
   await expect(

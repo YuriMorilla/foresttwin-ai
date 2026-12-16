@@ -1,0 +1,1 @@
+{"schema_version": "foresttwin.detection-weather.v1", "data_origin": "external", "kind": "model_estimate", "model": "gfs_global", "generated_at": "2026-12-02T02:28:14.583137Z", "records": []}

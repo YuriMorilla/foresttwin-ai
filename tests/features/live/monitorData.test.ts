@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CaseMap } from '../../../src/features/live/localCases';
-import actual from '../../../public/live/inpe.json';
+import actual from '../../fixtures/runtime/inpe.json';
 import { liveSchema } from '../../../src/features/live/liveSchema';
 import {
   detectionsCsv,

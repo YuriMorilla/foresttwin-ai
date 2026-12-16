@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import raw from '../../../public/live/inpe.json';
-import published from '../../../public/live/inpe-30d.json';
+import raw from '../../fixtures/runtime/inpe.json';
+import published from '../../fixtures/runtime/inpe-30d.json';
 import { liveSchema } from '../../../src/features/live/liveSchema';
 import {
   parseRecentSnapshot,

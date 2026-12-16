@@ -1,6 +1,6 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './test';
 import { readFile } from 'node:fs/promises';
-import actual from '../public/live/inpe.json' with { type: 'json' };
+import actual from '../tests/fixtures/runtime/inpe.json' with { type: 'json' };
 
 test('filters, exports and reviews a detection, with navigation and mobile access', async ({
   page,
@@ -22,7 +22,7 @@ test('filters, exports and reviews a detection, with navigation and mobile acces
     kind: 'orbital_unconfirmed',
   };
   let phase: 'recent' | 'expired' | 'offline' = 'recent';
-  await page.route('**/live/inpe.json', (route) =>
+  await page.route('**/runtime/inpe.json', (route) =>
     phase === 'offline' ? route.fulfill({ status: 503 }) : route.fulfill({
       json: {
         ...actual,
@@ -33,7 +33,7 @@ test('filters, exports and reviews a detection, with navigation and mobile acces
       },
     }),
   );
-  await page.route('**/live/inpe-30d.json', (route) => route.fulfill({ status: 404 }));
+  await page.route('**/runtime/inpe-30d.json', (route) => route.fulfill({ status: 404 }));
   await page.goto('/?view=live');
   await expect(page.getByRole('heading', { name: 'Monitor regional', exact: true })).toBeVisible();
   await expect(

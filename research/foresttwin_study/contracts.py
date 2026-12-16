@@ -23,6 +23,7 @@ class RawAsset:
 @dataclass(frozen=True)
 class Detection:
     """Unconfirmed orbital observation. observed_at is NOT availability."""
+
     id: str
     observed_at: datetime
     latitude: float
@@ -43,8 +44,10 @@ class ParseAudit:
     columns: tuple[str, ...]
     member: str
 
+
 class ParseError(ValueError):
     """Fatal row error, with counts up to the rejected row (never partial output)."""
+
     def __init__(self, message: str, audit: ParseAudit):
         super().__init__(message)
         self.audit = audit

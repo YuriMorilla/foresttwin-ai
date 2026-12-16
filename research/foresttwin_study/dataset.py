@@ -5,6 +5,7 @@ An archive may contain no observations for a municipality; that is not missing
 coverage. Annual windows never borrow labels from the following year's file.
 The target is an unconfirmed orbital detection in (as_of, as_of + 72h].
 """
+
 from collections.abc import Sequence
 from email.utils import parsedate_to_datetime
 
@@ -14,10 +15,8 @@ import pandas as pd
 
 from .geography import _validate_municipalities, _version
 
-FEATURE_COLUMNS = ('month', 'day_of_year', 'day_of_week', 'area_m2',
-                   'centroid_longitude', 'centroid_latitude')
-PANEL_COLUMNS = ('municipality_code', 'as_of', 'label_fire_detection_72h',
-                 *FEATURE_COLUMNS, 'split')
+FEATURE_COLUMNS = ('month', 'day_of_year', 'day_of_week', 'area_m2', 'centroid_longitude', 'centroid_latitude')
+PANEL_COLUMNS = ('municipality_code', 'as_of', 'label_fire_detection_72h', *FEATURE_COLUMNS, 'split')
 HORIZON = pd.Timedelta(hours=72)
 SUPPORTED_YEARS = frozenset({2021, 2022, 2023, 2024, 2025})
 
@@ -37,8 +36,9 @@ def _split(year: int, is_region: bool) -> str | None:
     return {2021: 'train', 2022: 'train', 2023: 'validation'}.get(year)
 
 
-def build_panel(assignments_2019: pd.DataFrame, municipalities_2019: gpd.GeoDataFrame,
-                years: Sequence[int], region_ids: set[str]) -> pd.DataFrame:
+def build_panel(
+    assignments_2019: pd.DataFrame, municipalities_2019: gpd.GeoDataFrame, years: Sequence[int], region_ids: set[str]
+) -> pd.DataFrame:
     """Build daily UTC samples, omitting held-out fitting rows and uncovered ends.
 
     Call only after successfully parsing every complete archive in ``years``.
@@ -55,8 +55,7 @@ def build_panel(assignments_2019: pd.DataFrame, municipalities_2019: gpd.GeoData
     years = list(years)
     if len(set(years)) != len(years) or not set(years).issubset(SUPPORTED_YEARS):
         raise ValueError('Expected distinct archive years from 2021 through 2025')
-    headers = {key.lower(): value for key, value in
-               municipalities_2019.attrs.get('http_metadata', {}).items()}
+    headers = {key.lower(): value for key, value in municipalities_2019.attrs.get('http_metadata', {}).items()}
     try:
         published_at = pd.Timestamp(parsedate_to_datetime(headers['last-modified']))
     except (KeyError, TypeError, ValueError) as error:
@@ -85,46 +84,68 @@ def build_panel(assignments_2019: pd.DataFrame, municipalities_2019: gpd.GeoData
 
     projected = municipalities_2019.to_crs(6933)
     centroids = projected.geometry.centroid.to_crs(4326)
-    static = pd.DataFrame({'municipality_code': municipalities_2019.CD_MUN.to_numpy(),
-                           'area_m2': projected.area.to_numpy(),
-                           'centroid_longitude': centroids.x.to_numpy(),
-                           'centroid_latitude': centroids.y.to_numpy()})
+    static = pd.DataFrame(
+        {
+            'municipality_code': municipalities_2019.CD_MUN.to_numpy(),
+            'area_m2': projected.area.to_numpy(),
+            'centroid_longitude': centroids.x.to_numpy(),
+            'centroid_latitude': centroids.y.to_numpy(),
+        }
+    )
     blocks = []
     exclusions = []
     for year in sorted(years):
         boundary = pd.Timestamp(f'{year + 1}-01-01', tz='UTC')
         # Strictly before the next annual file: t+72h == Jan 1 is uncovered.
-        days = pd.date_range(pd.Timestamp(f'{year}-01-01', tz='UTC'), boundary - HORIZON,
-                             freq='D', inclusive='left')
+        days = pd.date_range(pd.Timestamp(f'{year}-01-01', tz='UTC'), boundary - HORIZON, freq='D', inclusive='left')
         yearly = observations.loc[observations.source_year == year]
         for row in static.itertuples(index=False):
             split = _split(year, row.municipality_code in region_ids)
-            exclusions.append({'municipality_code': row.municipality_code, 'year': year,
-                               'uncovered_end_days': 3,
-                               'held_out_days': len(days) if split is None else 0})
+            exclusions.append(
+                {
+                    'municipality_code': row.municipality_code,
+                    'year': year,
+                    'uncovered_end_days': 3,
+                    'held_out_days': len(days) if split is None else 0,
+                }
+            )
             if split is None:
                 continue
-            times = pd.DatetimeIndex(yearly.loc[yearly.municipality_code == row.municipality_code,
-                                               'observed_at']).sort_values()
-            labels = (times.searchsorted(days + HORIZON, side='right') >
-                      times.searchsorted(days, side='right')).astype('int8')
-            blocks.append(pd.DataFrame({
-                'municipality_code': row.municipality_code, 'as_of': days,
-                'label_fire_detection_72h': labels, 'month': days.month,
-                'day_of_year': days.dayofyear, 'day_of_week': days.dayofweek,
-                'area_m2': row.area_m2, 'centroid_longitude': row.centroid_longitude,
-                'centroid_latitude': row.centroid_latitude, 'split': split,
-            }))
+            times = pd.DatetimeIndex(
+                yearly.loc[yearly.municipality_code == row.municipality_code, 'observed_at']
+            ).sort_values()
+            labels = (times.searchsorted(days + HORIZON, side='right') > times.searchsorted(days, side='right')).astype(
+                'int8'
+            )
+            blocks.append(
+                pd.DataFrame(
+                    {
+                        'municipality_code': row.municipality_code,
+                        'as_of': days,
+                        'label_fire_detection_72h': labels,
+                        'month': days.month,
+                        'day_of_year': days.dayofyear,
+                        'day_of_week': days.dayofweek,
+                        'area_m2': row.area_m2,
+                        'centroid_longitude': row.centroid_longitude,
+                        'centroid_latitude': row.centroid_latitude,
+                        'split': split,
+                    }
+                )
+            )
     if blocks:
         panel = pd.concat(blocks, ignore_index=True).sort_values(['as_of', 'municipality_code']).reset_index(drop=True)
     else:
         panel = pd.DataFrame(columns=PANEL_COLUMNS)
         panel['as_of'] = pd.to_datetime(panel.as_of, utc=True)
     panel.attrs = {
-        'dataset_version': 'municipality-day-72h-v1', 'horizon_hours': 72,
-        'target_interval': '(as_of, as_of+72h]', 'archive_coverage_years': sorted(years),
+        'dataset_version': 'municipality-day-72h-v1',
+        'horizon_hours': 72,
+        'target_interval': '(as_of, as_of+72h]',
+        'archive_coverage_years': sorted(years),
         'feature_columns': list(FEATURE_COLUMNS),
-        'geometry_version': '2019', 'area_crs': 'EPSG:6933',
+        'geometry_version': '2019',
+        'area_crs': 'EPSG:6933',
         'centroid_method': 'EPSG:6933 centroid transformed to EPSG:4326',
         'geometry_published_at': published_at.isoformat(),
         'geometry_source': dict(municipalities_2019.attrs),
@@ -133,7 +154,8 @@ def build_panel(assignments_2019: pd.DataFrame, municipalities_2019: gpd.GeoData
         'exclusions_by_municipality_year': exclusions,
         'unmatched_assignments_by_year': {
             str(year): int(((observations.source_year == year) & observations.municipality_code.isna()).sum())
-            for year in sorted(years)},
+            for year in sorted(years)
+        },
         'label_source_hashes': sorted(observations.asset_sha256.unique()),
     }
     validate_partitions(panel, region_ids)
@@ -161,6 +183,9 @@ def validate_partitions(panel: pd.DataFrame, region_ids: set[str]) -> None:
         raise ValueError('Label window exceeds annual archive coverage')
     if not np.isfinite(panel[list(FEATURE_COLUMNS)].to_numpy(dtype=float)).all() or not panel.area_m2.gt(0).all():
         raise ValueError('Static/calendar features must be finite with positive projected area')
-    if (not panel.month.eq(times.dt.month).all() or not panel.day_of_year.eq(times.dt.dayofyear).all()
-            or not panel.day_of_week.eq(times.dt.dayofweek).all()):
+    if (
+        not panel.month.eq(times.dt.month).all()
+        or not panel.day_of_year.eq(times.dt.dayofyear).all()
+        or not panel.day_of_week.eq(times.dt.dayofweek).all()
+    ):
         raise ValueError('Calendar features must match as_of')

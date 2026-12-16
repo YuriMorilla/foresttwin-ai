@@ -3,31 +3,34 @@
 The archive stitches model runs; it does not prove historical availability at
 the passage. This descriptive context is not used to refit a fire model.
 """
+
 import argparse
-from concurrent.futures import ThreadPoolExecutor
-from datetime import UTC, datetime, timedelta
 import hashlib
 import json
 import math
-from pathlib import Path
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from urllib.parse import urlencode
 from uuid import uuid4
 
 from pyproj import Geod
 
 from .http import HTTPStatusError, fetch_bytes
-
+from .runtime_paths import DETECTION_WEATHER_HISTORICAL, DETECTION_WEATHER_LIVE, LIVE_INPE
 
 SCHEMA = 'foresttwin.detection-weather.v1'
 MODEL = 'gfs_global'
 HOSTS = {'api.open-meteo.com', 'historical-forecast-api.open-meteo.com'}
-FIELDS = {'temperature_2m': ('temperature_c', '°C', -90, 65),
-          'relative_humidity_2m': ('humidity_pct', '%', 0, 100),
-          'wind_speed_10m': ('wind_kmh', 'km/h', 0, 540),
-          'wind_direction_10m': ('wind_direction_deg', '°', 0, 360),
-          'precipitation': ('precipitation_mm', 'mm', 0, 1000)}
+FIELDS = {
+    'temperature_2m': ('temperature_c', '°C', -90, 65),
+    'relative_humidity_2m': ('humidity_pct', '%', 0, 100),
+    'wind_speed_10m': ('wind_kmh', 'km/h', 0, 540),
+    'wind_direction_10m': ('wind_direction_deg', '°', 0, 360),
+    'precipitation': ('precipitation_mm', 'mm', 0, 1000),
+}
 AUDIT_LOCK = threading.Lock()
 REQUEST_LOCKS = tuple(threading.Lock() for _ in range(32))
 GEOD = Geod(ellps='WGS84')
@@ -60,9 +63,13 @@ def identity(detection):
     if not number(detection.get('latitude'), -90, 90) or not number(detection.get('longitude'), -180, 180):
         raise ValueError('Coordenadas da detecção inválidas')
     observed = utc(detection['observed_at'])
-    return {'detection_id': detection['id'], 'latitude': detection['latitude'],
-            'longitude': detection['longitude'], 'observed_at': detection['observed_at'],
-            'hour_at': iso(observed.replace(minute=0, second=0, microsecond=0))}
+    return {
+        'detection_id': detection['id'],
+        'latitude': detection['latitude'],
+        'longitude': detection['longitude'],
+        'observed_at': detection['observed_at'],
+        'hour_at': iso(observed.replace(minute=0, second=0, microsecond=0)),
+    }
 
 
 def source_url(detection, now):
@@ -70,12 +77,25 @@ def source_url(detection, now):
     hour = utc(item['hour_at'])
     if utc(item['observed_at']) > now:
         raise ValueError('Passagem orbital futura')
-    host = 'api.open-meteo.com' if now - utc(item['observed_at']) <= timedelta(days=5) else 'historical-forecast-api.open-meteo.com'
-    return f'https://{host}/v1/forecast?' + urlencode({'latitude': item['latitude'],
-        'longitude': item['longitude'], 'start_date': (hour - timedelta(hours=24)).date().isoformat(),
-        'end_date': hour.date().isoformat(), 'hourly': ','.join(FIELDS), 'models': MODEL,
-        'timezone': 'UTC', 'temperature_unit': 'celsius', 'wind_speed_unit': 'kmh',
-        'precipitation_unit': 'mm'})
+    host = (
+        'api.open-meteo.com'
+        if now - utc(item['observed_at']) <= timedelta(days=5)
+        else 'historical-forecast-api.open-meteo.com'
+    )
+    return f'https://{host}/v1/forecast?' + urlencode(
+        {
+            'latitude': item['latitude'],
+            'longitude': item['longitude'],
+            'start_date': (hour - timedelta(hours=24)).date().isoformat(),
+            'end_date': hour.date().isoformat(),
+            'hourly': ','.join(FIELDS),
+            'models': MODEL,
+            'timezone': 'UTC',
+            'temperature_unit': 'celsius',
+            'wind_speed_unit': 'kmh',
+            'precipitation_unit': 'mm',
+        }
+    )
 
 
 def normalize(payload, detection):
@@ -119,8 +139,14 @@ def normalize(payload, detection):
         series.append(by_hour.get(at, {'at': iso(at), **{target: None for target, *_ in FIELDS.values()}}))
     count = sum(value is not None for row in series for key, value in row.items() if key != 'at')
     status = 'available' if count == 125 else 'partial' if count else 'unavailable'
-    return {**item, 'status': status, 'grid_latitude': latitude, 'grid_longitude': longitude,
-            'error': None if count else 'Sem valores meteorológicos válidos na janela solicitada.', 'series': series}
+    return {
+        **item,
+        'status': status,
+        'grid_latitude': latitude,
+        'grid_longitude': longitude,
+        'error': None if count else 'Sem valores meteorológicos válidos na janela solicitada.',
+        'series': series,
+    }
 
 
 # Kept as an alias: callers and tests read ``.status``/``.payload``.
@@ -129,8 +155,15 @@ HTTPError = HTTPStatusError
 
 def get_url(url):
     """Bounded HTTPS-only transport, without redirects; retry 429 twice."""
-    return fetch_bytes(url, allowed_hosts=HOSTS, allowed_paths={'/v1/forecast'},
-                       max_bytes=5_000_000, timeout=(10, 25), retries=2, retry_statuses={429})
+    return fetch_bytes(
+        url,
+        allowed_hosts=HOSTS,
+        allowed_paths={'/v1/forecast'},
+        max_bytes=5_000_000,
+        timeout=(10, 25),
+        retries=2,
+        retry_statuses={429},
+    )
 
 
 def write_immutable(path, content):
@@ -161,8 +194,13 @@ def _acquire(directory, url, detection, now, fetch, *, clock=None):
     if request.exists():
         metadata = json.loads(request.read_text(encoding='utf8'))
         digest = metadata['sha256']
-        if (metadata['source_url'] != url or not isinstance(digest, str) or len(digest) != 64
-                or any(c not in '0123456789abcdef' for c in digest) or utc(metadata['retrieved_at']) > now):
+        if (
+            metadata['source_url'] != url
+            or not isinstance(digest, str)
+            or len(digest) != 64
+            or any(c not in '0123456789abcdef' for c in digest)
+            or utc(metadata['retrieved_at']) > now
+        ):
             raise ValueError('Metadados do cache meteorológico inválidos')
         original = (directory / 'raw' / (digest + '.json')).read_bytes()
         if hashlib.sha256(original).hexdigest() != digest:
@@ -183,8 +221,11 @@ def _acquire(directory, url, detection, now, fetch, *, clock=None):
         version = directory / 'responses' / (version_key + '.json')
         if version.exists():
             first = json.loads(version.read_text(encoding='utf8'))
-            if (first.get('source_url') != url or first.get('sha256') != digest
-                    or utc(first['retrieved_at']) > retrieved):
+            if (
+                first.get('source_url') != url
+                or first.get('sha256') != digest
+                or utc(first['retrieved_at']) > retrieved
+            ):
                 raise ValueError('Metadados da resposta meteorológica divergentes')
             metadata = first
         else:
@@ -214,15 +255,22 @@ def collect(root, *, now=None, fetch=None, retry_after=timedelta(hours=6)):
     root = Path(root)
     fixed_now = now
     now = now or datetime.now(UTC)
+
     def clock():
         return fixed_now or datetime.now(UTC)
+
     fetch = fetch or get_url
     directory = root / 'research/data/detection-weather'
-    output = root / 'public/weather/detections.json'
-    previous = json.loads(output.read_text(encoding='utf8')) if output.exists() else {}
-    if previous and previous.get('schema_version') != SCHEMA:
-        raise ValueError('Snapshot meteorológico anterior incompatível')
-    records = {row['detection_id']: row for row in previous.get('records', [])}
+    historical_output = root / DETECTION_WEATHER_HISTORICAL
+    runtime_output = root / DETECTION_WEATHER_LIVE
+    records = {}
+    published = {}
+    for output in (historical_output, runtime_output):
+        previous = json.loads(output.read_text(encoding='utf8')) if output.exists() else {}
+        if previous and previous.get('schema_version') != SCHEMA:
+            raise ValueError('Snapshot meteorológico anterior incompatível')
+        published[output] = previous
+        records.update({row['detection_id']: row for row in previous.get('records', [])})
     last_attempt = {}
     attempts = directory / 'attempts.jsonl'
     if attempts.exists():
@@ -231,10 +279,13 @@ def collect(root, *, now=None, fetch=None, retry_after=timedelta(hours=6)):
                 entry = json.loads(line)
                 last_attempt[entry['detection_id']] = utc(entry['retrieved_at'])
     detections = {}
-    for path in (root / 'public/study/ms-2025.json', root / 'public/live/inpe.json'):
+    historical_ids = set()
+    for path in (root / 'public/study/ms-2025.json', root / LIVE_INPE):
         if not path.exists():
             continue
         for detection in json.loads(path.read_text(encoding='utf8'))['detections']:
+            if path.name == 'ms-2025.json':
+                historical_ids.add(detection['id'])
             item = identity(detection)
             if detection['id'] in detections and identity(detections[detection['id']]) != item:
                 raise ValueError('Identidade orbital duplicada divergente')
@@ -245,14 +296,25 @@ def collect(root, *, now=None, fetch=None, retry_after=timedelta(hours=6)):
         old = records.get(detection['id'])
         if old and any(old.get(key) != value for key, value in item.items()):
             raise ValueError('Identidade orbital alterada no snapshot meteorológico')
-        if (old and old['status'] in ('partial', 'unavailable')
-                and now - last_attempt.get(detection['id'], utc(old['retrieved_at'])) < retry_after):
+        if (
+            old
+            and old['status'] in ('partial', 'unavailable')
+            and now - last_attempt.get(detection['id'], utc(old['retrieved_at'])) < retry_after
+        ):
             return old
         # Keep the exact original URL even once a recent passage ages into the archive.
         url = old['source_url'] if old and old['status'] != 'unavailable' else source_url(detection, now)
-        base = {**item, 'status': 'unavailable', 'source_url': url, 'sha256': None,
-                'retrieved_at': iso(now), 'grid_latitude': None, 'grid_longitude': None,
-                'error': None, 'series': []}
+        base = {
+            **item,
+            'status': 'unavailable',
+            'source_url': url,
+            'sha256': None,
+            'retrieved_at': iso(now),
+            'grid_latitude': None,
+            'grid_longitude': None,
+            'error': None,
+            'series': [],
+        }
         try:
             result, metadata = acquire(directory, url, detection, now, fetch, clock=clock)
             return {**base, **result, **metadata}
@@ -265,10 +327,26 @@ def collect(root, *, now=None, fetch=None, retry_after=timedelta(hours=6)):
     with ThreadPoolExecutor(max_workers=2) as pool:
         for record in pool.map(one, detections.values()):
             records[record['detection_id']] = record
-    snapshot = {'schema_version': SCHEMA, 'data_origin': 'external', 'kind': 'model_estimate',
-                'model': MODEL, 'generated_at': iso(clock()),
-                'records': sorted((record for key, record in records.items() if key in detections),
-                                  key=lambda row: row['detection_id'])}
+    snapshot = {
+        'schema_version': SCHEMA,
+        'data_origin': 'external',
+        'kind': 'model_estimate',
+        'model': MODEL,
+        'generated_at': iso(clock()),
+        'records': sorted(
+            (record for key, record in records.items() if key in detections), key=lambda row: row['detection_id']
+        ),
+    }
+    historical = [row for row in snapshot['records'] if row['detection_id'] in historical_ids]
+    live = [row for row in snapshot['records'] if row['detection_id'] not in historical_ids]
+    # The versioned historical file changes only when a record changes, never for a new generated_at.
+    if published[historical_output].get('records') != historical:
+        publish_snapshot(historical_output, {**snapshot, 'records': historical})
+    publish_snapshot(runtime_output, {**snapshot, 'records': live})
+    return snapshot
+
+
+def publish_snapshot(output, snapshot):
     output.parent.mkdir(parents=True, exist_ok=True)
     temporary = output.with_name(output.name + '.' + uuid4().hex + '.tmp')
     try:
@@ -276,7 +354,6 @@ def collect(root, *, now=None, fetch=None, retry_after=timedelta(hours=6)):
         temporary.replace(output)
     finally:
         temporary.unlink(missing_ok=True)
-    return snapshot
 
 
 def main():
@@ -290,10 +367,16 @@ def main():
     while True:
         try:
             snapshot = collect(args.repo_root)
-            counts = {status: sum(row['status'] == status for row in snapshot['records'])
-                      for status in ('available', 'partial', 'unavailable')}
-            print(json.dumps({'generated_at': snapshot['generated_at'], 'records': len(snapshot['records']),
-                              'statuses': counts}), flush=True)
+            counts = {
+                status: sum(row['status'] == status for row in snapshot['records'])
+                for status in ('available', 'partial', 'unavailable')
+            }
+            print(
+                json.dumps(
+                    {'generated_at': snapshot['generated_at'], 'records': len(snapshot['records']), 'statuses': counts}
+                ),
+                flush=True,
+            )
         except (ValueError, KeyError, TypeError, OSError) as exc:
             if not args.watch:
                 raise
