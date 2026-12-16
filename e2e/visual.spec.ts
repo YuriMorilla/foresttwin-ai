@@ -27,7 +27,8 @@ for (const theme of ['light', 'dark'] as const) {
         await page.setViewportSize({ width, height });
         await page.goto(`/?${view}`);
         await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-        await expect(page.getByLabel(mapLabel)).toHaveAttribute('data-render-ready', 'true');
+        // Generous wait: the first test after the dev server starts compiles the study bundle.
+        await expect(page.getByLabel(mapLabel)).toHaveAttribute('data-render-ready', 'true', { timeout: 45_000 });
         if (name === 'decisao') await expect(page.getByRole('heading', { name: 'Telemetria simulada' })).toBeVisible();
         await expect(page.getByRole('status', { name: /Carregando/ })).toHaveCount(0);
         await page.evaluate(() => document.fonts.ready);
