@@ -8,9 +8,11 @@ import './map.css';
 import type { StudySnapshot } from '../../study/studySchema';
 import { useSilviculture } from './Silviculture';
 import { mapPalette, useMapPalette, type MapPalette } from '../../app/themeMode';
+import { DEFAULT_LAYERS, type Choropleth, type MapLayers, type WeatherPoint } from './mapLayers';
 import ZoomOutMapOutlined from '@mui/icons-material/ZoomOutMapOutlined';
 
 maplibre.setWorkerUrl(workerUrl);
+export type { Choropleth, MapLayers, WeatherPoint } from './mapLayers';
 type Geography = Pick<StudySnapshot, 'municipalities'>;
 type MapDetection = Pick<
   StudySnapshot['detections'][number],
@@ -22,19 +24,39 @@ export type StudyMapProps = {
   selected: string | null;
   onSelect: (id: string) => void;
   ariaLabel?: string;
-  eagerSilviculture?: boolean;
+  layers?: MapLayers;
+  weatherPoints?: WeatherPoint[] | null;
+  choropleth?: Choropleth | null;
 };
 function polygons(
   snapshot: Geography,
+  choropleth?: Choropleth | null,
 ): FeatureCollection<Polygon | MultiPolygon> {
   return {
     type: 'FeatureCollection',
     features: snapshot.municipalities.map((m) => ({
       type: 'Feature',
       geometry: m.geometry,
-      properties: { id: m.code, name: m.name },
+      properties: { id: m.code, name: m.name, level: choropleth?.levels[m.code] ?? 0 },
     })),
   };
+}
+function weatherFeatures(rows: WeatherPoint[] | null | undefined): FeatureCollection {
+  return {
+    type: 'FeatureCollection',
+    features: (rows ?? []).map((row) => ({
+      type: 'Feature',
+      geometry: { type: 'Point', coordinates: [row.longitude, row.latitude] },
+      properties: { code: row.code, name: row.name, summary: row.summary },
+    })),
+  };
+}
+type Paint = maplibre.ExpressionSpecification | string;
+function landColor(palette: MapPalette, choropleth: boolean): Paint {
+  if (!choropleth) return palette['--map-land'];
+  return ['match', ['get', 'level'],
+    1, palette['--risk-1'], 2, palette['--risk-2'], 3, palette['--risk-3'],
+    4, palette['--risk-4'], 5, palette['--risk-5'], palette['--map-land']];
 }
 function points(detections: MapDetection[]): FeatureCollection {
   return {
@@ -48,12 +70,14 @@ function points(detections: MapDetection[]): FeatureCollection {
 }
 
 /** Repaint the map layers when the light/dark theme changes. */
-function paintMap(instance: LibreMap, palette: MapPalette) {
-  const set = (layer: string, property: Parameters<LibreMap['setPaintProperty']>[1], value: string) => {
+function paintMap(instance: LibreMap, palette: MapPalette, choropleth: boolean) {
+  const set = (layer: string, property: Parameters<LibreMap['setPaintProperty']>[1], value: Paint) => {
     if (instance.getLayer(layer)) instance.setPaintProperty(layer, property, value);
   };
   set('background', 'background-color', palette['--map-bg']);
-  set('study-fill', 'fill-color', palette['--map-land']);
+  set('study-fill', 'fill-color', landColor(palette, choropleth));
+  set('study-weather', 'circle-color', palette['--data-model']);
+  set('study-weather', 'circle-stroke-color', palette['--map-point-ring']);
   set('study-lines', 'line-color', palette['--map-line']);
   set('study-selection', 'line-color', palette['--map-line-selected']);
   set('study-points', 'circle-color', palette['--map-point']);
@@ -67,16 +91,20 @@ export function StudyMapCanvas({
   selected,
   onSelect,
   ariaLabel = 'Mapa regional do estudo MS',
-  eagerSilviculture = true,
+  layers = DEFAULT_LAYERS,
+  weatherPoints = null,
+  choropleth = null,
 }: StudyMapProps) {
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<LibreMap | null>(null);
-  const latest = useRef({ snapshot, detections, selected, onSelect });
-  latest.current = { snapshot, detections, selected, onSelect };
+  const latest = useRef({ snapshot, detections, selected, onSelect, weatherPoints, choropleth });
+  latest.current = { snapshot, detections, selected, onSelect, weatherPoints, choropleth };
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
-  const [showSilviculture, setShowSilviculture] = useState(eagerSilviculture);
-  const [requestedSilviculture, setRequestedSilviculture] = useState(eagerSilviculture);
+  const showSilviculture = layers.silviculture;
+  // The 15 MB-class mask loads on first request and then stays cached for later toggles.
+  const [requestedSilviculture, setRequestedSilviculture] = useState(layers.silviculture);
+  if (layers.silviculture && !requestedSilviculture) setRequestedSilviculture(true);
   const { data: silviculture, error: silvicultureError } = useSilviculture(requestedSilviculture);
   const [silvicultureReady, setSilvicultureReady] = useState(false);
   const palette = useMapPalette();
@@ -125,7 +153,11 @@ export function StudyMapCanvas({
     instance.on('load', () => {
       instance.addSource('study-municipalities', {
         type: 'geojson',
-        data: polygons(latest.current.snapshot),
+        data: polygons(latest.current.snapshot, latest.current.choropleth),
+      });
+      instance.addSource('study-weather', {
+        type: 'geojson',
+        data: weatherFeatures(latest.current.weatherPoints),
       });
       instance.addSource('study-detections', {
         type: 'geojson',
@@ -135,7 +167,7 @@ export function StudyMapCanvas({
         id: 'study-fill',
         type: 'fill',
         source: 'study-municipalities',
-        paint: { 'fill-color': initialPalette['--map-land'], 'fill-opacity': 0.9 },
+        paint: { 'fill-color': landColor(initialPalette, Boolean(latest.current.choropleth)), 'fill-opacity': 0.9 },
       });
       instance.addLayer({
         id: 'study-lines',
@@ -149,6 +181,17 @@ export function StudyMapCanvas({
         source: 'study-municipalities',
         filter: ['==', ['get', 'id'], latest.current.selected ?? ''],
         paint: { 'line-color': initialPalette['--map-line-selected'], 'line-width': 3 },
+      });
+      instance.addLayer({
+        id: 'study-weather',
+        type: 'circle',
+        source: 'study-weather',
+        paint: {
+          'circle-color': initialPalette['--data-model'],
+          'circle-radius': 7,
+          'circle-stroke-color': initialPalette['--map-point-ring'],
+          'circle-stroke-width': 2,
+        },
       });
       instance.addLayer({
         id: 'study-points',
@@ -176,9 +219,26 @@ export function StudyMapCanvas({
       instance.fitBounds(bounds, { padding: 42, duration: 0 });
     });
     instance.on('click', (event) => {
-      const features = instance.queryRenderedFeatures(event.point, {
-        layers: ['study-points', 'study-fill'],
-      });
+      const weather = instance.getLayoutProperty('study-weather', 'visibility') !== 'none'
+        ? instance.queryRenderedFeatures(event.point, { layers: ['study-weather'] })[0]
+        : undefined;
+      if (weather) {
+        const { name, summary } = weather.properties as { name: string; summary: string };
+        const body = document.createElement('div');
+        body.className = 'weather-popup';
+        const title = document.createElement('strong');
+        title.textContent = `${name} · estimativa de modelo`;
+        const text = document.createElement('span');
+        text.textContent = summary;
+        body.append(title, text);
+        new maplibre.Popup({ closeButton: true, maxWidth: '260px' })
+          .setLngLat(event.lngLat).setDOMContent(body).addTo(instance);
+        return;
+      }
+      const layersAtPoint = ['study-points', 'study-fill'].filter(
+        (layer) => instance.getLayoutProperty(layer, 'visibility') !== 'none',
+      );
+      const features = instance.queryRenderedFeatures(event.point, { layers: layersAtPoint });
       const id = features[0]?.properties?.id;
       if (typeof id === 'string') latest.current.onSelect(id);
     });
@@ -215,6 +275,23 @@ export function StudyMapCanvas({
       selected ?? '',
     ]);
   }, [detections, selected]);
+  useEffect(() => {
+    const instance = map.current;
+    if (!ready || !instance) return;
+    const show = (layer: string, visible: boolean) => {
+      if (instance.getLayer(layer)) instance.setLayoutProperty(layer, 'visibility', visible ? 'visible' : 'none');
+    };
+    show('study-points', layers.detections);
+    show('study-point-selection', layers.detections);
+    show('study-weather', layers.weather && Boolean(weatherPoints?.length));
+    (instance.getSource('study-weather') as GeoJSONSource | undefined)?.setData(weatherFeatures(weatherPoints));
+  }, [ready, layers.detections, layers.weather, weatherPoints]);
+  useEffect(() => {
+    const instance = map.current;
+    if (!ready || !instance) return;
+    (instance.getSource('study-municipalities') as GeoJSONSource | undefined)
+      ?.setData(polygons(latest.current.snapshot, choropleth));
+  }, [ready, choropleth]);
   useEffect(() => {
     const instance = map.current;
     if (!ready || !instance || !selected) return;
@@ -268,8 +345,8 @@ export function StudyMapCanvas({
     );
   }, [ready, silviculture, showSilviculture]);
   useEffect(() => {
-    if (ready && map.current) paintMap(map.current, palette);
-  }, [ready, palette]);
+    if (ready && map.current) paintMap(map.current, palette, Boolean(choropleth));
+  }, [ready, palette, choropleth]);
   return (
     <div className="study-map-shell">
       {!ready && !failed && (
@@ -298,34 +375,45 @@ export function StudyMapCanvas({
       >
         <ZoomOutMapOutlined sx={{ fontSize: 16 }} aria-hidden="true" /> Ver toda a região
       </button>
-      <div className="study-map-key">
-        <span>
-          <i className="study-municipality-key" />
-          Municípios · IBGE 2023
-        </span>
-        <span>
-          <i className="study-point-key" />
-          Pontos laranja · detecções de calor (INPE)
-        </span>
-        <label>
-          <input
-            type="checkbox"
-            checked={showSilviculture}
-            onChange={(event) => {
-              if (event.target.checked) setRequestedSilviculture(true);
-              setShowSilviculture(event.target.checked);
-            }}
-          />{' '}
-          Silvicultura · MapBiomas 2025{' '}
-          {silvicultureError
-            ? '· indisponível'
-            : requestedSilviculture && !silviculture
-              ? '· carregando'
-              : ''}
-        </label>
-        <small className="map-meaning">
-          Silvicultura é contexto de cobertura do solo.
-        </small>
+      <div className="study-map-key" aria-label="Legenda do mapa">
+        {choropleth ? (
+          <>
+            <strong className="map-key-title">{choropleth.title}</strong>
+            {choropleth.legend.map((text, index) => (
+              <span key={text}>
+                <i className="risk-key" data-level={index + 1} aria-hidden="true" />
+                {text}
+              </span>
+            ))}
+          </>
+        ) : (
+          <span>
+            <i className="study-municipality-key" />
+            Municípios · IBGE 2023
+          </span>
+        )}
+        {layers.detections && (
+          <span>
+            <i className="study-point-key" />
+            Detecções de calor (INPE)
+          </span>
+        )}
+        {layers.weather && weatherPoints && weatherPoints.length > 0 && (
+          <span>
+            <i className="weather-point-key" />
+            Clima · estimativa GFS nas sedes
+          </span>
+        )}
+        {layers.silviculture && (
+          <span>
+            <i className="silviculture-key" />
+            Plantios · MapBiomas 2025
+            {silvicultureError ? ' · indisponível' : !silviculture ? ' · carregando' : ''}
+          </span>
+        )}
+        {layers.silviculture && (
+          <small className="map-meaning">Plantio é contexto de cobertura do solo.</small>
+        )}
       </div>
       <div className="study-map-credit">
         Base cartográfica do estudo · IBGE / INPE · WGS84

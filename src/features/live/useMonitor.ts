@@ -8,7 +8,7 @@ import type { StudySnapshot } from '../../study/studySchema';
 import type { Filters } from './monitorData';
 
 export const POLL_MS = 60_000;
-export type MonitorTab = 'detections' | 'forecast' | 'weather' | 'sources';
+export type MonitorTab = 'detections' | 'weather' | 'sources';
 
 /** Wall clock used to age the published snapshots; advanced by the poller. */
 export function useClock() {
@@ -120,36 +120,33 @@ export function useJournal() {
   return { journal, storageError, save };
 }
 
-/** Selection, tab, time window and filters shared by map, list and CSV. */
-export function useMonitorFilters(initialTab: 'detections' | 'forecast') {
+/** Selection, tab and filters shared by map, list and CSV; the time window comes from the map toolbar. */
+export function useMonitorFilters(windowHours: WindowHours) {
   const [selected, setSelected] = useState<string | null>(null);
-  const [selectedWindow, setSelectedWindow] = useState<WindowHours>(168);
-  const [filters, setFilters] = useState<Filters>({ municipality: '', hours: 0, review: 'all' });
-  const [tab, setTab] = useState<MonitorTab>(initialTab);
+  const [baseFilters, setFilters] = useState<Omit<Filters, 'hours'>>({ municipality: '', review: 'all' });
+  const [tab, setTab] = useState<MonitorTab>('detections');
+  const [shownWindow, setShownWindow] = useState(windowHours);
+  if (shownWindow !== windowHours) {
+    // A new period clears the selection: the detection may not exist in the new window.
+    setShownWindow(windowHours);
+    setSelected(null);
+  }
+  const filters: Filters = { ...baseFilters, hours: windowHours };
   function select(id: string, municipalities: Record<string, string>) {
     if (id in municipalities) setFilters((current) => ({ ...current, municipality: id }));
     setSelected(id);
     setTab('detections');
   }
   function changeFilters(next: Filters) {
-    setFilters(next);
+    setFilters({ municipality: next.municipality, review: next.review });
     setSelected(next.municipality || null);
-  }
-  function changeWindow(hours: WindowHours) {
-    setSelectedWindow(hours);
-    setFilters((current) => ({ ...current, hours }));
-    setSelected(null);
-  }
-  function locate(code: string) {
-    setSelected(code);
-    setFilters((current) => ({ ...current, municipality: code }));
   }
   function openCase(id: string) {
     setSelected(id);
     setTab('detections');
   }
   return {
-    selected, selectedWindow, filters, tab,
-    setSelected, setTab, select, changeFilters, changeWindow, locate, openCase,
+    selected, selectedWindow: windowHours, filters, tab,
+    setSelected, setTab, select, changeFilters, openCase,
   };
 }

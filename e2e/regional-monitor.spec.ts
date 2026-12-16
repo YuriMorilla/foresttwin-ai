@@ -24,7 +24,7 @@ test('regional monitor loads public sources and history keeps silviculture contr
   await page.route('**/runtime/weather.json', (route) => route.fulfill({ json: weatherFixture }));
   await page.goto('/?view=live');
   await expect(
-    page.getByRole('heading', { name: 'Monitor regional', exact: true }),
+    page.getByRole('heading', { name: 'Detecções recentes', exact: true }),
   ).toBeVisible();
   await page.getByRole('button', { name: 'Meteorologia', exact: true }).click();
   await expect(
@@ -79,12 +79,10 @@ test('regional monitor loads public sources and history keeps silviculture contr
     fullPage: true,
   });
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.getByRole('link', { name: 'Histórico', exact: true }).click();
-  const silviculture = page.getByRole('checkbox', {
-    name: /Silvicultura · MapBiomas/,
-  });
-  await expect(silviculture).not.toBeChecked();
-  await silviculture.check();
+  await page.getByRole('button', { name: '2025', exact: true }).click();
+  // Layers stay as chosen across periods: plantations were on in the recent view.
+  const silviculture = page.getByRole('checkbox', { name: 'Plantios' });
+  await expect(silviculture).toBeChecked();
   await expect(
     page.getByLabel('Mapa histórico das detecções INPE'),
   ).toHaveAttribute('data-silviculture-ready', 'true', { timeout: 30000 });

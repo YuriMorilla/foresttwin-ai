@@ -4,7 +4,7 @@ test('replays received readings and resets without showing future results', asyn
   test.setTimeout(60_000);
   await page.clock.install();
   await page.goto('/?view=twin');
-  await expect(page.getByRole('heading', { name: 'Laboratório do Twin · Simulação' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Demonstração com dados simulados' })).toBeVisible();
   await page.getByRole('button', { name: 'Fazenda Bom Retiro · referência de estudo (2014)' }).click();
   await expect(page.getByText('Localização aproximada · limite do talhão não confirmado')).toBeVisible();
   await expect(page.getByRole('link', { name: /UNESP/ })).toBeVisible();

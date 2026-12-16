@@ -1,93 +1,79 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { CssBaseline, ThemeProvider } from '@mui/material';
-import { StudyWorkspace } from '../features/study/StudyWorkspace';
-import { RecentWeather } from '../features/study/WeatherResults';
+import { MapArea } from '../features/map/MapArea';
 import { theme } from './theme';
-import { AppHeader, type Area } from './AppHeader';
+import { AppHeader } from './AppHeader';
 import { PageSkeleton } from './Skeletons';
 import { ToastProvider } from './ui/Toast';
+import { parseRoute, routeSearch, type Area, type Period } from './routes';
 import '@fontsource-variable/inter';
 import './tokens.css';
 import './app.css';
 
-const LiveMonitor = lazy(() => import('../features/live/LiveMonitor')
-  .then(({ LiveMonitor }) => ({ default: LiveMonitor })));
-const TwinWorkspace = lazy(() => import('../features/twin/TwinWorkspace')
-  .then(({ TwinWorkspace }) => ({ default: TwinWorkspace })));
+const ForecastArea = lazy(() => import('../features/forecast/ForecastArea')
+  .then(({ ForecastArea }) => ({ default: ForecastArea })));
+const DecisionArea = lazy(() => import('../features/decision/DecisionArea')
+  .then(({ DecisionArea }) => ({ default: DecisionArea })));
 
-type Mode = Area;
-function currentMode(): Mode {
-  const view = new URLSearchParams(window.location.search).get('view');
-  if (view === null) return 'study';
-  return view === 'study' || view === 'twin' || view === 'forecast' ? view : 'live';
+type State = { area: Area; period: Period; example: string | null };
+
+function readLocation(): State {
+  const route = parseRoute(window.location.search);
+  const canonical = routeSearch(window.location.search, route);
+  if (route.legacy || window.location.search !== canonical) {
+    // Old links (?view=study|live|twin) keep working and land on the new area.
+    const url = new URL(window.location.href);
+    url.search = canonical;
+    window.history.replaceState(null, '', url);
+  }
+  const params = new URLSearchParams(window.location.search);
+  const example = route.area === 'map' && route.period === '2025' && params.get('example') === 'historical'
+    ? params.get('detection') : null;
+  return { area: route.area, period: route.period, example };
 }
+
 export default function App() {
-  const [mode, setMode] = useState<Mode>(currentMode);
+  const [state, setState] = useState<State>(readLocation);
   useEffect(() => {
-    function sync() {
-      const next = currentMode();
-      const url = new URL(window.location.href);
-      if (
-        url.searchParams.has('view') &&
-        url.searchParams.get('view') !== next
-      ) {
-        url.searchParams.set('view', next);
-        window.history.replaceState(null, '', url);
-      }
-      setHistoricalExampleId(
-        next === 'study' && url.searchParams.get('example') === 'historical'
-          ? url.searchParams.get('detection')
-          : null,
-      );
-      setMode(next);
-    }
-    sync();
+    const sync = () => setState(readLocation());
     window.addEventListener('popstate', sync);
     return () => window.removeEventListener('popstate', sync);
   }, []);
-  const [historicalExampleId, setHistoricalExampleId] = useState<string | null>(null);
-  function navigate(value: Mode, detectionId?: string) {
+  function go(area: Area, period: Period = state.period, detectionId?: string) {
     const url = new URL(window.location.href);
-    url.searchParams.set('view', value);
     url.hash = '';
-    if (value === 'study' && detectionId) {
-      url.searchParams.set('detection', detectionId);
-      url.searchParams.set('example', 'historical');
-    } else {
-      url.searchParams.delete('detection');
-      url.searchParams.delete('example');
-    }
+    url.search = routeSearch(detectionId ? `?detection=${encodeURIComponent(detectionId)}&example=historical` : '', { area, period });
     window.history.pushState(null, '', url);
-    setHistoricalExampleId(value === 'study' && detectionId ? detectionId : null);
-    setMode(value);
+    setState({ area, period, example: detectionId ?? null });
   }
   useEffect(() => {
     window.dispatchEvent(new Event('resize'));
-  }, [mode]);
+  }, [state.area, state.period]);
   return (
     <ThemeProvider theme={theme}>
       <CssBaseline />
       <ToastProvider>
-      <div className="app-shell">
-        <AppHeader area={mode} onNavigate={(area) => navigate(area)} />
-        <div className="app-main">
-          {mode === 'study' ? (
-            <StudyWorkspace initialDetectionId={historicalExampleId} />
-          ) : mode === 'twin' ? (
-            <Suspense fallback={<PageSkeleton label="Carregando laboratório…" />}>
-              <TwinWorkspace />
-            </Suspense>
-          ) : (
-            <main className="regional-monitor">
-              <Suspense fallback={<PageSkeleton label="Carregando monitor…" />}>
-                <LiveMonitor key={mode} initialTab={mode === 'forecast' ? 'forecast' : 'detections'} onOpenHistoricalExample={(id) => navigate('study', id)}>
-                  <RecentWeather />
-                </LiveMonitor>
+        <div className="app-shell">
+          <AppHeader area={state.area} onNavigate={(area) => go(area)} />
+          <div className="app-main">
+            {state.area === 'map' ? (
+              <MapArea
+                period={state.period}
+                historicalExampleId={state.example}
+                onPeriod={(period) => go('map', period)}
+                onOpenHistoricalExample={(id) => go('map', '2025', id)}
+              />
+            ) : state.area === 'forecast' ? (
+              <Suspense fallback={<PageSkeleton label="Carregando previsão…" />}>
+                <ForecastArea />
               </Suspense>
-            </main>
-          )}
+            ) : (
+              <Suspense fallback={<PageSkeleton label="Carregando decisão…" />}>
+                <DecisionArea />
+              </Suspense>
+            )}
+          </div>
         </div>
-      </div>
       </ToastProvider>
     </ThemeProvider>
   );

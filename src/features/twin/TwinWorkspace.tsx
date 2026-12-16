@@ -7,7 +7,7 @@ import { InspectionPanel } from './InspectionPanel';
 import './twin.css';
 import { DataBadge } from '../../app/ui/DataBadge';
 
-const title = 'Laboratório do Twin · Simulação';
+const title = 'Demonstração com dados simulados';
 const scenario = generateScenario();
 const rainEvent = scenario.find((row) => row.variable === 'rain' && row.value >= RULES.rainMm)!;
 const responseEnd = rainEvent.measuredAt + RULES.responseHours * HOUR;
@@ -64,20 +64,21 @@ export function TwinWorkspace() {
     setPlaying(false);
     setHour(value);
   }
-  return <main className="twin-workspace">
+  return <section className="twin-workspace" aria-labelledby="twin-title">
+    {/* Sticky across the whole demo, so no simulated reading is ever seen without the label. */}
+    <div className="twin-sticky-badge"><DataBadge kind="simulated" /></div>
     <div className="twin-body">
       <header>
-        <DataBadge kind="simulated" />
-        <h1>{title}</h1>
+        <h2 id="twin-title">{title}</h2>
         <p>Cenário didático de 72 horas com leituras simuladas e vistorias de um talhão fictício.</p>
         <a href="#twin-inspections" onClick={() => {
           if (window.location.hash === '#twin-inspections') focusInspections();
         }}>Ir para vistorias de pegamento</a>
       </header>
       <section className="twin-telemetry" aria-labelledby="twin-telemetry-title">
-        <h2 id="twin-telemetry-title">Telemetria simulada</h2>
+        <h3 id="twin-telemetry-title">Telemetria simulada</h3>
         <section className="twin-card twin-replay" aria-labelledby="twin-replay">
-          <h3 id="twin-replay">Replay das leituras</h3>
+          <h4 id="twin-replay">Replay das leituras</h4>
           <p><time dateTime={new Date(asOf).toISOString()}>{timestamp.format(asOf)}</time> · Brasília</p>
           <div className="twin-range">
             <label htmlFor="twin-hour">Hora do replay</label>
@@ -102,11 +103,11 @@ export function TwinWorkspace() {
           <dl className="twin-values"><ReadingValue label="Última leitura da estação virtual" reading={rain} /></dl>
         </section>
       <section aria-labelledby="twin-points">
-        <h3 id="twin-points">Resposta das sondas</h3>
+        <h4 id="twin-points">Resposta das sondas</h4>
         <div className="twin-points">
           {points.map(({ point, state, moisture, temperature, reason, next }, index) => (
             <section key={point} className="twin-card twin-point" aria-label={`Sonda 0${index + 1}`}>
-              <h4>Sonda 0{index + 1} <small>· {moisture?.depthCm ?? temperature?.depthCm ?? '—'} cm</small></h4>
+              <h5>Sonda 0{index + 1} <small>· {moisture?.depthCm ?? temperature?.depthCm ?? '—'} cm</small></h5>
               <strong className={`twin-state twin-state-${state}`}>{STATE_LABELS[state]}</strong>
               <p>{reason}</p>
               <p><strong>Próxima checagem.</strong> {next}</p>
@@ -138,9 +139,9 @@ export function TwinWorkspace() {
       </section>
       <InspectionPanel />
       <div className="twin-site-reference">
-        <h2>Referência histórica de localização</h2>
+        <h3>Referência histórica de localização</h3>
         <ReferenceMap />
       </div>
     </div>
-  </main>;
+  </section>;
 }

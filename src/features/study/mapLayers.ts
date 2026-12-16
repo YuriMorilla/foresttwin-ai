@@ -1,0 +1,14 @@
+// Map layer types and defaults, kept apart from StudyMapCanvas so importing
+// them never pulls MapLibre (~1 MB) into the initial bundle.
+export type MapLayers = { detections: boolean; weather: boolean; silviculture: boolean };
+export const DEFAULT_LAYERS: MapLayers = { detections: true, weather: true, silviculture: true };
+/** A model-estimate weather point (Open-Meteo/GFS); never a station measurement. */
+export type WeatherPoint = {
+  code: string;
+  name: string;
+  longitude: number;
+  latitude: number;
+  summary: string;
+};
+/** Municipality → risk level 1–5, with the text the legend shows for each level. */
+export type Choropleth = { levels: Record<string, number>; legend: string[]; title: string };

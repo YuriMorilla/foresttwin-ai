@@ -1,14 +1,15 @@
 import { expect, test } from './test';
 
-// Reference screenshots of the four areas, light and dark, desktop and phone.
-// Baselines are rendered on Windows (fonts and WebGL rasterize differently per
-// OS), so CI skips the @visual tag; run `pnpm test:visual` locally and
-// `pnpm test:visual --update-snapshots` after an intended visual change.
+// Reference screenshots of the three areas (the map in two periods), light and
+// dark, desktop and phone. Fonts and WebGL rasterize differently per OS, so each
+// platform keeps its own baselines (-win32.png, -linux.png). CI compares the
+// Linux set and uploads it as the `visual-linux` artifact; refresh the Windows
+// set locally with `pnpm test:visual --update-snapshots`.
 const AREAS = [
-  ['historico', 'study', 'Mapa histórico das detecções INPE'],
-  ['monitor', 'live', 'Mapa regional do monitor INPE'],
-  ['previsao', 'forecast', 'Mapa regional do monitor INPE'],
-  ['laboratorio', 'twin', null],
+  ['mapa-2025', 'view=map&period=2025', 'Mapa histórico das detecções INPE'],
+  ['mapa-7d', 'view=map&period=7d', 'Mapa regional do monitor INPE'],
+  ['previsao', 'view=forecast', 'Mapa da previsão de 72 horas por município'],
+  ['decisao', 'view=decision', null],
 ] as const;
 const VIEWPORTS = [
   [1440, 900],
@@ -24,7 +25,7 @@ for (const theme of ['light', 'dark'] as const) {
         await page.clock.setFixedTime(new Date('2026-12-02T23:40:00Z'));
         await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
         await page.setViewportSize({ width, height });
-        await page.goto(`/?view=${view}`);
+        await page.goto(`/?${view}`);
         await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
         if (mapLabel) await expect(page.getByLabel(mapLabel)).toHaveAttribute('data-render-ready', 'true');
         else await expect(page.getByRole('heading', { name: 'Telemetria simulada' })).toBeVisible();

@@ -136,7 +136,7 @@ export function InspectionPanel() {
 
   return (
     <section id="twin-inspections" className="twin-inspections" aria-labelledby="twin-inspections-title">
-      <h2 id="twin-inspections-title" tabIndex={-1}>Vistorias de pegamento</h2>
+      <h3 id="twin-inspections-title" tabIndex={-1}>Vistorias de pegamento</h3>
       <p>Talhão fictício com três zonas lógicas, independente da referência histórica da Fazenda Bom Retiro.</p>
       <p>A sobrevivência se refere à amostra. A comparação usa as duas últimas vistorias da mesma origem, com amostra, cobertura e total inspecionado iguais. Qualquer queda comparável sugere nova vistoria pela regra ilustrativa.</p>
       <p>Chuva e sondas aparecem no replay como contexto separado. As zonas não têm vínculo com as sondas.</p>
@@ -170,7 +170,7 @@ export function InspectionPanel() {
       </div>
       <div className="twin-inspection-content">
         <section className="twin-card" aria-label={`Evidências da zona ${zone}`}>
-          <h3>Zona {zone} · {INSPECTION_STATES[comparison.state]}</h3>
+          <h4>Zona {zone} · {INSPECTION_STATES[comparison.state]}</h4>
           {comparison.previous && comparison.latest && comparison.delta !== null &&
             <p className="twin-inspection-result"><strong>{survival(comparison.previous)} → {survival(comparison.latest)}</strong></p>}
           <Evidence result={comparison} />
@@ -195,7 +195,7 @@ export function InspectionPanel() {
         </section>
         {origin === 'user_reported' && <form key={editing?.id ?? zone} className="twin-card twin-inspection-form"
           aria-labelledby="twin-inspection-form-title" noValidate onSubmit={save}>
-          <h3 id="twin-inspection-form-title" tabIndex={-1}>{editing ? 'Corrigir vistoria' : 'Registrar vistoria'} · Zona {zone}</h3>
+          <h4 id="twin-inspection-form-title" tabIndex={-1}>{editing ? 'Corrigir vistoria' : 'Registrar vistoria'} · Zona {zone}</h4>
           {!editing && comparison.latest && <div className="twin-controls"><button type="button" onClick={(event) => {
             const form = event.currentTarget.form;
             const latest = comparison.latest;

@@ -147,12 +147,12 @@ const reasonLabels: Record<string, string> = {
 const reason = (value: string) =>
   reasonLabels[value.split(':')[0]] ?? value.replaceAll('_', ' ').toLowerCase();
 
-export function ForecastPanel({
-  onLocate,
-}: {
-  onLocate?: (municipality: string) => void;
-}) {
-  const [data, setData] = useState<z.infer<typeof forecastSchema> | null>(null);
+export type ForecastSnapshot = z.infer<typeof forecastSchema>;
+export type ForecastState = ReturnType<typeof useForecast>;
+
+/** Polls the published forecast every minute and re-renders when a horizon ends. */
+export function useForecast() {
+  const [data, setData] = useState<ForecastSnapshot | null>(null);
   const [error, setError] = useState(false);
   const [missing, setMissing] = useState(false);
   const [clock, setClock] = useState(Date.now());
@@ -197,14 +197,25 @@ export function ForecastPanel({
     const timer = window.setTimeout(() => setClock(Date.now()), Math.max(0, nextEnd - Date.now()));
     return () => window.clearTimeout(timer);
   }, [data, clock]);
+  const current = data?.forecasts.filter((row) => Date.parse(row.as_of) <= clock
+    && clock < Date.parse(row.horizon_end)) ?? [];
+  return { data, error, missing, clock, current };
+}
+
+export function ForecastPanel({
+  forecast,
+  onLocate,
+}: {
+  forecast: ForecastState;
+  onLocate?: (municipality: string) => void;
+}) {
+  const { data, error, missing, clock, current } = forecast;
   const percent = (value: number | null) =>
     value === null
       ? 'Sem estimativa'
       : `${(100 * value).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`;
   const metric = (value: number | null) =>
     value === null ? 'Ainda indefinido' : value.toFixed(4);
-  const current = data?.forecasts.filter((row) => Date.parse(row.as_of) <= clock
-    && clock < Date.parse(row.horizon_end)) ?? [];
   const hasCurrent = current.some((row) => row.status === 'issued');
   return (
     <section aria-label="Previsões de detecção orbital em 72 horas">

@@ -71,6 +71,21 @@ jobs:
         run: pnpm test:e2e
         env:
           CI: "true"
+      # Linux reference screenshots (-linux.png) are compared here. A missing
+      # baseline is written instead of failing, and uploaded below so it can be
+      # reviewed and committed; once committed, any visual change fails the job.
+      - name: Visual references (Linux)
+        run: pnpm test:visual --update-snapshots=missing
+        env:
+          CI: "true"
+      - name: Upload Linux reference screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: visual-linux
+          path: e2e/visual.spec.ts-snapshots/*-linux.png
+          if-no-files-found: ignore
+          retention-days: 14
       - name: Upload Playwright report
         if: failure()
         uses: actions/upload-artifact@v4

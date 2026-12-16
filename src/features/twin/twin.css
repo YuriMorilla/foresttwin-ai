@@ -1,12 +1,11 @@
 .twin-workspace {
-  height: 100dvh;
-  overflow: auto;
+  border-radius: var(--radius-card);
   background: var(--surface-muted);
   color: var(--text);
 }
 #twin-inspections-title { scroll-margin-top: 118px; }
 .twin-telemetry .twin-replay { margin-bottom: 14px; }
-.twin-replay h3, .twin-point h4 { margin: 0 0 8px; }
+.twin-replay h4, .twin-point h5 { margin: 0 0 8px; }
 .twin-checkpoints { margin-top: 10px; }
 .twin-series.twin-primary-series { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .twin-rules .twin-chart, .twin-site-reference { max-width: 550px; }
@@ -17,8 +16,8 @@
   .twin-series.twin-primary-series { grid-template-columns: minmax(0, 1fr); }
 }
 .twin-body { max-width: 1400px; margin: auto; padding: clamp(16px, 3vw, 40px); }
-.twin-body h1 { margin: 0; font-size: clamp(var(--text-xl), 3vw, var(--text-2xl)); }
-.twin-body h2 { font-size: var(--text-lg); margin: 0 0 12px; }
+.twin-body h2#twin-title { margin: 0; font-size: clamp(var(--text-xl), 3vw, var(--text-2xl)); }
+.twin-body h3 { font-size: var(--text-lg); margin: 0 0 12px; }
 .twin-body header { margin-bottom: 22px; }
 .twin-body p { margin: 8px 0; }
 .twin-top, .twin-series, .twin-points { display: grid; gap: 14px; margin-bottom: 20px; }
@@ -58,7 +57,7 @@
 .twin-chart svg { display: block; width: 100%; height: auto; }
 .twin-chart text { fill: var(--text); font-size: var(--text-xs); }
 .twin-legend { font-size: var(--text-xs); }
-.twin-point h3 { margin: 0 0 8px; }
+.twin-point h4 { margin: 0 0 8px; }
 .twin-state { display: inline-block; padding: 3px 7px; border-radius: var(--radius-control); background: var(--surface-muted); }
 .twin-state-expected { background: var(--surface-sunken); }
 .twin-state-inspect { background: var(--accent-soft); color: var(--accent-text); }
@@ -69,4 +68,12 @@
 .twin-values small { display: block; color: var(--text-muted); overflow-wrap: anywhere; }
 @media (max-width: 800px) {
   .twin-top, .twin-series, .twin-points { grid-template-columns: 1fr; }
+}
+
+.twin-sticky-badge {
+  position: sticky;
+  top: var(--space-2);
+  z-index: 3;
+  width: fit-content;
+  margin: clamp(16px, 3vw, 40px) 0 calc(-1 * var(--space-5)) clamp(16px, 3vw, 40px);
 }
