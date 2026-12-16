@@ -18,7 +18,8 @@
     "typecheck": "tsc --noEmit",
     "build": "tsc --noEmit && vite build",
     "check:bundle": "node scripts/check-bundle.mjs",
-    "runtime:fixtures": "node scripts/seed-runtime.mjs"
+    "runtime:fixtures": "node scripts/seed-runtime.mjs",
+    "research:forecast-v2": "uv run --project research --locked python -m foresttwin_study.forecast_v2 --repo-root ."
   },
   "dependencies": {
     "@emotion/react": "^11.14.0",

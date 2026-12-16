@@ -18,7 +18,7 @@ Abra http://127.0.0.1:5173/. O **Histórico** funciona só com o frontend. **Mon
 ## Limitações
 
 - Pontos são detecções orbitais, sempre não confirmadas; ausência de detecção ou de arquivo não significa ausência de fogo.
-- A Previsão 72 h é experimental, para detecção orbital municipal, não ignição ou incêndio. O modelo completo GFS/INPE não superou calendário + município em AP/Brier no teste exploratório 2025; 86,19% das janelas selecionadas no limiar foram falsamente positivas. Janelas sobrepostas não são alertas independentes. A validação prospectiva está pendente.
+- A Previsão 72 h é experimental, para detecção orbital municipal, não ignição ou incêndio. O modelo completo GFS/INPE não superou calendário + município em AP/Brier no teste exploratório 2025; 86,19% das janelas selecionadas no limiar foram falsamente positivas. Janelas sobrepostas não são alertas independentes. A validação prospectiva está pendente. A v2 com variáveis de seca (chuva acumulada, dias sem chuva, Índice de Monte Alegre, VPD) também não superou calendário + município no mesmo teste e roda só em sombra ([ADR 0007](docs/adr/0007-drought-features-v2-shadow.md)).
 - O estudo original preserva teste temporal e espacial: melhora temporal, piora espacial e **G2 não atingido**. INMET exploratório melhora AP regional, mas piora Brier.
 - Arquivos históricos não provam disponibilidade individual no passado. Contextualizar o tempo após uma detecção não valida previsão de fogo.
 - Meteorologia GFS é estimativa de grade, não medição de estação nem explicação causal. Resposta INMET vazia é indisponibilidade, nunca chuva zero.

@@ -676,6 +676,10 @@ Avaliação prospectiva após72h+6h exige cobertura completa. Lacunas são não 
 
 Anomalia observada: loteINPE00:20 contém108registros semhora, de outros satélites. Monitor geral mantém erro. No cálculo específico do alvo, registros inequivocamente de outros satélites/regiões ou intervalos de data disjuntos podem ser excluídos com prova preservada. Datas parciais são intervalos, nunca meia-noite inventada; sobreposição potencial bloqueia emissão/apuração. Essa recuperação é específica à janela e não declara o lote genericamente válido.
 
+### 27.1 v2 com variáveis de seca, em sombra (ADR 0007, 2026-12-14)
+
+`gfs-reference-72h-v2` acrescenta chuva acumulada, dias sem chuva, Índice de Monte Alegre, VPD e extremos de 24 h (`drought.py`, só horas encerradas antes de `t`, ausência = abstenção). No teste 2025, já examinado, **nenhum conjunto supera calendário + município** pelo critério pré-registrado (IC 95% de AP e Brier). A v1 continua primária e congelada; a v2 só registra emissões em sombra, em coorte e JSON próprios. Não apresentar a v2 como melhoria nem como previsão exibida.
+
 ## 28. Apresentação do Estudo MS para TCC
 
 Curadoria de interface em 2026-12-01 mantém os artefatos científicos e seus resultados. Observações reúne mapa, filtros de município/data UTC, distribuição mensal dos pontos e CSV do mesmo recorte. Origem, hashes e detalhes completos ficam em seções expansíveis. Selecionar município filtra os registros; restaurar recorte completo volta aos 85 pontos de 2025.
