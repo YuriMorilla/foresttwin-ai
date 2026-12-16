@@ -38,6 +38,8 @@ function Results({ evaluation }: { evaluation: CellEvaluation }) {
   return (
     <div className="cell-results">
       <p className="cell-conclusion" role="note"><strong>Conclusão do teste 2025:</strong> {evaluation.conclusion}</p>
+      <details className="decision-more">
+      <summary>Teste 2025 por conjunto de variáveis</summary>
       <div className="cell-table-wrap">
         <table className="cell-table">
           <caption>
@@ -73,10 +75,10 @@ function Results({ evaluation }: { evaluation: CellEvaluation }) {
         {evaluation.metrics.test.calendar
           ? `${evaluation.metrics.test.calendar.positives} células-dia positivas em ${evaluation.metrics.test.calendar.samples.toLocaleString('pt-BR')} no teste (prevalência ${pct(evaluation.metrics.test.calendar.prevalence, 3)}). `
           : ''}
-        Células de {evaluation.cell_size_m / 1000} km dentro de plantios (MapBiomas classe 9). Alvo: detecção orbital,
-        não incêndio confirmado. “Parcial” significa que só um dos dois critérios melhorou; diferenças de Brier
-        dessa ordem vêm de baixar a média das probabilidades, não de ordenar melhor as células.
+        Células de {evaluation.cell_size_m / 1000} km em plantios (MapBiomas classe 9). Alvo: detecção orbital,
+        não incêndio confirmado. “Parcial”: só um dos dois critérios melhorou.
       </p>
+      </details>
     </div>
   );
 }
@@ -102,7 +104,7 @@ function Today({ grid, risk, evaluation }: { grid: CellGrid; risk: CellRisk; eva
   const { geography } = useRegionalGeography();
   const [selected, setSelected] = useState<string | null>(null);
   const layer = useMemo(() => cellLayer(grid, risk), [grid, risk]);
-  const top = useMemo(() => rankedCells(grid, risk, NAMES, 10), [grid, risk]);
+  const top = useMemo(() => rankedCells(grid, risk, NAMES, 5), [grid, risk]);
   const issued = risk.cells - risk.abstained;
   return (
     <div className="cell-today">
@@ -170,7 +172,6 @@ export function CellRiskSection() {
           <strong>Risco por célula ainda não publicado</strong>
           <p>
             Gere o estudo com <code>pnpm research:cells:collect</code> e <code>pnpm research:cells:train</code>.
-            Esta seção mostra então o risco de cada célula de plantio e o resultado honesto do teste.
           </p>
         </div>
       </div>
