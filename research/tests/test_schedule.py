@@ -2,7 +2,17 @@ import json
 import subprocess
 from datetime import UTC, datetime
 
-from foresttwin_study.schedule import JOBS, STATUS, clean_message, due, read_status, run_job
+from foresttwin_study.schedule import (
+    JOBS,
+    NOW_ORDER,
+    STATUS,
+    clean_message,
+    due,
+    read_status,
+    run_all,
+    run_job,
+    summary,
+)
 
 
 def at(text: str) -> datetime:
@@ -93,3 +103,39 @@ def test_current_year_context_runs_after_the_year_refresh():
     slot = context.slot(datetime(2026, 12, 15, 12, 0, tzinfo=UTC))
     assert (slot.hour, slot.minute) == (7, 10)
     assert (slot.hour, slot.minute) > JOBS['year'].daily
+
+
+def test_collect_now_runs_every_collector_once_and_keeps_going_after_a_failure(tmp_path):
+    seen = []
+
+    def runner(command, **_):
+        seen.append(command[2])
+        code = 1 if command[2] == 'foresttwin_study.firms_recent' else 0
+        return subprocess.CompletedProcess(command, code, '', 'FIRMS_MAP_KEY ausente' if code else '')
+
+    entries = run_all(tmp_path, runner=runner, clock=lambda: at('2026-12-16T12:00:00'))
+    assert sorted(NOW_ORDER) == sorted(JOBS) and NOW_ORDER[:2] == ('inpe', 'forecast')
+    assert seen == [JOBS[name].module for name in NOW_ORDER]
+    assert [e['status'] for e in entries].count('failed') == 1
+    saved = read_status(tmp_path)['jobs']
+    assert set(saved) == set(JOBS)
+    assert saved['viirs']['message'] == 'FIRMS_MAP_KEY ausente'
+
+
+def test_collect_now_can_be_limited_to_some_jobs(tmp_path):
+    seen = []
+    ok = lambda command, **_: seen.append(command[2]) or subprocess.CompletedProcess(command, 0, '', '')  # noqa: E731
+    run_all(tmp_path, ['forecast', 'inpe'], runner=ok, clock=lambda: at('2026-12-16T12:00:00'))
+    assert seen == ['foresttwin_study.live', 'foresttwin_study.forecast_live']  # always in dependency order
+
+
+def test_collect_now_summary_names_each_source_and_its_error():
+    lines = summary(
+        [
+            {'label': 'Focos INPE (24 h e 30 dias)', 'status': 'ok', 'duration_s': 12.3, 'message': ''},
+            {'label': 'Focos VIIRS 375 m (NASA FIRMS)', 'status': 'failed', 'duration_s': 0.4, 'message': 'sem chave'},
+        ]
+    )
+    assert lines[0] == 'ok      Focos INPE (24 h e 30 dias) · 12 s'
+    assert lines[1] == 'falhou  Focos VIIRS 375 m (NASA FIRMS) · 0 s · sem chave'
+    assert lines[-1] == '1 de 2 coletores falharam.'

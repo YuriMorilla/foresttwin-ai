@@ -83,6 +83,11 @@ JOBS: dict[str, Job] = {
     ),
 }
 
+# ``collect:now`` runs every collector once, in dependency order: recent INPE
+# batches and the forecast first (the Previsão screen), the slow daily jobs last.
+NOW_ORDER: tuple[str, ...] = ('inpe', 'forecast', 'point_weather', 'viirs', 'year', 'year_context', 'cells')
+assert sorted(NOW_ORDER) == sorted(JOBS)
+
 _URL_QUERY = re.compile(r'(https?://[^\s?#]+)\?[^\s]*')
 _SECRETISH = re.compile(r'(?i)(key|token|secret|password)=([^\s&]+)')
 
@@ -155,6 +160,42 @@ def run_job(
     return record(root, name, **fields)
 
 
+def run_all(
+    root: Path,
+    names: list[str] | None = None,
+    runner: Runner = subprocess.run,
+    clock: Callable[[], datetime] | None = None,
+    report: Callable[[dict], None] | None = None,
+) -> list[dict]:
+    """Run the chosen collectors once each (all by default); one failure never stops the rest."""
+    chosen = set(names or NOW_ORDER)
+    entries = []
+    for name in NOW_ORDER:
+        if name in chosen:
+            entry = run_job(root, name, runner=runner, clock=clock)
+            entries.append(entry)
+            if report:
+                report(entry)
+    return entries
+
+
+_SUMMARY_STATUS = {'ok': 'ok', 'failed': 'falhou', 'timeout': 'expirou'}
+
+
+def summary_line(entry: dict) -> str:
+    status = _SUMMARY_STATUS.get(entry.get('status', ''), entry.get('status', '?'))
+    line = f'{status:<7} {entry["label"]} · {round(entry.get("duration_s") or 0)} s'
+    return line + (f' · {entry["message"]}' if entry.get('message') else '')
+
+
+def summary(entries: list[dict]) -> list[str]:
+    failed = sum(entry.get('status') != 'ok' for entry in entries)
+    tail = (
+        f'{failed} de {len(entries)} coletores falharam.' if failed else f'Os {len(entries)} coletores terminaram bem.'
+    )
+    return [summary_line(entry) for entry in entries] + [tail]
+
+
 def due(job: Job, now: datetime, last_slot: datetime | None) -> datetime | None:
     """The slot to run now, if one has passed since the last run."""
     slot = job.slot(now)
@@ -186,6 +227,8 @@ def main() -> None:
     run.add_argument('job', choices=sorted(JOBS))
     every = sub.add_parser('loop', help='run the collectors at their fixed times until stopped')
     every.add_argument('--jobs', default=','.join(JOBS), help='comma-separated jobs (default: all)')
+    now = sub.add_parser('now', help='run every collector once now and print a summary per source')
+    now.add_argument('--jobs', default='', help='comma-separated jobs (default: all)')
     sub.add_parser('status', help='print the recorded status')
     args = parser.parse_args()
     root = args.repo_root.resolve()
@@ -193,6 +236,18 @@ def main() -> None:
         entry = run_job(root, args.job)
         print(json.dumps(entry, ensure_ascii=False))
         sys.exit(0 if entry['status'] == 'ok' else 1)
+    if args.command == 'now':
+        picked = [name for name in args.jobs.split(',') if name]
+        unknown = [name for name in picked if name not in JOBS]
+        if unknown:
+            parser.error(f'unknown jobs: {", ".join(unknown)}')
+        print(
+            f'Coletando {len(picked) or len(JOBS)} fontes, uma por vez; o status fica em {STATUS.as_posix()}.',
+            flush=True,
+        )
+        entries = run_all(root, picked or None, report=lambda entry: print(summary_line(entry), flush=True))
+        print(summary(entries)[-1])
+        sys.exit(0 if all(entry['status'] == 'ok' for entry in entries) else 1)
     if args.command == 'status':
         print(json.dumps(read_status(root), ensure_ascii=False, indent=2))
         return

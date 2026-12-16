@@ -33,7 +33,8 @@
     "collect:years-archive": "uv run --project research --locked python -m foresttwin_study.map_years --archive --repo-root .",
     "collect:viirs": "uv run --project research --locked python -m foresttwin_study.firms_recent --repo-root .",
     "collect:schedule": "uv run --project research --locked python -m foresttwin_study.schedule --repo-root . loop",
-    "collect:status": "uv run --project research --locked python -m foresttwin_study.schedule --repo-root . status"
+    "collect:status": "uv run --project research --locked python -m foresttwin_study.schedule --repo-root . status",
+    "collect:now": "uv run --project research --locked python -m foresttwin_study.schedule --repo-root . now"
   },
   "dependencies": {
     "@emotion/react": "^11.14.0",
