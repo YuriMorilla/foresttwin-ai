@@ -10,6 +10,8 @@ Arquivos INMET são limitados por tamanho, número de membros e expansão antes 
 
 Meteorologia por detecção usa coletor Python HTTPS restrito aos dois hosts Open-Meteo autorizados, sem redirects, com limites de tempo/tamanho e validação de coordenadas de grade (até40km por geodesia), unidades e janela UTC. Preserva brutos/hash/primeira obtenção e tentativas/versões locais. O navegador valida novamente contrato, proveniência e identidade antes da exibição; não acessa SQLite diretamente. Dados meteorológicos continuam model_estimate, nunca medições no pixel ou confirmação do incêndio. Respostas antigas/nulas/inválidas não são substituídas por clima de outro ponto.
 
+Os coletores (`weather_recent`, `point_weather`, `forecast_training` e os arquivos anuais de `weather`) usam um único transporte portável, `research/foresttwin_study/http.py`, da biblioteca padrão e sem subprocessos `curl`/PowerShell. Ele aceita só HTTPS, exige host em lista permitida (e caminho, quando informado), recusa usuário, senha, porta explícita e fragmento antes de conectar, recusa qualquer redirect sem segui-lo, aplica o limite de tamanho durante o streaming (e pelo `Content-Length`), separa timeout de conexão e prazo total e repete apenas status transitórios ou falhas de rede, com número limitado de tentativas e espera exponencial. O mesmo código roda em Linux e Windows na CI.
+
 ## Limites implementados
 
 - No modo operacional demonstrativo/HTTP, a UI recebe dados por `FireOpsGateway`; no estudo, por loader JSON próprio. Não contém conexão direta ao banco, credencial privada de mapa nem segredo.
