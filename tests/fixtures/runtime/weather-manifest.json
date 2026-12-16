@@ -1,0 +1,11 @@
+{
+  "schema_version": "foresttwin.year-context-manifest.v1",
+  "years": {
+    "2026": {
+      "url": "/runtime/weather-2026.json",
+      "sha256": "fe69f6d7371f5297740150b9e163bfc4b95b65a0625ad6681b911e4847656963",
+      "slice_sha256": "7d820a7f0424c11633c7ed8337825c1cd9ad798b29b818c82a0344104c077ec0",
+      "generated_at": "2026-12-16T04:40:36.768987Z"
+    }
+  }
+}

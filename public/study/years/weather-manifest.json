@@ -1,0 +1,29 @@
+{
+  "schema_version": "foresttwin.year-context-manifest.v1",
+  "years": {
+    "2021": {
+      "url": "/study/years/weather-2021.json",
+      "sha256": "90dbefb5f567185e0e5936089e21d7980d29f02d38bd21ea07d6c1006ba5481c",
+      "slice_sha256": "f2acef1d132e2ad45ff7a40e8eda12b5be41edcf0a53dd30c47d2c28707e236a",
+      "generated_at": "2026-12-16T04:23:35.103084Z"
+    },
+    "2022": {
+      "url": "/study/years/weather-2022.json",
+      "sha256": "21b9aaa576b58c116ebaa07db0f9002e482b511189ed879caedd0c6bb6a3a053",
+      "slice_sha256": "4d38bf547ec93a2f0f362e8cc46681d0d0056225827f5bd5a8fcceefca66ac43",
+      "generated_at": "2026-12-16T04:27:15.445923Z"
+    },
+    "2023": {
+      "url": "/study/years/weather-2023.json",
+      "sha256": "420c0d948b4de4b0f36d3b83a8619292a8f7b3501f4088a9f4eb33535372cdb2",
+      "slice_sha256": "e6799d53122afad2b37ff697deaedf237fffe403f35cfca06223c74f983ebbd7",
+      "generated_at": "2026-12-16T04:29:33.255754Z"
+    },
+    "2024": {
+      "url": "/study/years/weather-2024.json",
+      "sha256": "59537d447cfbf3efb5d0387577375e3b2d52660a5db0eb4a52070ddd41a7f068",
+      "slice_sha256": "ca86147f024b765564e07d5839df8e768dc02eb8c6bce3ef37807c55cab77c0a",
+      "generated_at": "2026-12-16T04:32:20.225503Z"
+    }
+  }
+}
