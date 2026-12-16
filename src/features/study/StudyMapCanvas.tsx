@@ -8,11 +8,11 @@ import './map.css';
 import type { StudySnapshot } from '../../study/studySchema';
 import { useSilviculture } from './Silviculture';
 import { mapPalette, useMapPalette, type MapPalette } from '../../app/themeMode';
-import { DEFAULT_LAYERS, type CellLayer, type Choropleth, type MapLayers, type WeatherPoint } from './mapLayers';
+import { DEFAULT_LAYERS, type CellLayer, type Choropleth, type MapLayers, type ViirsPoint, type WeatherPoint } from './mapLayers';
 import ZoomOutMapOutlined from '@mui/icons-material/ZoomOutMapOutlined';
 
 maplibre.setWorkerUrl(workerUrl);
-export type { CellLayer, Choropleth, MapLayers, WeatherPoint } from './mapLayers';
+export type { CellLayer, Choropleth, MapLayers, ViirsPoint, WeatherPoint } from './mapLayers';
 type Geography = Pick<StudySnapshot, 'municipalities'>;
 type MapDetection = Pick<
   StudySnapshot['detections'][number],
@@ -26,6 +26,8 @@ export type StudyMapProps = {
   ariaLabel?: string;
   layers?: MapLayers;
   weatherPoints?: WeatherPoint[] | null;
+  /** VIIRS 375 m (NASA FIRMS): drawn as hollow rings so they never read as INPE points. */
+  viirsPoints?: ViirsPoint[] | null;
   choropleth?: Choropleth | null;
   cells?: CellLayer | null;
 };
@@ -67,6 +69,25 @@ function weatherFeatures(rows: WeatherPoint[] | null | undefined): FeatureCollec
     })),
   };
 }
+function viirsFeatures(rows: ViirsPoint[] | null | undefined): FeatureCollection {
+  return {
+    type: 'FeatureCollection',
+    features: (rows ?? []).map((row) => ({
+      type: 'Feature',
+      geometry: { type: 'Point', coordinates: [row.longitude, row.latitude] },
+      properties: {
+        satellite: row.satellite,
+        observedAt: row.observedAt,
+        confidence: row.confidence ?? '',
+        frp: row.frp ?? -1,
+      },
+    })),
+  };
+}
+const VIIRS_CONFIDENCE: Record<string, string> = { l: 'baixa', n: 'nominal', h: 'alta' };
+const when = new Intl.DateTimeFormat('pt-BR', {
+  day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'America/Campo_Grande',
+});
 type Paint = maplibre.ExpressionSpecification | string;
 function landColor(palette: MapPalette, choropleth: boolean): Paint {
   if (!choropleth) return palette['--map-land'];
@@ -98,6 +119,8 @@ function paintMap(instance: LibreMap, palette: MapPalette, choropleth: boolean) 
   set('study-weather', 'circle-stroke-color', palette['--map-point-ring']);
   set('study-lines', 'line-color', palette['--map-line']);
   set('study-selection', 'line-color', palette['--map-line-selected']);
+  set('study-viirs', 'circle-color', palette['--map-point-ring']);
+  set('study-viirs', 'circle-stroke-color', palette['--map-point']);
   set('study-points', 'circle-color', palette['--map-point']);
   set('study-points', 'circle-stroke-color', palette['--map-point-ring']);
   set('study-point-selection', 'circle-stroke-color', palette['--map-line-selected']);
@@ -111,13 +134,14 @@ export function StudyMapCanvas({
   ariaLabel = 'Mapa regional do estudo MS',
   layers = DEFAULT_LAYERS,
   weatherPoints = null,
+  viirsPoints = null,
   choropleth = null,
   cells = null,
 }: StudyMapProps) {
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<LibreMap | null>(null);
-  const latest = useRef({ snapshot, detections, selected, onSelect, weatherPoints, choropleth, cells });
-  latest.current = { snapshot, detections, selected, onSelect, weatherPoints, choropleth, cells };
+  const latest = useRef({ snapshot, detections, selected, onSelect, weatherPoints, viirsPoints, choropleth, cells });
+  latest.current = { snapshot, detections, selected, onSelect, weatherPoints, viirsPoints, choropleth, cells };
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
   const showSilviculture = layers.silviculture;
@@ -178,6 +202,7 @@ export function StudyMapCanvas({
         type: 'geojson',
         data: weatherFeatures(latest.current.weatherPoints),
       });
+      instance.addSource('study-viirs', { type: 'geojson', data: viirsFeatures(latest.current.viirsPoints) });
       instance.addSource('study-detections', {
         type: 'geojson',
         data: points(latest.current.detections),
@@ -227,6 +252,18 @@ export function StudyMapCanvas({
         },
       });
       instance.addLayer({
+        id: 'study-viirs',
+        type: 'circle',
+        source: 'study-viirs',
+        layout: { visibility: 'none' },
+        paint: {
+          'circle-color': initialPalette['--map-point-ring'],
+          'circle-radius': 4.5,
+          'circle-stroke-color': initialPalette['--map-point'],
+          'circle-stroke-width': 2.5,
+        },
+      });
+      instance.addLayer({
         id: 'study-points',
         type: 'circle',
         source: 'study-detections',
@@ -265,6 +302,29 @@ export function StudyMapCanvas({
         text.textContent = summary;
         body.append(title, text);
         new maplibre.Popup({ closeButton: true, maxWidth: '260px' })
+          .setLngLat(event.lngLat).setDOMContent(body).addTo(instance);
+        return;
+      }
+      const viirs = instance.getLayoutProperty('study-viirs', 'visibility') !== 'none'
+        ? instance.queryRenderedFeatures(event.point, { layers: ['study-viirs', 'study-points'] })[0]
+        : undefined;
+      if (viirs?.layer.id === 'study-viirs') {
+        const { satellite, observedAt, confidence, frp } = viirs.properties as {
+          satellite: string; observedAt: string; confidence: string; frp: number;
+        };
+        const body = document.createElement('div');
+        body.className = 'weather-popup';
+        const title = document.createElement('strong');
+        title.textContent = `VIIRS 375 m · ${satellite} · NASA FIRMS`;
+        const text = document.createElement('span');
+        const details = [`Passagem ${when.format(new Date(observedAt))}`];
+        if (confidence) details.push(`confiança ${VIIRS_CONFIDENCE[confidence] ?? confidence}`);
+        if (frp >= 0) details.push(`FRP ${frp.toLocaleString('pt-BR')} MW`);
+        text.textContent = `${details.join(' · ')}.`;
+        const note = document.createElement('small');
+        note.textContent = 'Detecção orbital não confirmada; fonte separada do INPE.';
+        body.append(title, text, note);
+        new maplibre.Popup({ closeButton: true, maxWidth: '280px' })
           .setLngLat(event.lngLat).setDOMContent(body).addTo(instance);
         return;
       }
@@ -319,7 +379,9 @@ export function StudyMapCanvas({
     show('study-point-selection', layers.detections);
     show('study-weather', layers.weather && Boolean(weatherPoints?.length));
     (instance.getSource('study-weather') as GeoJSONSource | undefined)?.setData(weatherFeatures(weatherPoints));
-  }, [ready, layers.detections, layers.weather, weatherPoints]);
+    show('study-viirs', Boolean(layers.viirs) && Boolean(viirsPoints?.length));
+    (instance.getSource('study-viirs') as GeoJSONSource | undefined)?.setData(viirsFeatures(viirsPoints));
+  }, [ready, layers.detections, layers.weather, layers.viirs, weatherPoints, viirsPoints]);
   useEffect(() => {
     const instance = map.current;
     if (!ready || !instance) return;
@@ -459,6 +521,14 @@ export function StudyMapCanvas({
           <span>
             <i className="study-point-key" />
             Detecções de calor (INPE)
+          </span>
+        )}
+        {layers.viirs && viirsPoints && (
+          <span>
+            <i className="viirs-point-key" aria-hidden="true" />
+            VIIRS 375 m · NASA FIRMS ·{' '}
+            {viirsPoints.length === 0 ? 'nenhum foco no período'
+              : `${viirsPoints.length} ${viirsPoints.length === 1 ? 'foco' : 'focos'}`}
           </span>
         )}
         {layers.weather && weatherPoints && weatherPoints.length > 0 && (

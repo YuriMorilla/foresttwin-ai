@@ -79,3 +79,9 @@ def test_current_year_job_runs_daily_after_inpe_nightly_refresh():
     assert year.module == 'foresttwin_study.map_years'
     slot = year.slot(datetime(2026, 12, 15, 12, 0, tzinfo=UTC))  # 08:00 in Campo Grande
     assert (slot.hour, slot.minute) == (6, 40)
+
+
+def test_viirs_job_runs_every_half_hour_and_is_map_only():
+    viirs = JOBS['viirs']
+    assert viirs.module == 'foresttwin_study.firms_recent'
+    assert viirs.every == 30

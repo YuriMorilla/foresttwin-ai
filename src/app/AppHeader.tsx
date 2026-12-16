@@ -58,11 +58,8 @@ export function AppHeader({ area, onNavigate }: { area: Area; onNavigate: (area:
   }
   return (
     <header className="app-header">
-      <a className="app-brand" href="?view=map" onClick={(event) => follow(event, 'map')} aria-label="ForestTwin AI, início">
-        <span className="app-mark" aria-hidden="true">F</span>
-        <strong>
-          ForestTwin<span> AI</span>
-        </strong>
+      <a className="app-brand" href="?view=map" onClick={(event) => follow(event, 'map')} aria-label="ForestTwin, início">
+        <strong>ForestTwin</strong>
       </a>
       <nav className="app-nav" aria-label="Áreas da apresentação">
         {AREAS.map(({ id, label, question }) => (

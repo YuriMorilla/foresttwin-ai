@@ -144,6 +144,13 @@
   }
 }
 
+.viirs-point-key {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--map-point-ring);
+  box-shadow: inset 0 0 0 2.5px var(--map-point);
+}
 .weather-point-key {
   width: 10px;
   height: 10px;
@@ -181,9 +188,20 @@
   font-size: var(--text-sm);
   color: var(--text);
 }
-.maplibregl-popup-content {
+/* MapLibre's stylesheet loads after this file; the map class wins the cascade in both themes. */
+.maplibregl-map .maplibregl-popup-content {
   background: var(--surface);
   color: var(--text);
   border-radius: var(--radius-card);
   box-shadow: var(--shadow-2);
 }
+.maplibregl-map .maplibregl-popup-anchor-bottom .maplibregl-popup-tip,
+.maplibregl-map .maplibregl-popup-anchor-bottom-left .maplibregl-popup-tip,
+.maplibregl-map .maplibregl-popup-anchor-bottom-right .maplibregl-popup-tip { border-top-color: var(--surface); }
+.maplibregl-map .maplibregl-popup-anchor-top .maplibregl-popup-tip,
+.maplibregl-map .maplibregl-popup-anchor-top-left .maplibregl-popup-tip,
+.maplibregl-map .maplibregl-popup-anchor-top-right .maplibregl-popup-tip { border-bottom-color: var(--surface); }
+.maplibregl-map .maplibregl-popup-anchor-left .maplibregl-popup-tip { border-right-color: var(--surface); }
+.maplibregl-map .maplibregl-popup-anchor-right .maplibregl-popup-tip { border-left-color: var(--surface); }
+.maplibregl-map .maplibregl-popup-close-button { color: var(--text-muted); }
+.weather-popup small { color: var(--text-muted); }

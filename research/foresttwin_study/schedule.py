@@ -67,6 +67,8 @@ JOBS: dict[str, Job] = {
         'Contexto meteorológico das detecções', 'foresttwin_study.point_weather', (), 15 * 60, every=10, offset=6
     ),
     'cells': Job('Risco por célula de plantio', 'foresttwin_study.cells.live', (), 60 * 60, daily=(0, 20)),
+    # FIRMS NRT arrives about three hours after each overpass; the layer is map-only (ADR0015).
+    'viirs': Job('Focos VIIRS 375 m (NASA FIRMS)', 'foresttwin_study.firms_recent', (), 10 * 60, every=30, offset=9),
     # INPE refreshes the daily and current monthly files during the night (ADR0014).
     'year': Job(
         'Detecções do ano corrente (INPE mensal e diário)', 'foresttwin_study.map_years', (), 60 * 60, daily=(6, 40)

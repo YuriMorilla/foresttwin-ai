@@ -1,7 +1,18 @@
 // Map layer types and defaults, kept apart from StudyMapCanvas so importing
 // them never pulls MapLibre (~1 MB) into the initial bundle.
-export type MapLayers = { detections: boolean; weather: boolean; silviculture: boolean };
-export const DEFAULT_LAYERS: MapLayers = { detections: true, weather: true, silviculture: true };
+/** ``viirs`` (NASA FIRMS, ADR0015) is optional: only the Mapa area offers it. */
+export type MapLayers = { detections: boolean; weather: boolean; silviculture: boolean; viirs?: boolean };
+export const DEFAULT_LAYERS: MapLayers = { detections: true, weather: true, silviculture: true, viirs: true };
+/** A VIIRS 375 m detection (NASA FIRMS): unconfirmed orbital, separate from INPE. */
+export type ViirsPoint = {
+  id: string;
+  longitude: number;
+  latitude: number;
+  satellite: string;
+  observedAt: string;
+  confidence: string | null;
+  frp: number | null;
+};
 /** A model-estimate weather point (Open-Meteo/GFS); never a station measurement. */
 export type WeatherPoint = {
   code: string;

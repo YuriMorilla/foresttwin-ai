@@ -14,7 +14,7 @@ import { SidePanel } from '../../app/ui/SidePanel';
 import { PanelSkeleton } from '../../app/Skeletons';
 import RefreshOutlined from '@mui/icons-material/RefreshOutlined';
 import type { WindowHours } from './recentWindow';
-import type { MapLayers, WeatherPoint } from '../study/mapLayers';
+import type { MapLayers, ViirsPoint, WeatherPoint } from '../study/mapLayers';
 
 export function LiveMonitor({
   children,
@@ -25,6 +25,7 @@ export function LiveMonitor({
   windowHours = 168,
   layers,
   weatherPoints,
+  viirsPoints,
 }: {
   children?: ReactNode;
   onSelectDetection?: (id: string) => void;
@@ -34,6 +35,7 @@ export function LiveMonitor({
   windowHours?: WindowHours;
   layers?: MapLayers;
   weatherPoints?: WeatherPoint[] | null;
+  viirsPoints?: ViirsPoint[] | null;
 }) {
   const clock = useClock();
   const { snapshot, recentSnapshot, error, missing, refreshing, reload } = useLiveSnapshots(snapshotUrl, recentSnapshotUrl, clock.touch);
@@ -132,6 +134,7 @@ export function LiveMonitor({
                     ariaLabel="Mapa regional do monitor INPE"
                     layers={layers}
                     weatherPoints={weatherPoints}
+                    viirsPoints={viirsPoints}
                   />
                 </div>
               )}
