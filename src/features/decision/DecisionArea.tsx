@@ -2,6 +2,7 @@ import { lazy, Suspense } from 'react';
 import { LimitationNotice } from '../../app/ui/LimitationNotice';
 import { CellRiskSection } from './CellRiskSection';
 import { OccurrenceRegister } from './OccurrenceRegister';
+import { ValueSection } from './ValueSection';
 import { ReportLauncher } from '../report/ReportLauncher';
 import { PageSkeleton } from '../../app/Skeletons';
 import './decision.css';
@@ -25,6 +26,10 @@ export function DecisionArea() {
       <section className="decision-section" aria-labelledby="decision-cells-title">
         <h2 id="decision-cells-title">Risco por célula de plantio</h2>
         <CellRiskSection />
+      </section>
+      <section className="decision-section" aria-labelledby="decision-value-title">
+        <h2 id="decision-value-title">Valor exposto e ações sob orçamento</h2>
+        <ValueSection />
       </section>
       <section className="decision-section" aria-labelledby="decision-occurrences-title">
         <h2 id="decision-occurrences-title">Registro de ocorrências de campo</h2>

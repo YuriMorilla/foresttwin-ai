@@ -8,8 +8,9 @@ import { parseRecentSnapshot } from '../live/recentWindow';
 import { cellEvaluationSchema, gridSchema, type CellEvaluation, type CellGrid } from '../decision/cellRisk';
 import { CAUSE_LABELS, readOccurrences, type Occurrence } from '../decision/occurrences';
 import { replaySchema, type Replay } from '../decision/replay';
+import { brl, planSchema, type Plan } from '../decision/plan';
 import { MUNICIPALITY_NAMES } from '../decision/useJson';
-import { buildReport, localDay, readReportParams, reportSearch, type OrbitalCoverage, type ReportDetection, type ReportParams } from './report';
+import { buildReport, localDay, planSummary, readReportParams, reportSearch, type OrbitalCoverage, type ReportDetection, type ReportParams } from './report';
 import './report.css';
 
 type Inputs = {
@@ -18,6 +19,7 @@ type Inputs = {
   grid: CellGrid | null;
   replay: Replay | null;
   evaluation: CellEvaluation | null;
+  plan: Plan | null;
   studyBuild: string | null;
 };
 
@@ -37,9 +39,10 @@ function useReportInputs(): Inputs | null {
       json('/cells/grid.json').then((raw) => gridSchema.parse(raw)),
       json('/cells/replay-2025.json').then((raw) => replaySchema.parse(raw)),
       json('/cells/evaluation.json').then((raw) => cellEvaluationSchema.parse(raw)),
-    ]).then(([study, recent, grid, replay, evaluation]) => {
+      json('/decision/plan.json').then((raw) => planSchema.parse(raw)),
+    ]).then(([study, recent, grid, replay, evaluation, plan]) => {
       if (controller.signal.aborted) return;
-      const next: Inputs = { detections: [], coverage: [], grid: null, replay: null, evaluation: null, studyBuild: null };
+      const next: Inputs = { detections: [], coverage: [], grid: null, replay: null, evaluation: null, plan: null, studyBuild: null };
       if (study.status === 'fulfilled') {
         next.detections.push(...study.value.snapshot.detections);
         next.coverage.push({ label: 'estudo INPE 2025 (satélite de referência)', from: '2025-01-01', to: '2025-12-31' });
@@ -56,6 +59,7 @@ function useReportInputs(): Inputs | null {
       if (grid.status === 'fulfilled') next.grid = grid.value;
       if (replay.status === 'fulfilled') next.replay = replay.value;
       if (evaluation.status === 'fulfilled') next.evaluation = evaluation.value;
+      if (plan.status === 'fulfilled' && next.grid && plan.value.value_brl.length === next.grid.cell_id.length) next.plan = plan.value;
       setInputs(next);
     });
     return () => controller.abort();
@@ -83,6 +87,10 @@ export function ReportView() {
   const inputs = useReportInputs();
   const occurrences = useMemo(storedOccurrences, []);
   const [generatedAt] = useState(() => new Date().toISOString());
+  const value = useMemo(
+    () => (inputs?.plan && inputs.grid ? planSummary(inputs.plan, inputs.grid, params.area) : null),
+    [inputs, params.area],
+  );
   const report = useMemo(
     () => (inputs ? buildReport({ params, ...inputs, occurrences }) : null),
     [inputs, params, occurrences],
@@ -204,7 +212,31 @@ export function ReportView() {
 
           <section>
             <h2>4. Valor exposto e ações priorizadas <DataBadge kind="hypothesis" /></h2>
-            <p>Ainda não disponível nesta versão. Quando houver, valores em R$ e efetividade das ações virão marcados como estimativa ou hipótese, com as premissas citadas.</p>
+            {!value ? (
+              <p>Plano de valor e ações não publicado (rode <code>pnpm decision:plan</code>).</p>
+            ) : (
+              <>
+                <p>
+                  Valor estimado em pé: {brl(value.value)}. Exposição anual (chance do modelo × valor × fração perdida de{' '}
+                  {Math.round(inputs!.plan!.assumptions.loss_fraction.value * 100)}%, limite superior): {brl(value.exposure)}
+                  {value.unknownCells > 0 && `, sem estimativa em ${value.unknownCells} células`}. No orçamento base da região, as
+                  ações nesta área reduziriam {brl(value.reduction)} por ano a um custo de {brl(value.cost)}.
+                </p>
+                {value.actions.length > 0 && (
+                  <table>
+                    <caption>Ações com maior redução esperada na área (orçamento base)</caption>
+                    <thead><tr><th>Célula</th><th>Ação</th><th>Redução esperada/ano</th></tr></thead>
+                    <tbody>{value.actions.map((a) => (
+                      <tr key={`${a.cell}-${a.action}`}><td>{a.cell.replace(/^c\d+-/, '')}</td><td>{a.action}</td><td>{brl(a.reduction)}</td></tr>
+                    ))}</tbody>
+                  </table>
+                )}
+                <p className="report-note">
+                  Preço: {inputs!.plan!.assumptions.price_brl_m3.source} Volume por hectare, fração perdida, custos e efetividades são
+                  hipóteses; referências na área Decisão. Valores e efetividade são estimativa/hipótese, não dado.
+                </p>
+              </>
+            )}
           </section>
 
           <footer>

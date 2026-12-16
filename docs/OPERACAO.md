@@ -71,6 +71,14 @@ pnpm collect:schedule
 
 Roda os coletores em horários fixos de Campo Grande (INPE, meteorologia/previsão e contexto das detecções a cada 10 min; células às 00:20) e grava o resultado de cada execução em `public/runtime/collection-status.json`. `pnpm collect:status` mostra esse arquivo. Uma execução avulsa: `uv run --project research --locked python -m foresttwin_study.schedule --repo-root . run inpe`. Para não depender de um terminal aberto, rode você mesmo `powershell -ExecutionPolicy Bypass -File scripts/register-collection-tasks.ps1` (registra tarefas no Agendador do Windows; `-Remove` as apaga). Uma falha não apaga snapshots; o cabeçalho mostra "coleta falhou" com hora e mensagem.
 
+### Valor exposto e ações sob orçamento
+
+```powershell
+pnpm decision:plan
+```
+
+Lê `public/cells/grid.json`, `public/cells/season-2025.json` (gerado pelo treino por célula) e as premissas em `research/foresttwin_study/decision/assumptions.json`, resolve os cenários de orçamento com PuLP/CBC (cerca de 30 s) e grava `public/decision/plan.json`. Para trocar premissas, edite-as na área Decisão, use "Exportar premissas (JSON)", substitua o arquivo de premissas e rode o comando de novo; o recálculo no navegador é só uma aproximação gulosa.
+
 ### Ocorrências de campo e relatório
 
 Na área Decisão, **Registro de ocorrências de campo** guarda relatos no navegador e exporta/importa CSV (`data,latitude,longitude,municipio,causa,area_ha,fonte,observacao,id_deteccao`). Relatos não entram no treino. **Relatório em PDF** abre `/?view=report&area=<código|all>&from=AAAA-MM-DD&to=AAAA-MM-DD`; use "Salvar como PDF" na janela de impressão.

@@ -433,7 +433,7 @@ O estudo usa malha IBGE 2019 para features e associação de labels, calendário
 
 Ambos os targets estimam futura detecção orbital. Eles não equivalem à previsão de um incêndio real confirmado. Baseline e regressão logística do estudo são Predictions; limiares e top-5 estaduais são políticas experimentais de pesquisa, sem DecisionPriority operacional, alerta ou despacho. Métricas espaciais inferiores ao baseline, métricas nulas, incerteza e divergências de associação devem permanecer visíveis.
 
-FireExposure começa como um score geoespacial determinístico e permanece separado do target preditivo.
+FireExposure começa como um score geoespacial determinístico e permanece separado do target preditivo. *Revisado pela ADR0013 (2026-12-15):* a área Decisão também mostra exposição em R$ = chance anual de detecção orbital por célula × valor estimado × fração perdida (hipótese), separada do alvo e marcada como estimativa/hipótese.
 
 Toda previsão precisa registrar:
 
@@ -528,7 +528,7 @@ O produto não pode afirmar:
 
 - que prevê incêndios reais com certeza;
 - que garante ausência de fogo;
-- que reduz perdas em um percentual específico;
+- que reduz perdas em um percentual específico (a ADR0013 permite mostrar "redução esperada sob estas hipóteses" em R$, sempre com o selo estimativa/hipótese, nunca como resultado comprovado);
 - que tomou decisões autônomas de despacho;
 - que dados simulados representam evidência de campo.
 
@@ -541,7 +541,7 @@ Não fazem parte do MVP inicial:
 - despacho autônomo de brigadas;
 - IoT em grande escala;
 - YieldML no mesmo lançamento;
-- Expected Loss tratado como contabilidade exata;
+- Expected Loss tratado como contabilidade exata (a ADR0013 introduz exposição em R$ apenas como estimativa aproximada, não contabilidade);
 - microsserviços prematuros;
 - Kafka;
 - Kubernetes;
@@ -602,7 +602,7 @@ Ao trabalhar neste projeto:
 15. Alterações estruturais precisam de ADR.
 16. O Estudo MS usa município-dia e target (t,t+72h]; não atribuir suas observações ou métricas a talhões/empresas nem confundi-lo com o target inicial de produto.
 17. Preservar hashes, primeira obtenção, auditorias e versões brutas/completas do estudo; dados anuais sem disponibilidade histórica por linha não entram como features presumidamente disponíveis.
-18. Manter resultados espaciais inferiores ao baseline, G2 não atingido e métricas indefinidas como null; nenhum limiar/ranking experimental autoriza alerta ou ação operacional.
+18. Manter resultados espaciais inferiores ao baseline, G2 não atingido e métricas indefinidas como null; nenhum limiar/ranking experimental autoriza alerta ou ação operacional. Pela ADR0013, a ordem de ações sob orçamento pode ser mostrada como apoio à decisão, nunca como ordem operacional sem confirmação humana e protocolo da empresa.
 
 ## 23. Dependências ainda abertas
 
@@ -713,3 +713,7 @@ Por pedido do usuário (fase 2, Bloco B), `research/foresttwin_study/cells/` pre
 ## 33. Ocorrências de campo, ficha do modelo, reprodução, coleta agendada e relatório (ADR0012, 2026-12-15)
 
 Por pedido do usuário (fase 2, Bloco C). **Ocorrências de campo** ficam no `localStorage`, com CSV de exportação/importação (data, local, causa, área, fonte), selo "Relato de campo" e a detecção orbital mais próxima (2 km, ±24 h) quando há dado; servem **só para validação e não entram no treino** sem ADR nova. A **ficha do modelo** na Previsão traz finalidade, dados, períodos, limites, onde falha e calibração por split com IC de Wilson; cada probabilidade mostra a taxa observada em 2025 na mesma faixa. A **reprodução de 2025** (`public/cells/replay-2025.json`) mostra a emissão da véspera ao lado das detecções seguintes, sem mudar métricas. A **coleta é só local** (escolha do usuário; sem GitHub Action): `foresttwin_study.schedule` (`pnpm collect:schedule`) em horários fixos grava `public/runtime/collection-status.json`, e o cabeçalho mostra "há X min" e "coleta falhou"; `scripts/register-collection-tasks.ps1` é opcional e só o usuário roda. O **relatório** `?view=report` sai em PDF pelo navegador, com a limitação escrita no documento; valor exposto e ações aguardam o Bloco D.
+
+## 34. Valor exposto e ações sob orçamento (ADR0013, 2026-12-15)
+
+Por pedido do usuário (fase 2, Bloco D), com a decisão de seguir o pedido como escrito e revisar §15, §19, §20 e o invariante 18. `research/foresttwin_study/decision/` calcula, por célula de 1 km: valor = hectares (fração MapBiomas 2025 × 100 ha) × volume em pé (120 m³/ha, **hipótese sem fonte**) × preço (R$ 107,69/m³, **IBGE PEVS 2024 tabela 291**, eucalipto para celulose, MS); chance anual de detecção orbital = 1 − ∏(1 − p_d)^(1/3) das emissões de 72 h do teste 2025 (modelo e calendário); exposição = chance × valor × fração perdida (100%, limite superior). Ações: aceiro 17% (Oliveira et al. 2016, IJWF, doi:10.1071/WF15146, simulação no Algarve), ronda 10% (hipótese; Prestemon et al. 2010 só dá a direção), torre 10% em 15 km (hipótese sem referência); custos são exemplos sem fonte. PuLP/CBC escolhe as ações que mais reduzem a exposição com custo ≤ orçamento (R$ 1,5 mi × 0,6/0,8/1,0/1,2), uma por célula; o navegador recalcula com regra gulosa quando o usuário edita premissas. Resultado publicado: só torres são escolhidas (efeito das hipóteses de raio e custo); a soma das chances anuais espera 76 (modelo) ou 129 (calendário) células com detecção contra 39 observadas em 2025, então a exposição está inflada. Todo número de valor e efetividade carrega o selo "estimativa/hipótese"; nada disso é recomendação operacional nem prova de redução de perdas.

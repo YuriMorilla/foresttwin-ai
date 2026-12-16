@@ -1,0 +1,80 @@
+{
+  "schema_version": "1.0",
+  "currency": "BRL",
+  "cell_area_ha": 100,
+  "volume_m3_ha": {
+    "value": 120,
+    "kind": "hipotese",
+    "label": "Volume em pé por hectare",
+    "unit": "m³/ha",
+    "source": null,
+    "note": "Estoque médio assumido para plantios de eucalipto com idades misturadas. Não é inventário: substitua pelo inventário florestal da empresa."
+  },
+  "price_brl_m3": {
+    "value": 107.69,
+    "kind": "estimativa",
+    "label": "Preço da madeira",
+    "unit": "R$/m³",
+    "source": "IBGE, Produção da Extração Vegetal e da Silvicultura (PEVS) 2024, tabela 291: madeira em tora de eucalipto para papel e celulose, Mato Grosso do Sul (valor da produção ÷ quantidade produzida).",
+    "url": "https://sidra.ibge.gov.br/tabela/291",
+    "note": "Média estadual de 2024 (R$ 2.685.332 mil ÷ 24.935.363 m³). Valor da produção declarado, não preço de mercado em pé.",
+    "by_municipality_2024": {
+      "5000203": 102.14,
+      "5002308": 114.18,
+      "5004403": 153.0,
+      "5007802": 168.47,
+      "5008305": 100.6
+    }
+  },
+  "loss_fraction": {
+    "value": 1.0,
+    "kind": "hipotese",
+    "label": "Fração do valor perdida por detecção",
+    "unit": "fração",
+    "source": null,
+    "note": "Limite superior: supõe que cada detecção orbital destrói todo o valor da célula. Não há dado de dano. Por ser um fator comum, não muda quais ações são escolhidas, só o tamanho em R$."
+  },
+  "actions": [
+    {
+      "id": "aceiro",
+      "label": "Aceiro",
+      "kind": "per_cell",
+      "effectiveness": 0.17,
+      "effectiveness_kind": "hipotese",
+      "cost_brl": 6000,
+      "cost_unit": "por célula por ano",
+      "reference": "Oliveira, T. M.; Barros, A. M. G.; Ager, A. A.; Fernandes, P. M. (2016). Assessing the effect of a fuel break network to reduce burnt area and wildfire risk transmission. International Journal of Wildland Fire 25, 619–632.",
+      "doi": "10.1071/WF15146",
+      "note": "Simulação no Algarve (Portugal): rede de aceiros de 120 m cobrindo 3% da região reduziu a área queimada em até 17%. Não é estudo em eucalipto no Cerrado; usado como teto otimista."
+    },
+    {
+      "id": "ronda",
+      "label": "Ronda de prevenção",
+      "kind": "per_cell",
+      "effectiveness": 0.1,
+      "effectiveness_kind": "hipotese",
+      "cost_brl": 1500,
+      "cost_unit": "por célula por temporada seca",
+      "reference": "Prestemon, J. P.; Butry, D. T.; Abt, K. L.; Sutphen, R. (2010). Net benefits of wildfire prevention education efforts. Forest Science 56(2), 181–192.",
+      "doi": "10.1093/forestscience/56.2.181",
+      "note": "O estudo mostra efeito negativo significativo de ações de prevenção sobre ignições humanas na Flórida, mas não dá um percentual aplicável a rondas. Os 10% são hipótese."
+    },
+    {
+      "id": "torre",
+      "label": "Torre de observação",
+      "kind": "tower",
+      "effectiveness": 0.1,
+      "effectiveness_kind": "hipotese",
+      "cost_brl": 300000,
+      "cost_unit": "por torre (instalação e um ano de operação)",
+      "radius_m": 15000,
+      "reference": null,
+      "doi": null,
+      "note": "Nenhum estudo verificado mede a redução de área queimada por torre; a detecção mais rápida é o mecanismo esperado. Os 10% e o raio de 15 km são hipóteses."
+    }
+  ],
+  "costs_note": "Custos de exemplo, sem fonte: substitua pelos custos da empresa.",
+  "budget_brl": 1500000,
+  "budget_scenarios": [0.6, 0.8, 1.0, 1.2],
+  "tower_site_spacing_km": 10
+}

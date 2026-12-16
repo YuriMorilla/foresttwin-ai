@@ -4,7 +4,7 @@ Monitor regional de detecções orbitais de foco de calor em Três Lagoas, Água
 
 - **Mapa** — o que aconteceu e o que está acontecendo: 24 h, 7 dias, 30 dias ou 2025, com camadas de detecções, clima e plantios.
 - **Previsão** — o que pode acontecer nas próximas 72 h, por município, com a comparação honesta contra a referência de calendário e a ficha do modelo (calibração por período com intervalos).
-- **Decisão** — o que fazer com isso: risco por célula de 1 km dentro dos plantios, reprodução de dias de 2025, registro de ocorrências de campo (CSV), relatório em PDF e a demonstração com dados simulados.
+- **Decisão** — o que fazer com isso: risco por célula de 1 km dentro dos plantios, valor exposto em R$ e ações de prevenção sob orçamento (estimativa/hipótese), reprodução de dias de 2025, registro de ocorrências de campo (CSV), relatório em PDF e a demonstração com dados simulados.
 
 > **Detecção orbital não confirma incêndio, dano ou área queimada.** Dado simulado (Demonstração, na área Decisão) não é validação de campo.
 
@@ -28,6 +28,7 @@ Abra http://127.0.0.1:5173/. O **Mapa** de 2025 funciona só com o frontend. Os 
 - Meteorologia GFS é estimativa de grade, não medição de estação nem explicação causal. Resposta INMET vazia é indisponibilidade, nunca chuva zero.
 - O risco por célula de plantio é experimental, para detecção orbital em 72 h. **Nenhum conjunto de variáveis (focos vizinhos, chuva ERA5, vegetação Sentinel-2, paisagem OSM, completo) superou calendário + município no teste 2025** com IC 95% em AP e Brier; com 118 células-dia positivas em 3,4 milhões, os intervalos são largos e nenhuma das 10 ou 50 células de maior chance por dia teve detecção ([ADR 0011](docs/adr/0011-plantation-cell-risk.md)). O VIIRS do FIRMS só funciona com chave própria e não entra no modelo.
 - Ocorrências de campo ficam só no navegador, servem para validação e não entram no treino; poucas ocorrências não permitem concluir nada sobre acurácia. O relatório em PDF é exploratório e não autoriza ação operacional.
+- Valor exposto e ações sob orçamento são **estimativa/hipótese**: o preço vem do IBGE (PEVS 2024), mas volume por hectare, fração perdida, custos e efetividade de rondas e torres são hipóteses; o aceiro usa um estudo de simulação de Portugal. A chance anual somada espera 76 células com detecção contra 39 observadas em 2025, então a exposição está inflada. Não é recomendação operacional ([ADR 0013](docs/adr/0013-exposed-value-and-budgeted-actions.md)).
 - A Demonstração da área Decisão usa telemetria simulada e um talhão fictício; o selo "Dados simulados" fica sempre visível.
 - O clima no Mapa é estimativa GFS nas sedes municipais, só nos períodos recentes.
 - Não há autenticação, tenancy, despacho, entrega externa de alertas ou prontidão para produção. A coleta contínua depende de processos e computador ligados.
