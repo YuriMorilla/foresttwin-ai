@@ -9,6 +9,7 @@ import {
   type WeatherSample,
 } from './detectionWeatherData';
 import './detection-weather.css';
+import { PanelSkeleton } from '../../app/Skeletons';
 
 const decimal = new Intl.NumberFormat('pt-BR', {
   minimumFractionDigits: 1,
@@ -379,9 +380,7 @@ export function DetectionWeather({
         média municipal. Contexto meteorológico não confirma incêndio.
       </p>
       {current.status === 'loading' && (
-        <p role="status" className="dw-message">
-          Carregando meteorologia desta detecção…
-        </p>
+        <PanelSkeleton label="Carregando meteorologia desta detecção…" rows={3} />
       )}
       {current.status === 'error' && (
         <div className="dw-message" role="alert">

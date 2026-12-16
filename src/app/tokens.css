@@ -1,0 +1,192 @@
+/*
+ * ForestTwin design tokens. Every literal color of the app lives in this file.
+ * Components use the semantic aliases (--surface, --text, --border, ...), never
+ * the raw scales, so dark mode only remaps aliases. The theme is resolved before
+ * first paint (index.html) from the saved choice or prefers-color-scheme and set
+ * as data-theme on <html>.
+ */
+:root {
+  /* Raw scales: neutrals with a subtle green-gray base */
+  --neutral-0: #ffffff;
+  --neutral-50: #f6f8f7;
+  --neutral-100: #edf1ef;
+  --neutral-200: #dde3e0;
+  --neutral-300: #c3ccc8;
+  --neutral-400: #96a29c;
+  --neutral-500: #66736d;
+  --neutral-600: #4d5953;
+  --neutral-700: #39433e;
+  --neutral-800: #232b27;
+  --neutral-900: #141a17;
+
+  /* Brand (forest green) and accent (amber) */
+  --brand-100: #d6eadf;
+  --brand-500: #2d6a4f;
+  --brand-700: #1d4636;
+  --accent-100: #fbecd0;
+  --accent-500: #c7861a;
+  --accent-700: #85560b;
+
+  /* Semantic */
+  --success-500: #2f7d4f;
+  --warning-500: #a86a12;
+  --danger-500: #c0392b;
+  --info-500: #2f6ea5;
+
+  /* Sequential probability/risk scale (YlOrBr-like, ordered by lightness) */
+  --risk-1: #fbe8b4;
+  --risk-2: #f5bf72;
+  --risk-3: #e98a47;
+  --risk-4: #cc5630;
+  --risk-5: #92301e;
+
+  /* Data provenance: observation, model estimate, simulated */
+  --data-observation: #e0682f;
+  --data-model: #5560c9;
+  --data-simulated: #9b4a8f;
+
+  /* Spacing, 4 px base */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+
+  /* Radius */
+  --radius-control: 6px;
+  --radius-card: 10px;
+  --radius-pill: 999px;
+
+  /* Typography */
+  --font-sans: 'Inter Variable', 'Inter', 'Segoe UI', system-ui, sans-serif;
+  --font-mono: 'Cascadia Mono', ui-monospace, 'SFMono-Regular', Consolas, monospace;
+  --text-xs: 12px;
+  --text-sm: 14px;
+  --text-md: 16px;
+  --text-lg: 20px;
+  --text-xl: 24px;
+  --text-2xl: 32px;
+  --line-tight: 1.25;
+  --line-body: 1.5;
+
+  /* Motion */
+  --motion-fast: 150ms;
+  --motion-base: 200ms;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+
+  /* Layout */
+  --header-height: 56px;
+  --panel-width: 400px;
+
+  /* Semantic aliases: light */
+  color-scheme: light;
+  --app-bg: var(--neutral-50);
+  --surface: var(--neutral-0);
+  --surface-muted: var(--neutral-50);
+  --surface-sunken: var(--neutral-100);
+  --overlay-bg: color-mix(in srgb, var(--surface) 94%, transparent);
+  --text: var(--neutral-900);
+  --text-muted: var(--neutral-600);
+  --text-subtle: var(--neutral-500);
+  --border: color-mix(in srgb, var(--neutral-900) 11%, transparent);
+  --border-strong: color-mix(in srgb, var(--neutral-900) 22%, transparent);
+  --primary: var(--brand-500);
+  --primary-strong: var(--brand-700);
+  --primary-soft: var(--brand-100);
+  --primary-text: var(--brand-700);
+  --on-primary: var(--neutral-0);
+  --accent: var(--accent-500);
+  --accent-soft: var(--accent-100);
+  --accent-text: var(--accent-700);
+  --accent-border: color-mix(in srgb, var(--accent-500) 45%, transparent);
+  --danger-soft: color-mix(in srgb, var(--danger-500) 10%, var(--neutral-0));
+  --danger-text: color-mix(in srgb, var(--danger-500) 80%, var(--neutral-900));
+  --danger-border: color-mix(in srgb, var(--danger-500) 45%, transparent);
+  --info-soft: color-mix(in srgb, var(--info-500) 10%, var(--neutral-0));
+  --info-text: color-mix(in srgb, var(--info-500) 80%, var(--neutral-900));
+  --success-text: color-mix(in srgb, var(--success-500) 85%, var(--neutral-900));
+  --warning-text: color-mix(in srgb, var(--warning-500) 75%, var(--neutral-900));
+  --status-ok: var(--success-500);
+  --status-warn: var(--warning-500);
+  --status-error: var(--danger-500);
+  --focus-ring: var(--info-500);
+  --shadow-color: color-mix(in srgb, var(--neutral-900) 14%, transparent);
+  --shadow-1: 0 1px 2px var(--shadow-color);
+  --shadow-2: 0 8px 24px var(--shadow-color);
+
+  /* Charts: one categorical order for every chart, axes and grid kept quiet */
+  --chart-1: var(--brand-500);
+  --chart-2: var(--accent-700);
+  --chart-3: var(--data-model);
+  --chart-4: var(--info-500);
+  --chart-axis: var(--neutral-400);
+  --chart-grid: color-mix(in srgb, var(--neutral-900) 8%, transparent);
+
+  /* Map */
+  --map-bg: var(--neutral-100);
+  --map-land: var(--neutral-0);
+  --map-land-selected: var(--brand-100);
+  --map-line: var(--neutral-400);
+  --map-line-selected: var(--brand-700);
+  --map-forest: var(--brand-500);
+  --map-point: var(--data-observation);
+  --map-point-ring: var(--neutral-0);
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --app-bg: var(--neutral-900);
+  --surface: var(--neutral-800);
+  --surface-muted: color-mix(in srgb, var(--neutral-800) 60%, var(--neutral-900));
+  --surface-sunken: var(--neutral-900);
+  --text: var(--neutral-50);
+  --text-muted: var(--neutral-300);
+  --text-subtle: var(--neutral-400);
+  --border: color-mix(in srgb, var(--neutral-0) 12%, transparent);
+  --border-strong: color-mix(in srgb, var(--neutral-0) 24%, transparent);
+  --primary: var(--brand-100);
+  --primary-strong: var(--neutral-0);
+  --primary-soft: color-mix(in srgb, var(--brand-500) 35%, var(--neutral-900));
+  --primary-text: var(--brand-100);
+  --on-primary: var(--neutral-900);
+  --accent-soft: color-mix(in srgb, var(--accent-500) 22%, var(--neutral-900));
+  --accent-text: var(--accent-100);
+  --danger-soft: color-mix(in srgb, var(--danger-500) 22%, var(--neutral-900));
+  --danger-text: color-mix(in srgb, var(--danger-500) 45%, var(--neutral-0));
+  --info-soft: color-mix(in srgb, var(--info-500) 22%, var(--neutral-900));
+  --info-text: color-mix(in srgb, var(--info-500) 40%, var(--neutral-0));
+  --success-text: color-mix(in srgb, var(--success-500) 45%, var(--neutral-0));
+  --warning-text: color-mix(in srgb, var(--warning-500) 40%, var(--neutral-0));
+  --focus-ring: color-mix(in srgb, var(--info-500) 45%, var(--neutral-0));
+  --shadow-color: color-mix(in srgb, var(--neutral-900) 70%, transparent);
+  --chart-1: color-mix(in srgb, var(--brand-500) 40%, var(--brand-100));
+  --chart-2: var(--accent-500);
+  --chart-3: color-mix(in srgb, var(--data-model) 60%, var(--neutral-0));
+  --chart-4: color-mix(in srgb, var(--info-500) 60%, var(--neutral-0));
+  --chart-axis: var(--neutral-500);
+  --chart-grid: color-mix(in srgb, var(--neutral-0) 10%, transparent);
+  --map-bg: var(--neutral-900);
+  --map-land: var(--neutral-800);
+  --map-land-selected: color-mix(in srgb, var(--brand-500) 45%, var(--neutral-800));
+  --map-line: var(--neutral-500);
+  --map-line-selected: var(--brand-100);
+  --map-forest: color-mix(in srgb, var(--brand-500) 70%, var(--brand-100));
+  --map-point-ring: var(--neutral-900);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-fast: 0ms;
+    --motion-base: 0ms;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

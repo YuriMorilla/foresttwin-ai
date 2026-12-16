@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, act } from '@testing-library/react';
+import { cleanup, render, screen, act, within } from '@testing-library/react';
 import App from '../../src/app/App';
 
 vi.mock('../../src/features/live/LiveMonitor', () => ({
@@ -22,14 +22,16 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-it('opens history by default and offers only the two presentation destinations', () => {
+it('opens history by default and offers the four areas in the header', () => {
   window.history.replaceState(null, '', '/');
   vi.stubEnv('VITE_FIREOPS_API_URL', 'https://legacy.example.test');
   render(<App />);
   expect(
     screen.getByRole('heading', { name: 'Histórico de detecções' }),
   ).toBeTruthy();
-  expect(screen.getAllByRole('link').map((link) => link.textContent)).toEqual(['Histórico', 'Laboratório']);
+  const nav = screen.getByRole('navigation', { name: 'Áreas da apresentação' });
+  expect(within(nav).getAllByRole('link').map((link) => link.textContent)).toEqual(['Histórico', 'Monitor', 'Previsão', 'Laboratório']);
+  expect(within(nav).getByRole('link', { name: 'Histórico' }).getAttribute('aria-current')).toBe('page');
 });
 it('old FireOps URLs lead to monitor instead of mounting the removed workspace', async () => {
   window.history.replaceState(null, '', '/?view=operations');

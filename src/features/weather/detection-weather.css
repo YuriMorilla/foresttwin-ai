@@ -1,53 +1,53 @@
 .detection-weather {
-  color: #284738;
-  border-top: 1px solid #dce3d6;
+  color: var(--text);
+  border-top: 1px solid var(--border);
   margin-top: 18px;
   padding-top: 18px;
   min-width: 0;
-  font-size: 12px;
+  font-size: var(--text-xs);
   line-height: 1.5;
 }
 .detection-weather .dw-heading h3 {
   margin: 4px 0 8px;
-  font-size: 17px;
+  font-size: var(--text-md);
   line-height: 1.25;
   font-weight: 650;
   letter-spacing: -0.3px;
 }
 .dw-eyebrow {
-  font-size: 9px;
+  font-size: var(--text-xs);
   letter-spacing: 1.15px;
-  color: #6e806c;
+  color: var(--text-muted);
   font-weight: 650;
 }
 .dw-disclaimer,
 .dw-time-note {
-  color: #6e7b6a;
-  font-size: 10px;
+  color: var(--text-muted);
+  font-size: var(--text-xs);
   margin: 8px 0 14px;
 }
 .dw-times {
   display: grid;
   gap: 5px;
   padding: 10px 11px;
-  border: 1px solid #e0e5d9;
-  border-radius: 7px;
-  background: #f7f8f2;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface);
 }
 .dw-times span {
   display: flex;
   flex-wrap: wrap;
   gap: 3px 10px;
   justify-content: space-between;
-  font-size: 10px;
-  color: #71816f;
+  font-size: var(--text-xs);
+  color: var(--text-muted);
 }
 .dw-times strong {
   font-weight: 550;
-  color: #3f5d45;
+  color: var(--text);
 }
 .dw-time-note {
-  font-size: 9px;
+  font-size: var(--text-xs);
   margin: 6px 0 12px;
 }
 .dw-cards {
@@ -59,49 +59,49 @@
   display: flex;
   flex-direction: column;
   min-width: 0;
-  border: 1px solid #dce4d4;
-  background: #f5f7ef;
-  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface-muted);
+  border-radius: var(--radius-card);
   padding: 11px 10px;
 }
 .dw-cards span {
-  color: #6e7b64;
-  font-size: 10px;
+  color: var(--text-muted);
+  font-size: var(--text-xs);
 }
 .dw-cards strong {
   display: block;
   margin-top: 3px;
-  font-size: clamp(15px, 1.5vw, 22px);
+  font-size: clamp(var(--text-sm), 1.5vw, var(--text-lg));
   font-weight: 600;
   letter-spacing: -0.6px;
   line-height: 1.35;
   overflow-wrap: anywhere;
 }
 .dw-cards small {
-  color: #7c8772;
-  font-size: 9px;
+  color: var(--text-subtle);
+  font-size: var(--text-xs);
   margin-top: 5px;
   line-height: 1.4;
 }
 .dw-description {
-  font-size: 10px;
-  color: #63765e;
+  font-size: var(--text-xs);
+  color: var(--text-muted);
   margin: 12px 0 16px;
 }
 .dw-history {
-  border-top: 1px solid #e3e7dd;
+  border-top: 1px solid var(--border);
   padding-top: 12px;
 }
 .dw-history h4 {
-  font-size: 12px;
+  font-size: var(--text-xs);
   font-weight: 600;
   margin: 0 0 10px;
 }
 .dw-chart-legend {
   display: flex;
-  gap: 15px;
-  font-size: 9px;
-  color: #a06c39;
+  gap: var(--space-4);
+  font-size: var(--text-xs);
+  color: var(--text-muted);
 }
 .dw-chart-legend span::before {
   content: '';
@@ -109,14 +109,11 @@
   vertical-align: middle;
   width: 12px;
   height: 2px;
-  background: #b77e42;
-  margin-right: 4px;
-}
-.dw-chart-legend span:last-child {
-  color: #507b85;
+  background: var(--chart-2);
+  margin-right: var(--space-1);
 }
 .dw-chart-legend span:last-child::before {
-  background: #54868f;
+  background: var(--chart-4);
 }
 .dw-history svg {
   display: block;
@@ -126,43 +123,41 @@
   margin: 5px 0;
 }
 .dw-history svg text {
-  font:
-    9px system-ui,
-    sans-serif;
-  fill: #76816e;
+  font-size: var(--text-xs);
+  fill: var(--text-muted);
 }
 .dw-grid {
-  stroke: #e1e7da;
+  stroke: var(--chart-grid);
   stroke-width: 1;
 }
 .dw-temperature_c {
-  stroke: #b77e42;
+  stroke: var(--chart-2);
 }
 .dw-humidity_pct {
-  stroke: #54868f;
+  stroke: var(--chart-4);
 }
 .dw-temperature-dot {
-  fill: #b77e42;
+  fill: var(--chart-2);
 }
 .dw-humidity-dot {
-  fill: #54868f;
+  fill: var(--chart-4);
 }
 .dw-rain-bar {
-  fill: #7b9e9a;
+  fill: var(--chart-axis);
 }
 .dw-rain-caption {
-  font-size: 9px;
-  color: #75816f;
+  font-size: var(--text-xs);
+  color: var(--text-muted);
 }
 .detection-weather details {
   margin-top: 12px;
   padding-top: 10px;
-  border-top: 1px solid #e0e6d8;
+  border-top: 1px solid var(--border);
 }
 .detection-weather summary {
   cursor: pointer;
-  font-size: 10px;
-  color: #587052;
+  font-size: var(--text-xs);
+  color: var(--text-muted);
   font-weight: 550;
 }
 .dw-table-scroll {
@@ -173,12 +168,12 @@
   border-collapse: collapse;
   min-width: 390px;
   width: 100%;
-  font-size: 9px;
+  font-size: var(--text-xs);
 }
 .dw-history th,
 .dw-history td {
   padding: 5px 4px;
-  border-bottom: 1px solid #e2e7da;
+  border-bottom: 1px solid var(--border);
   text-align: right;
   white-space: nowrap;
 }
@@ -187,80 +182,80 @@
 }
 .dw-history caption {
   text-align: left;
-  font-size: 9px;
+  font-size: var(--text-xs);
   padding: 5px 0;
-  color: #75816f;
+  color: var(--text-muted);
 }
 .dw-evidence dl {
   margin: 10px 0;
-  font-size: 10px;
+  font-size: var(--text-xs);
 }
 .dw-evidence dt {
-  color: #7b8672;
+  color: var(--text-subtle);
   margin-top: 9px;
 }
 .dw-evidence dd {
   margin: 2px 0 0;
-  color: #496143;
+  color: var(--text-muted);
   overflow-wrap: anywhere;
 }
 .dw-evidence a {
-  color: #365f4c;
+  color: var(--text);
 }
 .dw-hash,
 .dw-source-url {
   font:
-    9px ui-monospace,
+    var(--text-xs) ui-monospace,
     monospace;
   overflow-wrap: anywhere;
 }
 .dw-source-url {
   display: block;
   margin-top: 4px;
-  color: #7c8876;
+  color: var(--text-subtle);
 }
 .detection-weather button {
   font: inherit;
-  font-size: 10px;
-  color: #3e6246;
+  font-size: var(--text-xs);
+  color: var(--primary-text);
   padding: 8px 10px;
-  border: 1px solid #cbd8c3;
-  border-radius: 6px;
-  background: #f5f8f0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface-muted);
   cursor: pointer;
 }
 .detection-weather button:hover {
-  background: #eaf0e2;
-  border-color: #8ba57e;
+  background: var(--surface-muted);
+  border-color: var(--primary);
 }
 .detection-weather .dw-download {
   width: 100%;
   margin-top: 14px;
-  font-size: 10px;
+  font-size: var(--text-xs);
 }
 .dw-message {
   padding: 12px;
   margin: 12px 0;
-  border: 1px solid #dedcca;
-  background: #f8f6ec;
-  border-radius: 7px;
-  color: #766a47;
-  font-size: 11px;
+  border: 1px solid var(--border);
+  background: var(--surface-muted);
+  border-radius: var(--radius-control);
+  color: var(--accent-text);
+  font-size: var(--text-xs);
 }
 .dw-message p {
   margin: 5px 0 10px;
-  font-size: 10px;
+  font-size: var(--text-xs);
 }
 .dw-partial {
-  font-size: 10px;
-  color: #8b713f;
-  background: #faf4e7;
+  font-size: var(--text-xs);
+  color: var(--accent-text);
+  background: var(--surface-muted);
   padding: 7px 9px;
-  border-radius: 5px;
+  border-radius: var(--radius-control);
 }
 @media (max-width: 700px) {
   .dw-cards strong {
-    font-size: 21px;
+    font-size: var(--text-lg);
   }
   .detection-weather {
     margin-top: 15px;

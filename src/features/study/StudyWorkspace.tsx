@@ -1,17 +1,23 @@
 import { useEffect, useRef, useState } from 'react';
-import type { ReactNode } from 'react';
 import { loadStudy } from '../../study/loadStudy';
 import { StudyMap } from './StudyMap';
 import { SilvicultureInfo } from './Silviculture';
 import { DetectionWeather } from '../weather/DetectionWeather';
 import { monthlyCounts, studyCsv } from './studyData';
 import { downloadFile } from '../live/monitorData';
-import { WorkspaceHeader } from '../../app/WorkspaceHeader';
 import './study.css';
-import './history.css';
+import { PageSkeleton } from '../../app/Skeletons';
+import { Button } from '@mui/material';
+import FileDownloadOutlined from '@mui/icons-material/FileDownloadOutlined';
+import { LimitationNotice } from '../../app/ui/LimitationNotice';
+import { SidePanel } from '../../app/ui/SidePanel';
+import { FilterBar } from '../../app/ui/FilterBar';
+import { useToast } from '../../app/ui/Toast';
+import { DataBadge } from '../../app/ui/DataBadge';
+import CloseOutlined from '@mui/icons-material/CloseOutlined';
 
 type Bundle = Awaited<ReturnType<typeof loadStudy>>;
-export function StudyWorkspace({ modeSelector, initialDetectionId = null }: { modeSelector?: ReactNode; initialDetectionId?: string | null }) {
+export function StudyWorkspace({ initialDetectionId = null }: { initialDetectionId?: string | null }) {
   const [bundle, setBundle] = useState<Bundle | null>(null);
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -21,6 +27,7 @@ export function StudyWorkspace({ modeSelector, initialDetectionId = null }: { mo
   const [selected, setSelected] = useState<string | null>(null);
   const [forestOpen, setForestOpen] = useState(false);
   const context = useRef<HTMLElement>(null);
+  const toast = useToast();
   useEffect(() => {
     let active = true;
     loadStudy()
@@ -102,9 +109,9 @@ export function StudyWorkspace({ modeSelector, initialDetectionId = null }: { mo
   }
   return (
     <main className="study-workspace history-workspace">
-      <WorkspaceHeader title="Histórico · dados públicos de 2025" selector={modeSelector} />
       {initialDetectionId && <p className="historical-example" role="status">Exemplo histórico real · detecção orbital INPE de 2025 · não incluída no monitor recente.</p>}
-      {!bundle && (
+      {!bundle && !error && <PageSkeleton label="Carregando histórico… Validando fontes e observações." />}
+      {!bundle && error && (
         <div className="study-state" role={error ? 'alert' : 'status'}>
           <h1>{error ? 'Histórico indisponível' : 'Carregando histórico…'}</h1>
           <p>
@@ -125,86 +132,74 @@ export function StudyWorkspace({ modeSelector, initialDetectionId = null }: { mo
         </div>
       )}
       {bundle && snapshot && (
-        <div className="study-body">
-          <header className="history-filters study-panel">
-            <h1>Histórico de 2025</h1>
-            <p>Dados públicos de 2025 · INPE / IBGE · satélite de referência AQUA_M-T</p>
-            {validPeriod && <p className="history-summary" role="status">
-              <strong>{detectionCount}</strong> · {start.split('-').reverse().join('/')} a {end.split('-').reverse().join('/')} (UTC) · {municipalityFilter ? snapshot.municipalities.find((m) => m.code === municipalityFilter)?.name : 'cinco municípios do leste de MS'}
-            </p>}
-            <p>Uma detecção não confirma incêndio. Ausência de registros não confirma ausência de fogo.</p>
-            <div className="study-period">
-              <label>
-                De (UTC)
-                <input
-                  type="date"
-                  min="2025-01-01"
-                  max="2025-12-31"
-                  value={start}
-                  onChange={(event) => period(event.target.value, setStart)}
-                />
-              </label>
-              <label>
-                Até (UTC)
-                <input
-                  type="date"
-                  min="2025-01-01"
-                  max="2025-12-31"
-                  value={end}
-                  onChange={(event) => period(event.target.value, setEnd)}
-                />
-              </label>
+        <div className="study-body history-page">
+          <header className="history-head">
+            <div className="history-title">
+              <DataBadge kind="observation" />
+              <h1>Histórico de 2025</h1>
+              <p>Dados públicos de 2025 · INPE / IBGE · satélite de referência AQUA_M-T</p>
             </div>
-            <label className="study-municipality-filter">
+            <dl className="kpi-row" aria-label="Resumo do recorte">
+              <div className="kpi">
+                <dt className="kpi-label">Detecções no recorte</dt>
+                <dd className="kpi-value">{validPeriod ? detections.length : '—'}</dd>
+                <dd className="kpi-change">de {snapshot.detections.length} em 2025</dd>
+              </div>
+              <div className="kpi">
+                <dt className="kpi-label">Municípios</dt>
+                <dd className="kpi-value">{municipalityFilter ? 1 : snapshot.municipalities.length}</dd>
+                <dd className="kpi-change">leste de MS · IBGE 2023</dd>
+              </div>
+            </dl>
+          </header>
+          {validPeriod && <p className="history-summary" role="status">
+            <strong>{detectionCount}</strong> · {start.split('-').reverse().join('/')} a {end.split('-').reverse().join('/')} (UTC) · {municipalityFilter ? snapshot.municipalities.find((m) => m.code === municipalityFilter)?.name : 'cinco municípios do leste de MS'}
+          </p>}
+          <LimitationNotice>Uma detecção não confirma incêndio. Ausência de registros não confirma ausência de fogo.</LimitationNotice>
+          <FilterBar label="Filtros do histórico" active={Number(start !== '2025-01-01') + Number(end !== '2025-12-31') + Number(Boolean(municipalityFilter))}
+            actions={<>
+              <Button size="small" variant="outlined" color="primary" startIcon={<FileDownloadOutlined sx={{ fontSize: 16 }} />} disabled={!detections.length}
+                onClick={() => {
+                  downloadFile(studyCsv(snapshot, detections), 'foresttwin-estudo-2025.csv', 'text/csv;charset=utf-8');
+                  toast({ severity: 'success', message: `CSV exportado · ${detections.length} ${detections.length === 1 ? 'linha' : 'linhas'}` });
+                }}>
+                Exportar CSV
+              </Button>
+              {(start !== '2025-01-01' || end !== '2025-12-31' || municipalityFilter) && (
+                <Button size="small" variant="text" color="inherit" className="study-reset-filter" onClick={reset}>Restaurar recorte completo</Button>
+              )}
+            </>}>
+            <label>
+              De (UTC)
+              <input type="date" min="2025-01-01" max="2025-12-31" value={start} onChange={(event) => period(event.target.value, setStart)} />
+            </label>
+            <label>
+              Até (UTC)
+              <input type="date" min="2025-01-01" max="2025-12-31" value={end} onChange={(event) => period(event.target.value, setEnd)} />
+            </label>
+            <label>
               Município
-              <select
-                aria-label="Município"
-                value={municipalityFilter}
+              <select aria-label="Município" value={municipalityFilter}
                 onChange={(event) => {
                   setMunicipalityFilter(event.target.value);
                   setSelected(event.target.value || null);
-                }}
-              >
+                }}>
                 <option value="">Todos os municípios</option>
                 {snapshot.municipalities.map((m) => (
-                  <option value={m.code} key={m.code}>
-                    {m.name}
-                  </option>
+                  <option value={m.code} key={m.code}>{m.name}</option>
                 ))}
               </select>
             </label>
-            {!validPeriod && (
-              <p role="alert">Escolha um intervalo válido dentro de 2025.</p>
-            )}
-            <div className="study-data-actions">
-              <button
-                disabled={!detections.length}
-                onClick={() =>
-                  downloadFile(
-                    studyCsv(snapshot, detections),
-                    'foresttwin-estudo-2025.csv',
-                    'text/csv;charset=utf-8',
-                  )
-                }
-              >
-                Exportar CSV ↓
-              </button>
-            </div>
-            {(start !== '2025-01-01' ||
-              end !== '2025-12-31' ||
-              municipalityFilter) && (
-              <button className="study-reset-filter" onClick={reset}>
-                Restaurar recorte completo
-              </button>
-            )}
-          </header>
+            {!validPeriod && <p role="alert" className="field-error">Escolha um intervalo válido dentro de 2025.</p>}
+          </FilterBar>
           <div className="history-evidence">
             <section className="study-geography" aria-label="Geografia regional">
               <StudyMap ariaLabel="Mapa histórico das detecções INPE" snapshot={snapshot}
                 detections={detections} selected={selected} onSelect={select} eagerSilviculture={false} />
               <div className="study-map-caption">{snapshot.caveats.pixel_center}</div>
             </section>
-            <aside className="study-panel history-list" aria-label="Lista de observações">
+            <SidePanel label="Lista de observações" title="Detalhes do recorte" className="history-panel" revealKey={selected}>
+            <div className="study-panel history-list">
             <details className="study-detection-list">
               <summary>
                 Lista de detecções
@@ -230,8 +225,7 @@ export function StudyWorkspace({ modeSelector, initialDetectionId = null }: { mo
                 Sem registros neste recorte.
               </p>
             )}
-            </aside>
-          </div>
+            </div>
           <div className="study-panel history-context">
             {selected && (detection || municipality) && (
               <section
@@ -244,7 +238,7 @@ export function StudyWorkspace({ modeSelector, initialDetectionId = null }: { mo
                   aria-label="Fechar seleção"
                   onClick={() => setSelected(null)}
                 >
-                  ×
+                  <CloseOutlined sx={{ fontSize: 20 }} aria-hidden="true" />
                 </button>
                 <h2>
                   {municipality?.name ??
@@ -400,6 +394,8 @@ export function StudyWorkspace({ modeSelector, initialDetectionId = null }: { mo
                 </p>
               ))}
             </details>
+          </div>
+            </SidePanel>
           </div>
         </div>
       )}

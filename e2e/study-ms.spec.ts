@@ -63,7 +63,10 @@ test('map canvas selects a municipality and mobile retains visible geography', a
     .boundingBox();
   expect(mapBox && panelBox).toBeTruthy();
   expect(mapBox!.height).toBeGreaterThanOrEqual(220);
-  expect(panelBox!.y).toBeGreaterThanOrEqual(mapBox!.y + mapBox!.height - 1);
+  // Below 768 px the detail panel is a bottom sheet that opens on selection and
+  // leaves at least the upper 40% of the screen for the map.
+  expect(panelBox!.y).toBeGreaterThanOrEqual(844 * 0.4);
+  await expect(page.getByRole('button', { name: 'Detalhes do recorte', exact: true })).toHaveAttribute('aria-expanded', 'true');
   await page.screenshot({
     path: testInfo.outputPath('study-mobile.png'),
     fullPage: true,

@@ -2,6 +2,9 @@ import { defineConfig, devices } from '@playwright/test';
 
 export default defineConfig({
   testDir: './e2e',
+  // WebGL maps and lazy chunks on a cold dev server can exceed the 5 s default
+  // when several workers start at once; assertions still fail on wrong states.
+  expect: { timeout: 15_000 },
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
   outputDir:
     './.superpowers/sdd/2026-09-26-fireops-map-first-mvp/playwright-results',

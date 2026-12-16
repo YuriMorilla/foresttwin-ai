@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { z } from 'zod';
 import type { FeatureCollection } from 'geojson';
 import { decodeTopology } from './topojson';
+import { PanelSkeleton } from '../../app/Skeletons';
 
 const manifestSchema = z.object({
   schema_version: z.literal('1.0'), status: z.literal('available'),
@@ -61,7 +62,7 @@ export function useSilviculture(enabled = true) {
 export function SilvicultureInfo({ detectionId }: { detectionId?: string }) {
   const { data, error } = useSilviculture();
   if (error) return <p role="status">Camada MapBiomas indisponível. Consulte as fontes do estudo.</p>;
-  if (!data) return <p role="status">Carregando silvicultura MapBiomas…</p>;
+  if (!data) return <PanelSkeleton label="Carregando silvicultura MapBiomas…" rows={2} />;
   const { manifest } = data;
   const detection = manifest.detections.find((d) => d.id === detectionId);
   return <section aria-label="Silvicultura MapBiomas">

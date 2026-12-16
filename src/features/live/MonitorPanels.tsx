@@ -4,6 +4,9 @@ import type { RecentSnapshot, WindowHours } from './recentWindow';
 import type { readJournal } from './localCases';
 import { detectionsCsv, displayTime, downloadFile, type Filters } from './monitorData';
 import { utc, windowLabel, type MonitorView } from './monitorView';
+import FileDownloadOutlined from '@mui/icons-material/FileDownloadOutlined';
+import ChevronRight from '@mui/icons-material/ChevronRight';
+import { EmptyIllustration } from '../../app/ui/EmptyIllustration';
 
 type Journal = ReturnType<typeof readJournal>;
 
@@ -80,7 +83,7 @@ export function DetectionsTab({
             )
           }
         >
-          Exportar CSV ↓
+          <FileDownloadOutlined sx={{ fontSize: 16 }} aria-hidden="true" /> Exportar CSV
         </button>
       </div>
       <div className="live-filters">
@@ -136,7 +139,7 @@ export function DetectionsTab({
       </p>
       {detections.length === 0 && (
         <div className="live-empty">
-          <span aria-hidden="true">◎</span>
+          <EmptyIllustration />
           <h3>
             {coverage.state === 'stale' || coverage.state === 'unavailable'
               ? 'Dados indisponíveis ou desatualizados'
@@ -179,7 +182,7 @@ export function DetectionsTab({
               </span>
               <span className="review-label">
                 {journal.cases.get(d.id)?.state ?? 'A verificar'}
-                <span aria-hidden="true"> ↗</span>
+                <ChevronRight sx={{ fontSize: 16 }} aria-hidden="true" />
               </span>
             </button>
           ))}
