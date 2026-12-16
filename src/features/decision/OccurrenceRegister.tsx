@@ -165,9 +165,8 @@ export function OccurrenceRegister() {
   return (
     <div className="occurrences">
       <p className="occurrences-intro">
-        <DataBadge kind="field" /> Incêndios vistos em campo, informados por quem os viu. Servem só para
-        validar as detecções e as estimativas: <strong>não entram no treino de nenhum modelo</strong>. Ficam
-        guardados neste navegador; use o CSV para levar a outro computador.
+        <DataBadge kind="field" /> Incêndios vistos em campo. Servem só para validar as detecções:{' '}
+        <strong>não entram no treino de nenhum modelo</strong>. Ficam neste navegador; use o CSV para levar a outro computador.
       </p>
 
       <form className="occurrence-form" onSubmit={submit} aria-label="Registrar ocorrência de campo" noValidate>

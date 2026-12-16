@@ -33,6 +33,7 @@ test('o Mapa junta períodos e camadas; Decisão mantém o selo de simulado vis�
   // fixture issue estimates every cell even though the detection snapshot is missing.
   await expect(page.getByText(/Conclusão do teste 2025:/)).toBeVisible();
   await expect(page.getByText(/Nenhum conjunto de variáveis .* supera calendário \+ município/)).toBeVisible();
+  await page.getByText('Teste 2025 por conjunto de variáveis').click();
   await expect(page.getByRole('table', { name: /Teste 2025 por célula/ }).getByRole('row')).toHaveCount(7);
   await expect(page.getByText(/12\.009 de 12\.009 células com estimativa/)).toBeVisible();
   await expect(page.getByText('Este ranking não superou o calendário no teste; trate-o como ordenação experimental.')).toBeVisible();

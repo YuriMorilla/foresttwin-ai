@@ -126,9 +126,8 @@ function Assumptions({ plan, edited, onChange, onApply, onReset }: {
         </Button>
       </div>
       <p className="value-note">
-        O recálculo no navegador usa uma regra gulosa (melhor redução por real primeiro). A solução ótima vem do Python:
-        salve o JSON exportado em <code>research/foresttwin_study/decision/assumptions.json</code> e rode{' '}
-        <code>pnpm decision:plan</code>.
+        O recálculo aqui é aproximado (regra gulosa). Para a solução ótima, salve o JSON exportado em{' '}
+        <code>research/foresttwin_study/decision/assumptions.json</code> e rode <code>pnpm decision:plan</code>.
       </p>
     </form>
   );
@@ -210,9 +209,8 @@ function ValueBody({ grid, plan }: { grid: CellGrid; plan: Plan }) {
   return (
     <div className="value-section">
       <p className="value-intro">
-        <DataBadge kind="hypothesis" /> Valor = hectares de plantio × volume por hectare × preço da madeira. Exposição =
-        chance anual de detecção orbital na célula × valor × fração perdida. Nenhum número desta seção é dado medido: são
-        estimativas e hipóteses, e a ordem das ações não é recomendação operacional.
+        <DataBadge kind="hypothesis" /> Exposição = chance anual de detecção orbital × valor da madeira × fração perdida.
+        Nenhum número desta seção é dado medido: são estimativas e hipóteses, e a ordem das ações não é recomendação operacional.
       </p>
       <fieldset className="value-source">
         <legend>Chance usada na exposição</legend>
@@ -220,7 +218,6 @@ function ValueBody({ grid, plan }: { grid: CellGrid; plan: Plan }) {
           <label key={s}><input type="radio" name="value-source" checked={source === s} onChange={() => { setSource(s); setBrowser(null); }} /> {plan.sources[s]}</label>
         ))}
       </fieldset>
-      <p className="value-note">{plan.chance_definition} O modelo por célula não superou a referência de calendário no teste 2025; compare as duas.</p>
       <p className="value-note" role="note">
         <strong>Checagem de calibração:</strong> somando a chance anual, esperavam-se{' '}
         {plan.totals.expected_cells_with_detection[source].toLocaleString('pt-BR')} células com detecção em 2025; houve{' '}
@@ -272,19 +269,16 @@ function ValueBody({ grid, plan }: { grid: CellGrid; plan: Plan }) {
       </div>
       {rows.every((r) => a.actions.every((x) => x.kind !== 'per_cell' || (r.cells_by_action[x.id] ?? 0) === 0)) && (
         <p className="value-note" role="note">
-          <strong>Só torres foram escolhidas</strong> em todos os cenários: sob estas hipóteses, uma torre de raio{' '}
-          {((a.actions.find((x) => x.kind === 'tower')?.radius_m ?? 0) / 1000).toLocaleString('pt-BR')} km cobre centenas de células
-          por um custo menor que aceiros ou rondas nelas. A escolha muda se o raio, o custo ou a efetividade da torre mudarem; edite as
-          premissas abaixo para ver.
+          <strong>Só torres foram escolhidas</strong> em todos os cenários. Isso vem das hipóteses de raio, custo e efetividade
+          da torre; edite as premissas para ver a escolha mudar.
         </p>
       )}
-      <p className="value-note">
-        Redução esperada/ano dividida pelo custo no orçamento base: {baseRow.cost_brl > 0 ? (baseRow.reduction_brl / baseRow.cost_brl).toLocaleString('pt-BR', { maximumFractionDigits: 3 }) : '—'} real
-        evitado por real gasto, sob estas hipóteses.
-      </p>
-
-      <Assumptions plan={plan} edited={edited} onChange={setEdited} onApply={apply}
-        onReset={() => { setEdited(initialEdits(plan)); setBrowser(null); }} />
+      <details className="decision-more">
+        <summary>Premissas e fontes (editáveis)</summary>
+        <p className="value-note">{plan.chance_definition}</p>
+        <Assumptions plan={plan} edited={edited} onChange={setEdited} onApply={apply}
+          onReset={() => { setEdited(initialEdits(plan)); setBrowser(null); }} />
+      </details>
 
       <ul className="value-limits">
         {plan.limitations.map((text) => <li key={text}>{text}</li>)}

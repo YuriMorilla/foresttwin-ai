@@ -16,6 +16,7 @@ test('valor exposto e ações: selo de hipótese, cenários de orçamento e rec�
   await expect(scenarios).toContainText('Orçamento base');
 
   // Every assumption shows its kind and a source or the absence of one.
+  await section.getByText('Premissas e fontes (editáveis)').click();
   const assumptions = section.getByRole('table', { name: 'Premissas (editáveis)' });
   await expect(assumptions).toContainText('IBGE');
   await expect(assumptions).toContainText('doi:10.1071/WF15146');

@@ -499,3 +499,30 @@
 .value-assumptions input.value-wide {
   width: 15ch;
 }
+
+/* Technical detail one click away, so the first read is the map, the list and the limits. */
+.decision-more {
+  margin-top: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+.decision-more > summary {
+  padding: var(--space-3) var(--space-4);
+  font-weight: 600;
+  cursor: pointer;
+}
+.decision-more > summary h3 {
+  display: inline;
+  margin: 0;
+  font-size: inherit;
+}
+.decision-more[open] > summary {
+  border-bottom: 1px solid var(--border);
+}
+.decision-more > :not(summary) {
+  margin-inline: var(--space-4);
+}
+.decision-more > :last-child {
+  margin-bottom: var(--space-4);
+}

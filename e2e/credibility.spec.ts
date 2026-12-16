@@ -41,6 +41,7 @@ test('reprodução de 2025 mostra a véspera ao lado do observado', async ({ pag
   test.setTimeout(60_000);
   await page.goto('/?view=decision');
   const replay = page.getByRole('region', { name: 'Reproduzir um dia de 2025' });
+  await replay.getByText('Reproduzir um dia de 2025').click();
   await replay.getByRole('heading').first().scrollIntoViewIfNeeded();
   await replay.getByLabel('Data', { exact: true }).fill('2025-08-08');
   await expect(replay).toContainText('08/08/2025');

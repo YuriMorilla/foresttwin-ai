@@ -41,11 +41,10 @@ export function ReplaySection({ grid }: { grid: CellGrid }) {
   const name = (cell: number) => MUNICIPALITY_NAMES[grid.codes[grid.municipality[cell]]] ?? '';
   return (
     <section className="replay" aria-labelledby="replay-title">
-      <h3 id="replay-title">Reproduzir um dia de 2025</h3>
+      <details className="decision-more">
+      <summary><h3 id="replay-title">Reproduzir um dia de 2025</h3></summary>
       <p className="replay-intro">
-        Escolha uma data para ver o que o modelo teria emitido à meia-noite (com dados até a véspera) ao lado das
-        detecções do satélite de referência nas 72 h seguintes. 2025 é o ano de teste: o modelo foi treinado com
-        2021–2022.
+        O que o modelo teria emitido na véspera, ao lado das detecções das 72 h seguintes. 2025 é o ano de teste.
       </p>
       <div className="replay-controls">
         <label>Data
@@ -101,6 +100,7 @@ export function ReplaySection({ grid }: { grid: CellGrid }) {
           </div>
         </div>
       )}
+      </details>
     </section>
   );
 }
