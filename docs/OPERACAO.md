@@ -61,7 +61,16 @@ No monitor, as abas **Meteorologia** e **Coleta e fontes** mostram as cinco sede
 pnpm monitor:cells
 ```
 
-Emite uma vez a estimativa do dia por célula de 1 km e grava `public/runtime/cell-risk.json`. Precisa do snapshot INPE de 30 dias cobrindo as últimas 72 h (`pnpm monitor:inpe`); sem ele todas as células se abstêm e a área Decisão diz qual fonte faltou. Chuva ERA5 e cenas Sentinel-2 são buscadas a cada emissão, com cache em `research/data/cells/live/`. O VIIRS do FIRMS só é consultado se a variável de ambiente `FIRMS_MAP_KEY` existir e não entra no modelo.
+Emite uma vez a estimativa do dia por célula de 1 km e grava `public/runtime/cell-risk.json`. O conjunto exportado hoje é paisagem (ADR 0016), que não usa os focos do INPE; se o conjunto exportado usar focos vizinhos, a emissão precisa do snapshot INPE de 30 dias cobrindo as últimas 72 h (`pnpm monitor:inpe`), e sem ele as células se abstêm e a área Decisão diz qual fonte faltou. Chuva ERA5 e cenas Sentinel-2 são buscadas a cada emissão, com cache em `research/data/cells/live/`. O VIIRS do FIRMS só é consultado se a variável de ambiente `FIRMS_MAP_KEY` existir e não entra no modelo.
+
+### Áreas urbanas e células fora das cidades
+
+```powershell
+pnpm research:urban
+uv run --project research --locked python -m foresttwin_study.cells.collect --repo-root . --exclude-urban-only
+```
+
+O primeiro junta IBGE Áreas Urbanizadas 2019 e OSM residencial (do cache da coleta por célula) e publica `public/study/urban.geojson` com o hash em `public/study/urban.json`. O segundo tira da coleta existente as células com mais de 5% de área urbanizada e guarda a versão anterior em `research/data/builds/`. Depois rode `pnpm research:cells:train` e `pnpm decision:plan` (ADR 0016).
 
 ### Coleta em horários fixos
 
